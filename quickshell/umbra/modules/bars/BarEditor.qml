@@ -276,9 +276,9 @@ Scope {
                     id: barArea
                     x: 0; y: 0; width: win.width; height: win.areaH
                     enabled: false
-                    EdgeSheet { width: leftRow.width + 12; height: win.barH; cornerStart: true; color: BarStyle.surface }
-                    EdgeSheet { x: midRow.x - 6; width: midRow.width + 12; height: win.barH }
-                    EdgeSheet { x: parent.width - width; width: rightRow.width + 12; height: win.barH; cornerEnd: true }
+                    GlassSheet { width: leftRow.width + 12; height: win.barH; cornerStart: true }
+                    GlassSheet { x: midRow.x - 6; width: midRow.width + 12; height: win.barH }
+                    GlassSheet { x: parent.width - width; width: rightRow.width + 12; height: win.barH; cornerEnd: true }
                     Row {
                         id: leftRow
                         x: win.sidePad; anchors.verticalCenter: parent.verticalCenter
@@ -317,7 +317,7 @@ Scope {
                         y: Math.round((win.areaH - height) / 2)
                         width: 120; height: win.barH - 6; radius: height / 2
                         color: "transparent"; border.width: 1; border.color: BarStyle.subtext
-                        BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: 11; color: BarStyle.subtext }
+                        BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                     }
                 }
 
@@ -352,7 +352,7 @@ Scope {
                         BarText {
                             width: parent.width
                             text: "Drag a block in the bar above to move it, or down into Hidden to take it off the bar."
-                            font.pixelSize: 13; color: BarStyle.subtext
+                            font.pixelSize: BarStyle.px(13); color: BarStyle.subtext
                             wrapMode: Text.Wrap
                         }
 
@@ -367,7 +367,7 @@ Scope {
                             Item {
                                 width: parent.width
                                 height: Math.max(34, hiddenFlow.implicitHeight)
-                                BarText { visible: root.layout.hidden.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Nothing hidden. Drop a block here to hide it"; font.pixelSize: 12; color: BarStyle.subtext }
+                                BarText { visible: root.layout.hidden.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Nothing hidden. Drop a block here to hide it"; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
                                 Flow {
                                     id: hiddenFlow
                                     width: parent.width; spacing: 8
@@ -380,14 +380,14 @@ Scope {
                                             height: 34; radius: BarStyle.radiusSmall; width: hcRow.implicitWidth + 26
                                             color: hcHover.hovered ? BarStyle.cardHover : BarStyle.card
                                             border.width: 1; border.color: BarStyle.edge
-                                            Behavior on color { ColorAnimation { duration: 120 } }
+                                            Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
                                             HoverHandler { id: hcHover; cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: root.toggleBlock(hc.modelData) }
                                             Row {
                                                 id: hcRow
                                                 x: 12; height: parent.height; spacing: 7
                                                 BarIcon { anchors.verticalCenter: parent.verticalCenter; name: root.info[hc.modelData]?.i ?? "widgets"; size: 16; color: BarStyle.accent }
-                                                BarText { anchors.verticalCenter: parent.verticalCenter; text: root.info[hc.modelData]?.t ?? hc.modelData; font.pixelSize: 13 }
+                                                BarText { anchors.verticalCenter: parent.verticalCenter; text: root.info[hc.modelData]?.t ?? hc.modelData; font.pixelSize: BarStyle.px(13) }
                                             }
                                         }
                                     }
@@ -432,7 +432,7 @@ Scope {
                                         required property string modelData
                                         width: parent.width
                                         spacing: 12
-                                        BarText { width: 150; height: 34; verticalAlignment: Text.AlignVCenter; text: swRow.modelData; font.pixelSize: 12; color: BarStyle.subtext }
+                                        BarText { width: 150; height: 34; verticalAlignment: Text.AlignVCenter; text: swRow.modelData; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
                                         Flow {
                                             width: swRow.width - 150 - swRow.spacing
                                             spacing: 8

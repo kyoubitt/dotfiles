@@ -33,7 +33,7 @@ Column {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            BarText { text: root.state; font.pixelSize: 16; font.weight: Font.DemiBold }
+            BarText { text: root.state; font.pixelSize: BarStyle.px(16); font.weight: Font.DemiBold }
             BarText {
                 visible: root.span(root.seconds).length > 0
                 text: root.span(root.seconds) + (root.charging ? " until full" : " remaining")
@@ -43,7 +43,7 @@ Column {
                 visible: Battery.energyRate > 0
                 text: Battery.energyRate.toFixed(1) + " W " + (root.charging ? "in" : "draw")
                 color: BarStyle.subtext
-                font.pixelSize: 12
+                font.pixelSize: BarStyle.px(12)
             }
         }
     }
@@ -52,7 +52,7 @@ Column {
 
     Column {
         spacing: 6
-        BarText { text: "Power profile"; font.pixelSize: 11; color: BarStyle.subtext }
+        BarText { text: "Power profile"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
         Row {
             spacing: 6
             Repeater {
@@ -72,7 +72,7 @@ Column {
                         anchors.centerIn: parent
                         spacing: 2
                         BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: pt.modelData.icon; size: 20; fill: pt.on ? 1 : 0; color: pt.on ? BarStyle.accent : pt.inkSoft }
-                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: pt.modelData.name; font.pixelSize: 11; color: pt.ink }
+                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: pt.modelData.name; font.pixelSize: BarStyle.px(11); color: pt.ink }
                     }
                 }
             }
@@ -83,6 +83,6 @@ Column {
         visible: UPower.displayDevice.healthPercentage > 0
         spacing: 6
         BarIcon { name: "health_and_safety"; size: 16; color: BarStyle.subtext }
-        BarText { text: "Battery health " + Math.round(UPower.displayDevice.healthPercentage) + "%"; font.pixelSize: 12; color: BarStyle.subtext }
+        BarText { text: "Battery health " + Math.round(UPower.displayDevice.healthPercentage) + "%"; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
     }
 }

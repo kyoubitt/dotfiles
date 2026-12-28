@@ -766,12 +766,6 @@ main() {
     update_niri_config
     update_sddm_theme "$wallpaper_path"
 
-    if command -v makoctl > /dev/null 2>&1; then
-      makoctl reload 2> /dev/null || log_warn "Failed to reload mako"
-    else
-      log_warn "makoctl not available, skipping notification daemon reload"
-    fi
-
     save_theme_state "$detected_theme" "$wallpaper_variation"
 
     log_success "Dynamic theme synchronization completed successfully"

@@ -1,37 +1,37 @@
 import QtQuick
-import qs.services
 import qs.services.deferred
 
-// A few cava bars. Subscribes to the shared cava process only while visible.
+// The song as a few round bars about a middle line. They listen to the shared cava process only while `live`; at rest
+// they are dots.
 Item {
     id: root
 
-    property int count: 10
-    property bool vertical: false
+    property int count: 5
+    property bool live: visible
+    property color color: BarStyle.accent
+    property int thick: 3
     property int request: -1
-    implicitWidth: vertical ? 18 : count * 4
-    implicitHeight: vertical ? count * 4 : 18
+    implicitWidth: count * (thick + 2) - 2
+    implicitHeight: 18
 
-    onVisibleChanged: {
-        if (visible && request < 0) request = CavaService.subscribe(root.count)
-        else if (!visible && request >= 0) { CavaService.unsubscribe(request); request = -1 }
-    }
-    Component.onCompleted: if (visible) request = CavaService.subscribe(root.count)
+    onLiveChanged: follow()
+    Component.onCompleted: follow()
     Component.onDestruction: if (request >= 0) CavaService.unsubscribe(request)
-
+    function follow(): void {
+        if (live && request < 0) request = CavaService.subscribe(root.count * 2)
+        else if (!live && request >= 0) { CavaService.unsubscribe(request); request = -1 }
+    }
     Repeater {
         model: root.count
         delegate: Rectangle {
             required property int index
-            readonly property real level: Math.max(0.12, Math.min(1, (CavaService.points[index] ?? 0) / CavaService.normalizationCeiling))
-            radius: 1.5
-            color: BarStyle.accent
-            width: root.vertical ? Math.round(18 * level) : 3
-            height: root.vertical ? 3 : Math.round(18 * level)
-            x: root.vertical ? 0 : index * 4
-            y: root.vertical ? index * 4 : 18 - height
-            Behavior on height { NumberAnimation { duration: 60 } }
-            Behavior on width { NumberAnimation { duration: 60 } }
+            // the low notes in the middle, the high ones at the sides
+            readonly property int band: Math.abs(index - Math.floor(root.count / 2)) * 2 + (index > root.count / 2 ? 1 : 0)
+            readonly property real level: root.live ? Math.max(0, Math.min(1, (CavaService.points[band] ?? 0) / CavaService.normalizationCeiling)) : 0
+            width: root.thick; radius: width / 2; color: root.color
+            height: Math.max(root.thick, root.height * level)
+            x: index * (root.thick + 2); y: (root.height - height) / 2
+            Behavior on height { NumberAnimation { duration: 90 } }
         }
     }
 }

@@ -46,7 +46,7 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, root.pressed ? 0.12 : root.hovered ? 0.08 : 0)
-        Behavior on color { ColorAnimation { duration: 70 } }
+        Behavior on color { ColorAnimation { duration: BarStyle.ms(70) } }
         Rectangle {
             id: ripple
             property real r: 0
@@ -56,10 +56,10 @@ Item {
             opacity: 0
             ParallelAnimation {
                 id: rippleAnim
-                NumberAnimation { target: ripple; property: "r"; from: 0; to: Math.sqrt(root.width * root.width + root.height * root.height); duration: 340; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ripple; property: "r"; from: 0; to: Math.sqrt(root.width * root.width + root.height * root.height); duration: BarStyle.ms(340); easing.type: Easing.OutCubic }
                 SequentialAnimation {
-                    NumberAnimation { target: ripple; property: "opacity"; from: 1; to: 1; duration: 90 }
-                    NumberAnimation { target: ripple; property: "opacity"; to: 0; duration: 280 }
+                    NumberAnimation { target: ripple; property: "opacity"; from: 1; to: 1; duration: BarStyle.ms(90) }
+                    NumberAnimation { target: ripple; property: "opacity"; to: 0; duration: BarStyle.ms(280) }
                 }
             }
         }

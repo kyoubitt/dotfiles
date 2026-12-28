@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs.modules.common
 
 // Wallust-driven palette for the widgets panel (modules/widgets/) -
-// deliberately separate from SMColors (which is material-color-generated
+// deliberately separate from ScreenColors (which is material-color-generated
 // off the bar's own pipeline) since the widgets panel was designed against
 // wallust's own color roles specifically.
 Singleton {

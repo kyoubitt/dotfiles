@@ -187,21 +187,21 @@ MusicEqualizerState {
             target: popupRoot
             property: "actionBtnMorph"
             to: 2.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "presetSlideProgress"
             to: 1.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "audioHeaderProgress"
             to: 0.0
-            duration: 250
+            duration: BarStyle.ms(250)
             easing.type: Easing.OutCubic
         }
     }
@@ -213,21 +213,21 @@ MusicEqualizerState {
             target: popupRoot
             property: "actionBtnMorph"
             to: 1.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "presetSlideProgress"
             to: 1.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "audioHeaderProgress"
             to: 1.0
-            duration: 250
+            duration: BarStyle.ms(250)
             easing.type: Easing.OutCubic
         }
     }
@@ -239,21 +239,21 @@ MusicEqualizerState {
             target: popupRoot
             property: "actionBtnMorph"
             to: 0.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "presetSlideProgress"
             to: 0.0
-            duration: 400
+            duration: BarStyle.ms(400)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: popupRoot
             property: "audioHeaderProgress"
             to: 0.0
-            duration: 250
+            duration: BarStyle.ms(250)
             easing.type: Easing.OutCubic
         }
     }
@@ -280,16 +280,16 @@ MusicEqualizerState {
         id: audioIntroAnim
         running: false
 
-        NumberAnimation { target: popupRoot; property: "audioIntroBalance"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
+        NumberAnimation { target: popupRoot; property: "audioIntroBalance"; from: 0; to: 1.0; duration: BarStyle.ms(560); easing.type: Easing.OutQuart }
 
         SequentialAnimation {
-            PauseAnimation { duration: 70 }
-            NumberAnimation { target: popupRoot; property: "audioIntroFlags"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
+            PauseAnimation { duration: BarStyle.ms(70) }
+            NumberAnimation { target: popupRoot; property: "audioIntroFlags"; from: 0; to: 1.0; duration: BarStyle.ms(560); easing.type: Easing.OutQuart }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 150 }
-            NumberAnimation { target: popupRoot; property: "audioIntroDynamics"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
+            PauseAnimation { duration: BarStyle.ms(150) }
+            NumberAnimation { target: popupRoot; property: "audioIntroDynamics"; from: 0; to: 1.0; duration: BarStyle.ms(560); easing.type: Easing.OutQuart }
         }
     }
 
@@ -307,37 +307,37 @@ MusicEqualizerState {
         NumberAnimation { target: popupRoot; property: "introMain"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
 
         SequentialAnimation {
-            PauseAnimation { duration: 70 }
+            PauseAnimation { duration: BarStyle.ms(70) }
             NumberAnimation { target: popupRoot; property: "introCover"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 150 }
+            PauseAnimation { duration: BarStyle.ms(150) }
             NumberAnimation { target: popupRoot; property: "introText"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 230 }
+            PauseAnimation { duration: BarStyle.ms(230) }
             NumberAnimation { target: popupRoot; property: "introControls"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 310 }
+            PauseAnimation { duration: BarStyle.ms(310) }
             NumberAnimation { target: popupRoot; property: "introSeparator"; from: 0; to: 1.0; duration: 660; easing.type: Easing.OutQuart }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 370 }
+            PauseAnimation { duration: BarStyle.ms(370) }
             NumberAnimation { target: popupRoot; property: "introEqHeader"; from: 0; to: 1.0; duration: 710; easing.type: Easing.OutQuart }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 430 }
+            PauseAnimation { duration: BarStyle.ms(430) }
             NumberAnimation { target: popupRoot; property: "introEqSliders"; from: 0; to: 1.0; duration: 860; easing.type: Easing.OutExpo }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 550 }
+            PauseAnimation { duration: BarStyle.ms(550) }
             NumberAnimation { target: popupRoot; property: "introPresets"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
         }
     }
@@ -346,22 +346,22 @@ MusicEqualizerState {
         id: exitAnim
         running: false
         ParallelAnimation {
-            NumberAnimation { target: popupRoot; property: "introPresets"; to: 0.0; duration: 130; easing.type: Easing.InBack }
-            NumberAnimation { target: popupRoot; property: "introEqSliders"; to: 0.0; duration: 150; easing.type: Easing.InExpo }
+            NumberAnimation { target: popupRoot; property: "introPresets"; to: 0.0; duration: BarStyle.ms(130); easing.type: Easing.InBack }
+            NumberAnimation { target: popupRoot; property: "introEqSliders"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InExpo }
             SequentialAnimation {
-                PauseAnimation { duration: 30 }
-                NumberAnimation { target: popupRoot; property: "introEqHeader"; to: 0.0; duration: 130; easing.type: Easing.InCubic }
-                NumberAnimation { target: popupRoot; property: "introSeparator"; to: 0.0; duration: 130; easing.type: Easing.InCubic }
+                PauseAnimation { duration: BarStyle.ms(30) }
+                NumberAnimation { target: popupRoot; property: "introEqHeader"; to: 0.0; duration: BarStyle.ms(130); easing.type: Easing.InCubic }
+                NumberAnimation { target: popupRoot; property: "introSeparator"; to: 0.0; duration: BarStyle.ms(130); easing.type: Easing.InCubic }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 50 }
-                NumberAnimation { target: popupRoot; property: "introControls"; to: 0.0; duration: 150; easing.type: Easing.InBack }
-                NumberAnimation { target: popupRoot; property: "introText"; to: 0.0; duration: 150; easing.type: Easing.InCubic }
-                NumberAnimation { target: popupRoot; property: "introCover"; to: 0.0; duration: 150; easing.type: Easing.InBack }
+                PauseAnimation { duration: BarStyle.ms(50) }
+                NumberAnimation { target: popupRoot; property: "introControls"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InBack }
+                NumberAnimation { target: popupRoot; property: "introText"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InCubic }
+                NumberAnimation { target: popupRoot; property: "introCover"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InBack }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 70 }
-                NumberAnimation { target: popupRoot; property: "introMain"; to: 0.0; duration: 170; easing.type: Easing.InQuart }
+                PauseAnimation { duration: BarStyle.ms(70) }
+                NumberAnimation { target: popupRoot; property: "introMain"; to: 0.0; duration: BarStyle.ms(170); easing.type: Easing.InQuart }
             }
         }
         ScriptAction {

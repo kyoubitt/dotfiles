@@ -1,6 +1,5 @@
 import QtQuick
 import qs.modules.common
-import qs.modules.waffle.startMenu
 
 // Text for the lock screen, the shell's text recipe (see BarText): native rendering, Inter, full hinting up to
 // 13 px so every stem lands on the pixel grid, default hinting above. Callers set the weight. The line height
@@ -8,10 +7,13 @@ import qs.modules.waffle.startMenu
 Text {
     // read through a plain property: a font binding that reads font.pixelSize itself loops
     readonly property int px: font.pixelSize
-    color: SMColors.fg
+    color: ScreenColors.fg
+    // there is a picture behind it, not a panel
+    style: Text.Raised
+    styleColor: Qt.rgba(0, 0, 0, 0.35)
     renderType: Text.NativeRendering
     font.family: Appearance.font.family.expressive
-    font.hintingPreference: px <= 13 ? Font.PreferFullHinting : Font.PreferDefaultHinting
+    font.hintingPreference: Font.PreferDefaultHinting
     font.kerning: true
     font.preferShaping: true
     lineHeightMode: Text.FixedHeight

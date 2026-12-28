@@ -11,8 +11,8 @@ sudo cp -r "$here"/Main.qml "$here"/EdgeSheet.qml "$here"/metadata.desktop "$her
 sudo chown "$USER:$(id -gn)" "$dest/theme.conf"
 # The login picture. Yours to write, so scripts/theme-sync.sh can replace it when login.followWallpaper is on.
 sudo install -d -m 755 -o "$USER" -g "$(id -gn)" /var/cache/sddm-wallust
-background="${1:-$here/../../wallpapers/Colours/Pink/wallhaven-lyz3d2.png}"
-[[ -f "$background" ]] || background="$here/../../wallpapers/Colours/Pink/wallhaven-lyz3d2.png"
+background="${1:-$here/../../wallpapers/Colours/Pink/blue-ridge-red-sun.png}"
+[[ -f "$background" ]] || background="$here/../../wallpapers/Colours/Pink/blue-ridge-red-sun.png"
 install -m 644 "$background" /var/cache/sddm-wallust/background.jpg
 sudo mkdir -p /etc/sddm.conf.d
 printf '[Theme]\nCurrent=umbra-login\n' | sudo tee /etc/sddm.conf.d/theme.conf >/dev/null

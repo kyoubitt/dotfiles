@@ -30,7 +30,7 @@ Item {
     property real shown: 0
     onTargetChanged: root.shown = root.target
     Component.onCompleted: root.shown = root.target
-    Behavior on shown { enabled: !root.dragging && !root.holding; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: !root.dragging && !root.holding; NumberAnimation { duration: BarStyle.ms(110); easing.type: Easing.OutCubic } }
     Timer { id: release; interval: 300; onTriggered: root.holding = false }
     onValueChanged: if (!root.dragging && root.holding && Math.abs(value - root.local) < 0.02) { release.stop(); root.holding = false }
     // At most one update per frame goes to the service.
@@ -80,7 +80,7 @@ Item {
         text: root.label.length > 0 ? root.label : Math.round(root.shown * 100) + "%"
         font.weight: Font.DemiBold
         color: root.shown > 0.88 ? BarStyle.onAccent : BarStyle.text
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
     }
 
     property real lastTick: -1

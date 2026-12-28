@@ -9,7 +9,7 @@ awww-daemon &
 (
   for _ in {1..50}; do awww query > /dev/null 2>&1 && break; sleep 0.1; done
   wall="$(cat ~/.cache/awww/last-wallpaper 2> /dev/null)"
-  [[ -f "$wall" ]] || wall="$HOME/Pictures/Wallpapers/Colours/Pink/wallhaven-k8k3km.jpg"
+  [[ -f "$wall" ]] || wall="$HOME/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg"
   awww img "$wall" -t fade --transition-duration 2 --transition-fps 30
 ) &
 

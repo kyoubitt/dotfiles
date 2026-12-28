@@ -56,7 +56,7 @@ Scope {
     }
 
     property real enter: 1
-    NumberAnimation { id: arrive; target: root; property: "enter"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    NumberAnimation { id: arrive; target: root; property: "enter"; from: 0; to: 1; duration: BarStyle.ms(260); easing.type: Easing.OutCubic }
 
     PanelWindow {
         id: win
@@ -69,17 +69,28 @@ Scope {
         anchors { top: true }
         implicitWidth: sheet.w + 120; implicitHeight: 420
         WlrLayershell.namespace: "quickshell:umbra-notification"
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
+        onVisibleChanged: if (!visible) { BarState.islandTaken = false; handover.seen = 0 }
+            // two drawn frames, then the bar hands its glass over
+        FrameAnimation {
+                id: handover
+                property int seen: 0
+                running: win.visible && seen < 3
+                onTriggered: if (++seen > 2) BarState.islandTaken = true
+            }
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region { item: body }
+        mask: Region { item: message }
 
-        EdgeSheet {
+        BackgroundEffect.blurRegion: SheetBlur { sheet: body }
+        GlassSheet {
             id: body
-            // below the bar's tab, or from the bare edge when the bar is away
-            y: BarState.barShown ? BarStyle.barHeight : 0
-            width: win.sheet.width; height: win.sheet.drop
+            // the bar's middle tab grown down, or out of the bare edge when the bar is away
+            readonly property real head: BarState.barShown && !BarState.covered ? BarStyle.barHeight : 0     // the tab's part
+            y: BarStyle.strip ? head : 0
+            color: BarStyle.pouring(win.sheet.p)
+            visible: win.sheet.p > 0.001
+            width: win.sheet.width; height: (BarStyle.strip ? 0 : head) + win.sheet.drop
             x: Math.round((win.width - width) / 2)
-            seam: BarState.barShown
 
             HoverHandler { id: over; onHoveredChanged: root.held = hovered }
             WheelHandler {
@@ -108,12 +119,13 @@ Scope {
             }
 
             Item {
-                anchors.fill: parent; clip: true
+                id: message
+                anchors { fill: parent; topMargin: BarStyle.strip ? 0 : body.head } clip: true
                 opacity: Math.max(0, Math.min(1, (win.sheet.p - 0.35) / 0.5))
                 NotificationCard {
                     id: card
                     property real pull: 0
-                    NumberAnimation { id: back; target: card; property: "pull"; to: 0; duration: 200; easing.type: Easing.OutCubic }
+                    NumberAnimation { id: back; target: card; property: "pull"; to: 0; duration: BarStyle.ms(200); easing.type: Easing.OutCubic }
                     width: win.sheet.w - 2 * win.pad; height: implicitHeight
                     x: Math.round((parent.width - width) / 2 + pull)
                     y: Math.round(win.pad - 4 + 10 * (1 - root.enter))

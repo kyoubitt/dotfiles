@@ -25,6 +25,10 @@ PanelWindow {
     color: "transparent"
 
     mask: Region { item: topBarHole; intersection: Intersection.Xor }
+    BackgroundEffect.blurRegion: Region {
+        SheetBlur { sheet: glass }
+        Region { item: BarStyle.blur && launcherWindow.isVisible && !glass.visible ? bgCard : null; radius: container.dynamicCornerRadius }
+    }
 
     anchors {
         top: true
@@ -127,7 +131,7 @@ PanelWindow {
             property: "introItems"
             from: 0.0
             to: 1.0
-            duration: 260
+            duration: BarStyle.ms(260)
             easing.type: Easing.Linear
         }
     }
@@ -344,7 +348,7 @@ PanelWindow {
     property real animatedLauncherHeight: targetLauncherHeight
     Behavior on animatedLauncherHeight {
         NumberAnimation {
-            duration: 250
+            duration: BarStyle.ms(250)
             easing.type: Easing.OutCubic
         }
     }
@@ -1184,6 +1188,18 @@ PanelWindow {
         onClicked: closeLauncher()
     }
 
+    // the part of the launcher that is out of its edge
+    GlassSheet {
+        id: glass
+        edge: ["left", "right"].includes(launcherWindow.attachEdge) ? launcherWindow.attachEdge : "bottom"
+        visible: ["left", "right", "bottom"].includes(launcherWindow.attachEdge) && container.animProgress > 0.01
+        radius: container.dynamicCornerRadius
+        x: edge === "left" ? 0 : container.x
+        y: container.y
+        width: edge === "left" ? container.x + container.width : edge === "right" ? launcherWindow.width - container.x : container.width
+        height: edge === "bottom" ? launcherWindow.height - container.y : container.height
+    }
+
     Item {
         id: container
 
@@ -1202,132 +1218,28 @@ PanelWindow {
 
         property real dynamicCornerRadius: Math.round(Math.max(0, Math.min(launcherWindow.outerCornerRadius, (launcherWindow.isSideAttached ? width : height) * 0.5)))
 
-        x: {
-            if (launcherWindow.attachEdge === "left") {
-                return launcherWindow.barMatchesLauncher ? launcherWindow.barHeight : 0;
-            }
-            if (launcherWindow.attachEdge === "right") {
-                let offset = launcherWindow.barMatchesLauncher ? launcherWindow.barHeight : 0;
-                return (launcherWindow.width - offset) - width;
-            }
-            return Math.floor((launcherWindow.width - width) / 2);
-        }
+        // It rises out of the edge it is set to and keeps its size while it does; from the top or the middle it floats.
+        readonly property real slide: (1 - animProgress) * (launcherWindow.attachEdge === "left" || launcherWindow.attachEdge === "right" ? width : launcherWindow.attachEdge === "bottom" ? height : launcherWindow.s(46))
+        x: launcherWindow.attachEdge === "left" ? -slide
+         : launcherWindow.attachEdge === "right" ? launcherWindow.width - width + slide
+         : Math.floor((launcherWindow.width - width) / 2)
+        y: launcherWindow.attachEdge === "top" ? BarStyle.underBar - slide
+         : launcherWindow.attachEdge === "bottom" ? launcherWindow.height - height + slide
+         : Math.floor((launcherWindow.height - height) / 2) + slide
 
-        y: {
-            if (launcherWindow.attachEdge === "top") {
-                return launcherWindow.barMatchesLauncher ? launcherWindow.barHeight : 0;
-            }
-            if (launcherWindow.attachEdge === "bottom") {
-                let offset = launcherWindow.barMatchesLauncher ? launcherWindow.barHeight : 0;
-                return (launcherWindow.height - offset) - height;
-            }
-            return Math.floor((launcherWindow.height - height) / 2);
-        }
-
-        width: launcherWindow.isSideAttached
-               ? Math.round(launcherWindow.baseLauncherWidth * animProgress)
-               : Math.round(launcherWindow.baseLauncherWidth)
-
-        height: {
-            if (launcherWindow.isCentered) {
-                let baseH = launcherWindow.collapsedCenterHeight;
-                let targetH = Math.max(baseH, launcherWindow.animatedLauncherHeight);
-                return Math.round(baseH + (targetH - baseH) * animProgress);
-            }
-            if (!launcherWindow.isSideAttached) {
-                return Math.round(launcherWindow.animatedLauncherHeight * animProgress);
-            }
-            return Math.round(launcherWindow.animatedLauncherHeight);
-        }
-
-        opacity: launcherWindow.isCentered
-                 ? Math.max(0.0, Math.min(1.0, animProgress * 1.5))
-                 : ((launcherWindow.isVisible || animProgress > 0.001) ? 1.0 : 0.0)
+        width: Math.round(launcherWindow.baseLauncherWidth)
+        height: Math.round(launcherWindow.animatedLauncherHeight)
+        opacity: Math.max(0.0, Math.min(1.0, animProgress * 1.5))
 
         transformOrigin: Item.Center
-
-        GlassFillets {
-            id: launcherFillets
-            card: bgCard
-            filletRadius: launcherWindow.isCentered ? 0 : container.dynamicCornerRadius
-            filletDir: launcherWindow.attachEdge === "top" ? Qt.vector2d(0, -1)
-                     : launcherWindow.attachEdge === "bottom" ? Qt.vector2d(0, 1)
-                     : launcherWindow.attachEdge === "left" ? Qt.vector2d(-1, 0)
-                     : Qt.vector2d(1, 0)
-        }
-
-        ShaderEffect {
-            visible: !launcherWindow.isCentered && container.dynamicCornerRadius > 0.5
-            x: {
-                if (launcherWindow.attachEdge === "left") return 0;
-                if (launcherWindow.attachEdge === "right") return parent.width - container.dynamicCornerRadius;
-                return -container.dynamicCornerRadius;
-            }
-            y: {
-                if (launcherWindow.attachEdge === "bottom") return parent.height - container.dynamicCornerRadius;
-                if (launcherWindow.attachEdge === "left" || launcherWindow.attachEdge === "right") return -container.dynamicCornerRadius;
-                return 0;
-            }
-            width: container.dynamicCornerRadius
-            height: container.dynamicCornerRadius
-            property vector2d itemSize: Qt.vector2d(width, height)
-            property real cornerIndex: {
-                if (launcherWindow.attachEdge === "bottom") return 3.0;
-                if (launcherWindow.attachEdge === "left") return 2.0;
-                if (launcherWindow.attachEdge === "right") return 3.0;
-                return 1.0;
-            }
-            property color color: Qt.alpha(ThemeBackend.base, ThemeBackend.elementOpacity)
-            fragmentShader: "file://" + Caching.umbraDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-        }
-
-        ShaderEffect {
-            visible: !launcherWindow.isCentered && container.dynamicCornerRadius > 0.5
-            x: {
-                if (launcherWindow.attachEdge === "left") return 0;
-                if (launcherWindow.attachEdge === "right") return parent.width - container.dynamicCornerRadius;
-                return parent.width;
-            }
-            y: {
-                if (launcherWindow.attachEdge === "bottom") return parent.height - container.dynamicCornerRadius;
-                if (launcherWindow.attachEdge === "left" || launcherWindow.attachEdge === "right") return parent.height;
-                return 0;
-            }
-            width: container.dynamicCornerRadius
-            height: container.dynamicCornerRadius
-            property vector2d itemSize: Qt.vector2d(width, height)
-            property real cornerIndex: {
-                if (launcherWindow.attachEdge === "bottom") return 2.0;
-                if (launcherWindow.attachEdge === "left") return 0.0;
-                if (launcherWindow.attachEdge === "right") return 1.0;
-                return 0.0;
-            }
-            property color color: Qt.alpha(ThemeBackend.base, ThemeBackend.elementOpacity)
-            fragmentShader: "file://" + Caching.umbraDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-        }
 
         Rectangle {
             id: bgCard
             anchors.fill: parent
             radius: container.dynamicCornerRadius
-            readonly property bool flatCorners: !launcherWindow.isCentered
-            topLeftRadius: (flatCorners && (launcherWindow.attachEdge === "top" || launcherWindow.attachEdge === "left")) ? 0 : container.dynamicCornerRadius
-            topRightRadius: (flatCorners && (launcherWindow.attachEdge === "top" || launcherWindow.attachEdge === "right")) ? 0 : container.dynamicCornerRadius
-            bottomLeftRadius: (flatCorners && (launcherWindow.attachEdge === "bottom" || launcherWindow.attachEdge === "left")) ? 0 : container.dynamicCornerRadius
-            bottomRightRadius: (flatCorners && (launcherWindow.attachEdge === "bottom" || launcherWindow.attachEdge === "right")) ? 0 : container.dynamicCornerRadius
-            color: Qt.alpha(ThemeBackend.base, ThemeBackend.elementOpacity)
+            color: "transparent"
             clip: true
-
-            WallpaperBlur {
-                z: -1
-                anchors.fill: parent
-                topLeftRadius: parent.topLeftRadius
-                topRightRadius: parent.topRightRadius
-                bottomLeftRadius: parent.bottomLeftRadius
-                bottomRightRadius: parent.bottomRightRadius
-                filletRadius: launcherFillets.filletRadius
-                filletDir: launcherFillets.filletDir
-            }
+            GlassPane { anchors.fill: parent; radius: bgCard.radius; visible: !glass.visible }
 
             Item {
                 id: contentContainer
@@ -1524,7 +1436,7 @@ PanelWindow {
                         id: scrollAnim
                         target: appList
                         property: "contentY"
-                        duration: 250
+                        duration: BarStyle.ms(250)
                         easing.type: Easing.OutCubic
                     }
 
@@ -1539,7 +1451,7 @@ PanelWindow {
 
                         readonly property bool isMoving: Math.abs(morphHighlight.y - morphHighlight.targetY) > 0.5
                         property real lift: (highlightLayerGlass.active && isMoving) ? 1.0 : 0.0
-                        Behavior on lift { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                        Behavior on lift { NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutCubic } }
                         transform: Scale {
                             origin.x: highlightGlassLayer.width / 2
                             origin.y: highlightGlassLayer.height / 2
@@ -1704,7 +1616,7 @@ PanelWindow {
                             Behavior on opacity {
                                 enabled: !itemsIntroSequence.running
                                 NumberAnimation {
-                                    duration: 170
+                                    duration: BarStyle.ms(170)
                                     easing.type: Easing.OutCubic
                                 }
                             }
@@ -1726,7 +1638,7 @@ PanelWindow {
                             Behavior on y {
                                 enabled: launcherWindow.isKeyboardNav
                                 NumberAnimation {
-                                    duration: 250
+                                    duration: BarStyle.ms(250)
                                     easing.type: Easing.OutCubic
                                 }
                             }
@@ -1755,7 +1667,7 @@ PanelWindow {
                                 anchors.fill: parent
 
                                 scale: ma.pressed ? 0.98 : 1.0
-                                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+                                Behavior on scale { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -1772,7 +1684,7 @@ PanelWindow {
                                         tintAmount: 0.3
                                         press: ma.pressed ? 0.8 : 0.2
                                     }
-                                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutSine } }
+                                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120); easing.type: Easing.OutSine } }
                                 }
 
                                 RowLayout {
@@ -1784,10 +1696,10 @@ PanelWindow {
                                     spacing: launcherWindow.s(10)
 
                                     Behavior on anchors.leftMargin {
-                                        NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+                                        NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutBack; easing.overshoot: 1.15 }
                                     }
                                     Behavior on anchors.rightMargin {
-                                        NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+                                        NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutBack; easing.overshoot: 1.15 }
                                     }
 
                                     Item {
@@ -1822,7 +1734,7 @@ PanelWindow {
                                                 tintAmount: delegateRoot.isSelected ? 0.1 : 0.3
                                             }
 
-                                            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                            Behavior on color { ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
                                         }
 
                                         Rectangle {
@@ -1890,7 +1802,7 @@ PanelWindow {
                                                 verticalAlignment: Text.AlignVCenter
                                                 horizontalAlignment: Text.AlignHCenter
 
-                                                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                                Behavior on color { ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
                                             }
                                         }
                                     }
@@ -1905,7 +1817,7 @@ PanelWindow {
                                             Layout.fillWidth: true
                                             text: model.name
                                             renderType: Text.NativeRendering
-                                            font.hintingPreference: Font.PreferFullHinting
+                                            font.hintingPreference: Font.PreferDefaultHinting
                                             font.family: ThemeBackend.fontFamily
                                             font.pixelSize: launcherWindow.s(13)
                                             font.weight: delegateRoot.isSelected ? Font.Bold : Font.DemiBold
@@ -1914,7 +1826,7 @@ PanelWindow {
                                             elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
 
-                                            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                            Behavior on color { ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
                                         }
 
                                         Text {
@@ -1923,7 +1835,7 @@ PanelWindow {
                                             visible: model.description !== undefined && model.description !== null && model.description !== ""
                                             text: model.description || ""
                                             renderType: Text.NativeRendering
-                                            font.hintingPreference: Font.PreferFullHinting
+                                            font.hintingPreference: Font.PreferDefaultHinting
                                             font.family: ThemeBackend.fontFamily
                                             font.pixelSize: launcherWindow.s(11)
                                             font.weight: Font.Medium
@@ -1933,7 +1845,7 @@ PanelWindow {
                                             elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
 
-                                            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                            Behavior on color { ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
                                         }
                                     }
                                 }
@@ -2051,7 +1963,7 @@ PanelWindow {
                             id: emojiScrollAnim
                             target: emojiGrid
                             property: "contentY"
-                            duration: 250
+                            duration: BarStyle.ms(250)
                             easing.type: Easing.OutCubic
                         }
 
@@ -2076,7 +1988,7 @@ PanelWindow {
 
                                 scale: emojiMa.pressed ? 0.92 : (emojiDelegateRoot.isSelected ? 1.04 : (emojiMa.containsMouse ? 1.02 : 1.0))
                                 Behavior on scale {
-                                    NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+                                    NumberAnimation { duration: BarStyle.ms(160); easing.type: Easing.OutBack; easing.overshoot: 1.25 }
                                 }
 
                                 Rectangle {
@@ -2100,7 +2012,7 @@ PanelWindow {
                                     }
 
                                     Behavior on color {
-                                        ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+                                        ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic }
                                     }
                                 }
 
@@ -2122,7 +2034,7 @@ PanelWindow {
                                         Layout.alignment: Qt.AlignHCenter | Qt.AlignBottom
                                         text: model.name
                                         renderType: Text.NativeRendering
-                                        font.hintingPreference: Font.PreferFullHinting
+                                        font.hintingPreference: Font.PreferDefaultHinting
                                         font.family: ThemeBackend.fontFamily
                                         font.pixelSize: launcherWindow.s(11)
                                         font.weight: emojiDelegateRoot.isSelected ? Font.Bold : Font.Normal
@@ -2132,7 +2044,7 @@ PanelWindow {
                                         maximumLineCount: 1
 
                                         Behavior on color {
-                                            ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+                                            ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic }
                                         }
                                     }
                                 }
@@ -2175,7 +2087,7 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: typeof I18n !== "undefined" ? I18n.t("applauncher.no_emojis_found", "No emojis found") : "No emojis found"
                                 renderType: Text.NativeRendering
-                                font.hintingPreference: Font.PreferFullHinting
+                                font.hintingPreference: Font.PreferDefaultHinting
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: launcherWindow.s(12)
                                 color: ThemeBackend.subtext0

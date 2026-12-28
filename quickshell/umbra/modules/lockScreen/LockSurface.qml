@@ -7,7 +7,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.waffle.startMenu
 import qs.modules.bars
 
 // One lock surface per monitor. Two views: a clock view (any key moves on)
@@ -22,8 +21,8 @@ Item {
     property bool loginView: false
 
     readonly property string userName: SystemInfo.username
-    readonly property color fg: SMColors.fg
-    readonly property color accent: SMColors.accent
+    readonly property color fg: ScreenColors.fg
+    readonly property color accent: ScreenColors.accent
 
     // Lets LockScreen's watchdog know this surface actually came up.
     Component.onCompleted: { root.lock.surfaceShown = true; appearAnim.start() }
@@ -125,72 +124,46 @@ Item {
     Behavior on loginProgress { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
     function stage(from) { return Math.max(0, Math.min(1, loginProgress * 3 - from)) }
 
+    // The wallpaper, sharp: the glass in front of it does the softening.
     LockBackdrop {
+        id: wall
         anchors.fill: parent
         opacity: root.appear
-        clear: root.loginView ? 0 : 1
-        Behavior on clear { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+        clear: 1
     }
+    ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
 
-    // Extra smoke over the wallpaper while logging in.
+    // a little darker while logging in
     Rectangle {
         anchors.fill: parent
         color: "black"
-        opacity: root.loginView ? 0.35 : 0
+        opacity: root.loginView ? 0.3 : 0
         Behavior on opacity { NumberAnimation { duration: 350 } }
     }
 
     // a click does what a key does
     TapHandler { enabled: !root.loginView; onTapped: root.showLogin() }
 
-    // ---------------- the panel ----------------
-    // One sheet from the top edge, the shape the bar uses. It holds the clock, and stretches down over the login.
-    EdgeSheet {
-        x: panel.x; y: panel.y; width: panel.width; height: panel.height
-        radius: 28; flare: 22
+    // ---------------- the clock ----------------
+    // Cut from clear glass, in the same place as on the power menu.
+    LockClock {
+        id: clock
+        x: Math.round((root.width - width) / 2)
+        y: Math.round(root.height * 0.11 - 40 * (1 - root.appear) - 50 * root.unlockT * root.unlockT)
+        opacity: root.appear * (1 - root.unlockT)
+        backdrop: behind
     }
+
     Item {
         id: panel
-        readonly property real slip: root.unlockT * root.unlockT
-        readonly property bool finger: root.lock.fingerprint !== ""
-        property real fingerRoom: finger ? 44 : 0
-        Behavior on fingerRoom { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        readonly property real closed: clockHead.height + 40
-        readonly property real opened: closed + loginCol.height + 16
-        width: Math.min(root.width - 80, 420)
-        height: Math.round(closed + (opened - closed) * root.loginProgress + fingerRoom)
-        x: Math.round((root.width - width) / 2)
-        y: -Math.round((height + 4) * (1 - root.appear + slip))
-        // what is below the edge of the growing sheet stays covered
-        clip: root.loginProgress > 0 && root.loginProgress < 1
-
-        ColumnLayout {
-            id: clockHead
-            x: Math.round((panel.width - width) / 2)
-            y: 16
-            spacing: -10
-            LockText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale().toString(DateTime.clock.date, "hh:mm")
-                color: BarStyle.text
-                font.pixelSize: 112
-                font.weight: Font.ExtraBold
-                font.letterSpacing: -4
-            }
-            LockText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale().toString(DateTime.clock.date, "dddd d MMMM")
-                color: BarStyle.subtext
-                font.pixelSize: 16
-            }
-        }
+        anchors.fill: parent
 
         // ---------------- login view ----------------
         ColumnLayout {
             id: loginCol
             property real slide: root.loginView ? 0 : 24
             x: Math.round((panel.width - width) / 2)
-            y: Math.round(panel.closed + slide)
+            y: Math.round(root.height * 0.56 + slide)
             spacing: 14
             // while unlocking the parts fade one after another (the pill and name first, the avatar last), so the
             // column itself only fades out at the very end
@@ -246,11 +219,20 @@ Item {
                     NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 40 }
                 }
 
+                GlassPane {
+                    anchors.fill: parent
+                    radius: height / 2
+                    opacity: fieldWrap.chrome
+                    color: BarStyle.glassClear
+                    backdrop: behind
+                    frost: 3
+                    origin: Qt.point(loginCol.x + fieldWrap.x + fieldWrap.shakeOffset, loginCol.y + fieldWrap.y)
+                }
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
                     opacity: fieldWrap.chrome
-                    color: BarStyle.card
+                    color: "transparent"
                     border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking ? 2 : 0
                     border.color: root.lock.failed ? Appearance.colors.colError
                                 : root.lock.verifying || root.lock.unlocking ? ColorUtils.applyAlpha(root.accent, 0.5)
@@ -318,7 +300,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: opacity > 0
                         text: "enter password"
-                        opacity: root.shownLength === 0 ? 0.55 : 0
+                        opacity: root.shownLength === 0 ? 0.8 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
                         font.pixelSize: 16
                     }
@@ -370,7 +352,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.lock.unlocking ? "check" : "arrow_forward"
                         iconSize: 20
-                        color: SMColors.bg
+                        color: ScreenColors.bg
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -390,7 +372,7 @@ Item {
                 LockText {
                     anchors.centerIn: parent
                     text: root.capsLock ? "caps lock is on" : "esc to go back"
-                    opacity: root.lock.failed || root.lock.verifying ? 0 : (root.capsLock ? 0.9 : 0.45)
+                    opacity: root.lock.failed || root.lock.verifying ? 0 : (root.capsLock ? 1 : 0.85)
                     Behavior on opacity { NumberAnimation { duration: 200 } }
                     font.pixelSize: 13
                     font.letterSpacing: 0.3
@@ -422,31 +404,24 @@ Item {
         Row {
             id: fingerRow
             readonly property string st: root.lock.fingerprint
-            x: Math.round((panel.width - width) / 2) + nudge
-            y: panel.height - 32 - 20
+            x: Math.round((panel.width - width) / 2)
+            y: panel.height - 168
             spacing: 10
             opacity: st === "" ? 0 : 1
             visible: opacity > 0
-            property real nudge: 0
             Behavior on opacity { NumberAnimation { duration: 250 } }
-            LockIcon {
-                text: fingerRow.st === "off" ? "fingerprint_off" : "fingerprint"
-                iconSize: 30
-                color: fingerRow.st === "miss" ? Appearance.colors.colError : fingerRow.st === "ok" ? root.accent : root.fg
-                opacity: fingerRow.st === "ready" ? 0.75 : fingerRow.st === "off" ? 0.45 : 1
-                Behavior on color { ColorAnimation { duration: 150 } }
+            FingerLens {
+                width: 64
+                mood: fingerRow.st === "" ? "ready" : fingerRow.st
+                level: fingerRow.st === "ok" ? 1 : 0
+                accent: root.accent
+                backdrop: behind; origin: Qt.point(fingerRow.x + x, fingerRow.y + y)
             }
             LockText {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: fingerRow.st === "miss" || fingerRow.st === "off"
                 text: fingerRow.st === "off" ? "use your password" : "not recognised, try again"
-                font.pixelSize: 13; opacity: 0.8
-            }
-            SequentialAnimation {
-                running: fingerRow.st === "miss"
-                NumberAnimation { target: fingerRow; property: "nudge"; to: -8; duration: 40 }
-                NumberAnimation { target: fingerRow; property: "nudge"; to: 8; duration: 80 }
-                NumberAnimation { target: fingerRow; property: "nudge"; to: 0; duration: 60 }
+                font.pixelSize: 14; font.weight: Font.Medium; color: "#ffffff"; styleColor: Qt.rgba(0, 0, 0, 0.6)
             }
         }
     }
@@ -455,7 +430,7 @@ Item {
         id: clockView
         property real slide: root.loginView ? 24 : 0
         x: Math.round((root.width - width) / 2)
-        y: Math.round(panel.y + panel.closed + panel.fingerRoom + 18 + slide)
+        y: Math.round(root.height * 0.11 + clock.height + 44 + slide)
         spacing: 14
         opacity: (root.loginView ? 0 : 1) * root.appear * (1 - root.unlockT)
         visible: opacity > 0
@@ -463,14 +438,19 @@ Item {
         Behavior on slide { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
         LockMusic {
+            allowed: Config.options?.bars?.lock?.music ?? true
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
             points: root.lock.visualizerPoints
+            backdrop: behind
+            origin: Qt.point(clockView.x + x, clockView.y + y)
         }
 
         LockNotifications {
             maxVisible: 4
+            backdrop: behind
+            origin: Qt.point(clockView.x + x, clockView.y + y)
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
@@ -482,7 +462,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 56
-        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -10; anchors.leftMargin: -16; anchors.rightMargin: -16; radius: 12; color: BarStyle.surface; opacity: 0.8 }
+        GlassPane { z: -1; x: -18; y: -10; width: parent.width + 36; height: parent.height + 20; radius: height / 2; color: BarStyle.glassClear; backdrop: behind; frost: 3; origin: Qt.point(hint.x + x, hint.y + y) }
         text: root.lock.fingerprint !== "" && root.lock.fingerprint !== "off" ? "press any key or touch the reader" : "press any key to unlock"
         font.pixelSize: 13
         opacity: root.loginView || !root.hintShown ? 0 : 0.85

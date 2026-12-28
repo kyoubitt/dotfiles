@@ -123,15 +123,15 @@ Item {
             width: root.width
             sourceComponent: root.comps[modelData]
             y: dragging ? root.dragTop : root.slotY(modelData)
-            Behavior on y { enabled: !sec.dragging; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: !sec.dragging; NumberAnimation { duration: BarStyle.ms(120); easing.type: Easing.OutCubic } }
             z: dragging ? 10 : 0
             scale: dragging ? 1.02 : 1
             // Sections arrive one after another once the panel is half open.
             readonly property real rise: Math.max(0, Math.min(1, (BarState.panelEnter - 0.45 - Math.min(root.names.indexOf(modelData), 6) * 0.06) / 0.3))
             opacity: (dragging ? 0.92 : 1) * rise
             transform: Translate { y: (1 - sec.rise) * 26 }
-            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: 100 } }
+            Behavior on scale { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100) } }
 
             // While anything is dragged, every section folds to its header, so the list is short
             // and the grabbed one is never a tall card covering the others.

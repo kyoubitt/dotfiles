@@ -82,23 +82,24 @@ Scope {
                     right: !notificationPopup.isLeft
                 }
                 color: "transparent"
-                readonly property int flare: BarStyle.flare
                 // the room above and below is for the sheet's flares; above it is also the corner tab's
-                readonly property int gap: 2 * flare + 4
+                readonly property int gap: 2 * BarStyle.flare + 4
+                BackgroundEffect.blurRegion: SheetBlur { sheet: pane }
                 implicitWidth: 380
                 implicitHeight: Math.min(listview.contentHeight + 2 * gap + 24, screen?.height * 0.8 ?? 600)
 
                 // one sheet out of the screen's side holds every banner
-                EdgeSheet {
+                GlassSheet {
                     edge: notificationPopup.isLeft ? "left" : "right"
+                    id: pane
                     property real out: Notifications.popupList.length > 0 && listview.contentHeight > 0 ? 1 : 0
-                    Behavior on out { NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
+                    Behavior on out { NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutQuint } }
                     width: parent.width * out
                     height: listview.height + 16
                     x: notificationPopup.isLeft ? 0 : parent.width - width
                     y: listview.y - 8
                     visible: out > 0.01
-                    Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on height { NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
                 }
 
                 NotificationListView {

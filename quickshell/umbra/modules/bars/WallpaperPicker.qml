@@ -19,6 +19,7 @@ Scope {
     property bool open: false
     property string filter: "all"
     property string query: ""
+    property string folder: ""           // only this folder of the wallpapers (a theme's own), until the picker closes
     property int index: 0
     property bool chipsPinned: false
 
@@ -31,6 +32,7 @@ Scope {
         if (root.filter === "history") list = WallpaperState.history.map(p => all.find(i => i.path === p)).filter(i => i)
         else if (root.filter === "favourites") list = all.filter(i => WallpaperState.favourites.includes(i.path))
         else if (root.filter !== "all") list = all.filter(i => i.color === root.filter)
+        if (root.folder !== "") list = list.filter(i => i.path.includes("/" + root.folder + "/"))
         const q = root.query.trim().toLowerCase()
         if (q.length > 0) list = list.filter(i => i.name.toLowerCase().includes(q))
         if (root.filter === "history") return list
@@ -46,7 +48,7 @@ Scope {
         if (NiriService.inOverview || GlobalStates.screenLocked) return
         BarState.closeAll()
         WallpaperState.refresh()
-        root.filter = "all"; root.query = ""; root.chipsPinned = false
+        root.filter = "all"; root.query = ""; root.folder = ""; root.chipsPinned = false
         root.index = Math.max(0, root.view.findIndex(i => i.path === WallpaperState.current))
         root.open = true
     }
@@ -96,6 +98,7 @@ Scope {
         function toggle(): void { root.toggle() }
         function open(): void { if (!root.open) root.show() }
         function close(): void { root.close() }
+        function folder(name: string): void { if (!root.open) root.show(); root.folder = name; root.index = 0 }
         function random(): void { if (WallpaperState.items.length === 0) WallpaperState.refresh(); root.random() }
         function next(): void { root.step(1) }
         function prev(): void { root.step(-1) }
@@ -176,7 +179,7 @@ Scope {
                 x: Math.round((win.width - width) / 2); y: Math.round(win.height * 0.07)
                 opacity: win.shown * (on ? 1 : 0.0)
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
                 Row {
                     id: chipRow
                     spacing: 6
@@ -191,12 +194,12 @@ Scope {
                         radius: BarStyle.radiusSmall
                         color: picked ? BarStyle.accent : (chipHover.hovered ? BarStyle.cardHigh : BarStyle.surface)
                         border.width: 0
-                        Behavior on color { ColorAnimation { duration: 100 } }
+                        Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
                         Row {
                             id: chipContent
                             anchors.centerIn: parent; spacing: 7
                             Rectangle { visible: chip.dot.a > 0; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: chip.dot }
-                            BarText { visible: chip.label.length > 0; anchors.verticalCenter: parent.verticalCenter; text: chip.label; font.pixelSize: 13; font.weight: Font.DemiBold; color: chip.picked ? BarStyle.onAccent : "white" }
+                            BarText { visible: chip.label.length > 0; anchors.verticalCenter: parent.verticalCenter; text: chip.label; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: chip.picked ? BarStyle.onAccent : "white" }
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.filter = chip.key; root.index = 0 } }
                         HoverHandler { id: chipHover }
@@ -216,18 +219,18 @@ Scope {
                 x: Math.round((win.width - width) / 2); y: Math.round(win.height * 0.07) + 48
                 width: searchText.implicitWidth + 34; height: 34; radius: BarStyle.radiusSmall
                 color: BarStyle.surface
-                BarText { id: searchText; anchors.centerIn: parent; text: "Search: " + root.query; font.pixelSize: 13; color: "white" }
+                BarText { id: searchText; anchors.centerIn: parent; text: "Search: " + root.query; font.pixelSize: BarStyle.px(13); color: "white" }
             }
             Rectangle {
                 x: kindChip.x - width - 8; y: Math.round(win.height * 0.07)
                 width: sortRow.implicitWidth + 28; height: 36; radius: BarStyle.radiusSmall
                 color: sortHover.hovered ? BarStyle.cardHigh : BarStyle.surface
-                Behavior on color { ColorAnimation { duration: 90 } }
+                Behavior on color { ColorAnimation { duration: BarStyle.ms(90) } }
                 Row {
                     id: sortRow
                     anchors.centerIn: parent; spacing: 7
                     BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "sort"; size: 18; color: "white" }
-                    BarText { anchors.verticalCenter: parent.verticalCenter; text: "Sort: " + WallpaperState.sortMode; font.pixelSize: 13; color: "white" }
+                    BarText { anchors.verticalCenter: parent.verticalCenter; text: "Sort: " + WallpaperState.sortMode; font.pixelSize: BarStyle.px(13); color: "white" }
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { WallpaperState.cycleSort(); root.index = 0 } }
                 HoverHandler { id: sortHover }
@@ -239,12 +242,12 @@ Scope {
                 color: kindHover.hovered ? BarStyle.cardHigh : BarStyle.surface
                 border.width: 0
                 opacity: win.shown
-                Behavior on color { ColorAnimation { duration: 100 } }
+                Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
                 Row {
                     id: kindRow
                     anchors.centerIn: parent; spacing: 7
                     BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "animation"; size: 18; color: "white" }
-                    BarText { anchors.verticalCenter: parent.verticalCenter; text: WallpaperState.fixedKind === "random" ? "Random transition" : WallpaperState.fixedKind; font.pixelSize: 13; color: "white" }
+                    BarText { anchors.verticalCenter: parent.verticalCenter; text: WallpaperState.fixedKind === "random" ? "Random transition" : WallpaperState.fixedKind; font.pixelSize: BarStyle.px(13); color: "white" }
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -291,7 +294,7 @@ Scope {
                             readonly property string thumb: near ? WallpaperState.thumbUrl(modelData.path) : ""
                             property bool arrived: false
                             property real rise: arrived ? 1 : 0
-                            Behavior on rise { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                            Behavior on rise { NumberAnimation { duration: BarStyle.ms(170); easing.type: Easing.OutCubic } }
                             // They rise in from the centre outwards.
                             Timer { running: sl.near; interval: win.shown > 0.6 ? 0 : Math.min(Math.abs(sl.index - root.index), 9) * 14; onTriggered: sl.arrived = true }
 
@@ -324,7 +327,7 @@ Scope {
                                         sourceSize: Qt.size(Math.ceil(width * 1.5), Math.ceil(height * 1.5))
                                         cache: false
                                         opacity: status === Image.Ready ? 1 : 0
-                                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                                        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
                                     }
                                     // Name and star: only as the slice opens wide.
                                     readonly property real open: Math.max(0, 1 - Math.abs(sl.d))
@@ -342,8 +345,8 @@ Scope {
                                         width: parent.width - win.skew * 2 - 80
                                         spacing: 2
                                         opacity: parent.open
-                                        BarText { width: parent.width; elide: Text.ElideRight; text: sl.modelData.name; font.pixelSize: 22; font.weight: Font.DemiBold; color: "white" }
-                                        BarText { text: sl.modelData.path.split("/").slice(-3, -1).join(" / ") + (sl.isCurrent ? ", current" : ""); font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.7) }
+                                        BarText { width: parent.width; elide: Text.ElideRight; text: sl.modelData.name; font.pixelSize: BarStyle.px(22); font.weight: Font.DemiBold; color: "white" }
+                                        BarText { text: sl.modelData.path.split("/").slice(-3, -1).join(" / ") + (sl.isCurrent ? ", current" : ""); font.pixelSize: BarStyle.px(12); color: Qt.rgba(1, 1, 1, 0.7) }
                                     }
                                     Rectangle {
                                         visible: sl.focused
@@ -394,7 +397,7 @@ Scope {
                 y: Math.round(win.height * 0.5 + win.sliceH / 2 + win.height * 0.05)
                 opacity: win.shown * 0.75
                 text: root.view.length === 0 ? (WallpaperState.loading ? "Looking for wallpapers…" : "Nothing here") : (root.index + 1) + " / " + root.view.length + "      ←  →  browse      Enter  apply      F  favourite      S  sort      R  random      Tab  filters      Esc  close"
-                font.pixelSize: 13
+                font.pixelSize: BarStyle.px(13)
                 color: "white"
             }
         }

@@ -1,9 +1,7 @@
 singleton Audio 1.0 Audio.qml
 singleton DateTime 1.0 DateTime.qml
-singleton ShellSurfaces 1.0 ShellSurfaces.qml
 singleton TrayMenuController 1.0 TrayMenuController.qml
 singleton Scaler 1.0 Scaler.qml
-singleton Compositor 1.0 Compositor.qml
 singleton Caching 1.0 Caching.qml
 singleton I18n 1.0 I18n.qml
 singleton SystemInfo 1.0 SystemInfo.qml
@@ -21,15 +19,10 @@ singleton ThemeBackend 1.0 ThemeBackend.qml
 singleton Popups 1.0 Popups.qml
 HoverMenuController 1.0 HoverMenuController.qml
 singleton Sounds 1.0 Sounds.qml
-singleton SideMusicController 1.0 SideMusicController.qml
 singleton Location 1.0 Location.qml
 singleton Lyrics 1.0 Lyrics.qml
 singleton Cava 1.0 Cava.qml
 singleton NotificationManager 1.0 NotificationManager.qml
 singleton Gamma 1.0 Gamma.qml
-singleton NiriState 1.0 NiriState.qml
-singleton MangoState 1.0 MangoState.qml
-singleton SwayState 1.0 SwayState.qml
-PopupHeader 1.0 PopupHeader.qml
 PopupCapsule 1.0 PopupCapsule.qml
 PopupSlider 1.0 PopupSlider.qml

@@ -222,7 +222,7 @@ Scope {
                 anchors.fill: parent
                 color: Qt.rgba(0.02, 0.01, 0.015, 0.40)
                 opacity: BarState.board ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
                 enabled: false
             }
             // The grid: lines at the chosen size, drawn once per size.
@@ -272,9 +272,9 @@ Scope {
                 y: (win.ghost?.y ?? 0) > 40 ? (win.ghost?.y ?? 0) - height - 8 : (win.ghost?.y ?? 0) + (win.ghost?.h ?? 0) + 8
                 width: ghostText.implicitWidth + 20; height: 24; radius: 12
                 color: BarStyle.surface; border.width: 1; border.color: BarStyle.edge
-                BarText { id: ghostText; anchors.centerIn: parent; text: Math.round(win.ghost?.x ?? 0) + ", " + Math.round(win.ghost?.y ?? 0); font.pixelSize: 11; color: BarStyle.accent }
+                BarText { id: ghostText; anchors.centerIn: parent; text: Math.round(win.ghost?.x ?? 0) + ", " + Math.round(win.ghost?.y ?? 0); font.pixelSize: BarStyle.px(11); color: BarStyle.accent }
             }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 136; text: "Drag a card. It locks to the grid; hold Alt to place it freely. Arrows nudge, Delete removes."; color: BarStyle.subtext; font.pixelSize: 12 }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 136; text: "Drag a card. It locks to the grid; hold Alt to place it freely. Arrows nudge, Delete removes."; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
 
             Repeater {
                 model: WidgetRegistry.cards.filter(c => DesktopWidgets.enabled(c.name))
@@ -304,7 +304,7 @@ Scope {
                     border.width: selected || dragging ? 2 : (dragHover.hovered ? 1 : 0)
                     border.color: overlaps ? BarStyle.danger : (selected || dragging ? BarStyle.accent : BarStyle.edge)
                     opacity: dragging ? 0.92 : 1
-                    Behavior on opacity { NumberAnimation { duration: 100 } }
+                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100) } }
                     // Picked up: it lifts a little and its shadow grows; dropped: it springs into place.
                     scale: dragging ? 1.04 : 1
                     Behavior on scale { SpringAnimation { spring: 6; damping: 0.5; epsilon: 0.002 } }
@@ -337,7 +337,7 @@ Scope {
                         anchors { left: parent.left; bottom: parent.top; bottomMargin: 6 }
                         height: 26; width: tagText.implicitWidth + 20; radius: BarStyle.radiusSmall
                         color: BarStyle.surface; border.width: 1; border.color: BarStyle.edge
-                        BarText { id: tagText; anchors.centerIn: parent; text: frame.modelData.title + (frame.selected ? "  ·  " + frame.width + " × " + frame.height : ""); font.pixelSize: 11 }
+                        BarText { id: tagText; anchors.centerIn: parent; text: frame.modelData.title + (frame.selected ? "  ·  " + frame.width + " × " + frame.height : ""); font.pixelSize: BarStyle.px(11) }
                     }
                     MouseArea {
                         id: dragArea
@@ -387,7 +387,7 @@ Scope {
                                 readonly property bool on: Math.abs(WidgetRegistry.scaleOf(frame.modelData.name) - modelData.v) < 0.01
                                 width: sz.modelData.l.length > 1 ? 38 : 32; height: 28; radius: BarStyle.radiusSmall
                                 tone: on ? "filled" : "outlined"
-                                BarText { anchors.centerIn: parent; text: sz.modelData.l; font.pixelSize: 11; font.weight: Font.DemiBold; color: sz.ink }
+                                BarText { anchors.centerIn: parent; text: sz.modelData.l; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: sz.ink }
                                 onTapped: root.setCardScale(frame.modelData.name, sz.modelData.v)
                             }
                         }
@@ -429,7 +429,7 @@ Scope {
                 id: picker
                 visible: opacity > 0
                 opacity: win.pickerOpen ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 110 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: toolbar.top
                 anchors.bottomMargin: 12
@@ -479,7 +479,7 @@ Scope {
                     section.delegate: Item {
                         required property string section
                         width: list.width; height: 28
-                        BarText { x: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; text: parent.section; font.pixelSize: 11; font.weight: Font.DemiBold; color: BarStyle.subtext }
+                        BarText { x: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; text: parent.section; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: BarStyle.subtext }
                     }
                     delegate: BarButton {
                         id: row
@@ -497,12 +497,12 @@ Scope {
                         Column {
                             x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 54 - 46
                             BarText { width: parent.width; elide: Text.ElideRight; text: row.modelData.title; color: BarStyle.text }
-                            BarText { width: parent.width; elide: Text.ElideRight; text: row.modelData.w + " × " + row.modelData.h; font.pixelSize: 11; color: BarStyle.subtext }
+                            BarText { width: parent.width; elide: Text.ElideRight; text: row.modelData.w + " × " + row.modelData.h; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                         }
                         BarIcon { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: row.added ? "check_circle" : "add_circle"; size: 22; fill: row.added ? 1 : 0; color: row.added ? BarStyle.accent : BarStyle.subtext }
                     }
                 }
-                BarText { visible: list.count === 0; y: searchBox.height + 12; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "No widget matches"; color: BarStyle.subtext; font.pixelSize: 12 }
+                BarText { visible: list.count === 0; y: searchBox.height + 12; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "No widget matches"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
             }
 
             // ---- Align: with a card selected, line it up with the screen.
@@ -514,7 +514,7 @@ Scope {
                 anchors.bottomMargin: 12
                 visible: opacity > 0
                 opacity: win.selected !== "" && !win.pickerOpen ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 110 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
                 Row {
                     spacing: 2
                     Repeater {
@@ -545,7 +545,7 @@ Scope {
                     spacing: 8
                     EditorChip { size: 40; icon: "add"; label: "Add widget"; toggled: win.pickerOpen; onTapped: win.pickerOpen = !win.pickerOpen }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 24; color: BarStyle.edge }
-                    BarText { anchors.verticalCenter: parent.verticalCenter; text: "Grid"; color: BarStyle.subtext; font.pixelSize: 12 }
+                    BarText { anchors.verticalCenter: parent.verticalCenter; text: "Grid"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
                     Repeater {
                         model: [0, 8, 16, 32, 64]
                         delegate: EditorChip {

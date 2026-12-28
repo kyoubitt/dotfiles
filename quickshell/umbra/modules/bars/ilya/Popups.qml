@@ -21,7 +21,7 @@ QtObject {
         const x = item ? item.mapToItem(null, item.width / 2, 0).x : 960;
         // the popup grows out of the tab that was clicked
         const w = item?.QsWindow?.window?.width ?? 0;
-        const side = !w ? "" : x < BarState.left.width ? "left" : x > w - BarState.right.width ? "right" : "middle";
+        const side = !w ? "" : x < BarState.left.rest ? "left" : x > w - BarState.right.rest ? "right" : "middle";
         GlobalStates.barPopup = { kind: k, x: Math.round(x), tab: tab, side: side };
     }
 }

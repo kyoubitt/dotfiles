@@ -11,51 +11,58 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
+import qs.modules.lockScreen
 
 Scope {
     id: root
 
-    // icon, name and key; drawn once in light and once in the dark ink where the liquid is
-    component Face: Item {
-        id: fc
-        required property var sb                // the button it belongs to
-        property color ink: "#ffffff"
-        BarIcon { x: 18; y: 18; name: fc.sb.icon; size: 32; fill: 1; color: fc.ink }
-        BarText { x: 18; y: parent.height - 60; text: fc.sb.label; color: fc.ink; font.pixelSize: 15; font.weight: Font.Bold }
-        BarText { x: 18; y: parent.height - 36; text: fc.sb.key.toLowerCase(); font.pixelSize: 13; color: fc.ink; opacity: 0.55 }
-    }
-
-    // Hold-to-confirm capsule after ilyamiro's power actions (serpantinum, AGPL-3.0) and the liquid fill shader of the
-    // Material You theme by Darkkal44 (MIT): press and hold, a wave fills the capsule, and when it is full the action runs.
-    // Letting go drains it again. The heavier the action, the longer the hold.
+    // Hold-to-confirm lens after ilyamiro's power actions (serpantinum, AGPL-3.0) and the liquid fill shader of the
+    // Material You theme by Darkkal44 (MIT): a round pane of clear glass. Press and hold, a wave fills it, and when it is
+    // full the action runs. Letting go drains it again. The heavier the action, the longer the hold.
     component SessionButton: Item {
         id: sb
         required property string icon
         required property string label
+        required property ShaderEffectSource backdrop
+        property point origin                   // of this button, on the backdrop
         property color tone: BarStyle.accent
         property real weight: 1
         property bool selected: false
-        property real leave: 0                  // 0..1, how far the menu has gone when another capsule fired
-        property bool chosen: false             // this is the capsule that fired
+        property real leave: 0                  // 0..1, how far the menu has gone when another lens fired
+        property bool chosen: false             // this is the lens that fired
         readonly property real level: hold.level
         readonly property bool lit: hold.resting || hold.level > 0.001
-        property alias face: capsule             // the capsule itself: where the liquid floods out from
+        property alias face: capsule             // the lens itself: where the liquid floods out from
         signal activated()
         signal tapped()
         function press(): void { hold.keyDown() }
         function release(): void { hold.keyUp() }
         property string key: ""
-        implicitWidth: 158
-        implicitHeight: 158
+        implicitWidth: 128
+        implicitHeight: 128 + 62
 
-        Rectangle {
+        Column {
+            y: 128 + 16
+            width: parent.width
+            spacing: 2
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: sb.label; color: "#ffffff"; font.pixelSize: 15; font.weight: Font.Bold; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4) }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: sb.key.toLowerCase(); color: "#ffffff"; opacity: 0.7; font.pixelSize: 13; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4) }
+        }
+
+        Item {
             id: capsule
             readonly property Item owner: sb
-            anchors.fill: parent
-            radius: BarStyle.radiusLarge
-            color: sb.lit ? BarStyle.cardHigh : BarStyle.surface
-            Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            clip: true
+            readonly property real radius: width / 2
+            width: 128; height: 128
+            GlassPane {
+                anchors.fill: parent
+                radius: width / 2
+                backdrop: sb.backdrop
+                origin: Qt.point(sb.origin.x, sb.origin.y + capsule.bob)
+                bevel: 46; bend: 62; frost: 1.5
+                color: Qt.alpha(BarStyle.surface, sb.lit ? 0.12 : BarStyle.glassTint * 0.5)
+                Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+            }
             property real bob: 0
             transform: Translate { y: capsule.bob }
             scale: (hold.holding ? 0.97 : (sb.lit ? 1.03 : 1)) + (sb.chosen ? 0.07 * sb.leave : 0)
@@ -76,16 +83,18 @@ Scope {
                 fragmentShader: Qt.resolvedUrl("fluid_wave.frag.qsb")
                 NumberAnimation on phase { running: sb.level > 0 && sb.level < 1; loops: Animation.Infinite; from: 0; to: Math.PI * 2; duration: 800 }
             }
+            // the rim again, over the liquid: it is inside the glass
+            GlassPane { anchors.fill: parent; radius: width / 2; bevel: 46; color: "transparent"; visible: sb.level > 0.001 }
             Rectangle { anchors.fill: parent; radius: capsule.radius; color: "#ffffff"; opacity: 0
                 NumberAnimation on opacity { id: flash; running: false; from: 0.6; to: 0; duration: 500; easing.type: Easing.OutExpo } }
 
-            Face { sb: capsule.owner; anchors.fill: parent; opacity: sb.lit ? 1 : 0.8 }
-            // the same icon and name in the dark colour, only where the liquid is
+            BarIcon { anchors.centerIn: parent; name: sb.icon; size: 40; fill: 1; color: "#ffffff" }
+            // the same icon in the dark colour, only where the liquid is
             Item {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * sb.level
                 clip: true
-                Face { sb: capsule.owner; x: 0; y: -(capsule.height - parent.height); width: capsule.width; height: capsule.height; ink: BarStyle.onAccent }
+                BarIcon { x: (capsule.width - width) / 2; y: (capsule.height - height) / 2 - (capsule.height - parent.height); name: sb.icon; size: 40; fill: 1; color: BarStyle.onAccent }
             }
         }
 
@@ -100,6 +109,7 @@ Scope {
             id: hold
             anchors.fill: parent
             weight: sb.weight
+            base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)
             selected: sb.selected
             onActivated: { flash.restart(); sb.activated() }
             onTapped: { nudge.restart(); sb.tapped() }
@@ -127,16 +137,27 @@ Scope {
                 anchors.fill: parent
                 opacity: Math.min(content.enter * 3, 1)
 
-                // Real frosted-glass backdrop: the actual wallpaper, blurred live.
+                // the wallpaper, sharp, for the glass to bend; the same picture and clock as the lock screen, so Lock has no seam
                 LockBackdrop {
+                    id: wall
                     anchors.fill: parent
+                    clear: 1
                     visible: !fx.covered
+                }
+                ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
+                Rectangle { anchors.fill: parent; color: "black"; opacity: 0.22 * (1 - content.leave); visible: !fx.covered }
+                LockClock {
+                    x: Math.round((parent.width - width) / 2)
+                    y: Math.round(parent.height * 0.11 - 24 * (1 - Math.min(1, content.enter * 1.6)))
+                    opacity: fx.covered ? 0 : (content.fadeBackdrop ? 1 - content.leave : 1)
+                    backdrop: behind
                 }
 
                 ColumnLayout {
                     id: content
-                    anchors.centerIn: parent
-                    spacing: 32
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.round(parent.height * 0.54)
+                    spacing: 40
                     opacity: fx.covered ? 0 : 1           // not visible:false, it keeps the keyboard focus (Escape still works)
 
                     focus: true
@@ -146,14 +167,15 @@ Scope {
                     property bool fadeBackdrop: true      // false for Lock: the lock screen shows the same blurred wallpaper
                     property int chosen: -1
                     // fx is how the screen goes once the capsule has fired (ExitFx): fade to black, dim under a moon, or CRT off
+                    readonly property var hidden: [...(Config.options?.bars?.power?.hidden ?? [])]
                     readonly property var actions: [
-                        { icon: "logout", label: "Log out", hint: "E", weight: 0.9, tone: "accent", fx: "fade", cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
-                        { icon: "lock", label: "Lock", hint: "L", weight: 0.6, tone: "accent", lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
-                        { icon: "bedtime", label: "Sleep", hint: "S", weight: 0.8, tone: "accent", fx: "sleep", cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
-                        { icon: "restart_alt", label: "Restart", hint: "R", weight: 1.3, tone: "accent", fx: "crt", cmd: ["systemctl", "reboot"] },
-                        { icon: "power_settings_new", label: "Shut down", hint: "U", weight: 1.6, tone: "danger", fx: "crt", cmd: ["systemctl", "poweroff"] }
-                    ]
-                    property string hintText: "Hold a tile, or its key, to confirm"
+                        { id: "logout", icon: "logout", label: "Log out", hint: "E", weight: 0.9, tone: "accent", fx: "fade", cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
+                        { id: "lock", icon: "lock", label: "Lock", hint: "L", weight: 0.6, tone: "accent", lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
+                        { id: "sleep", icon: "bedtime", label: "Sleep", hint: "S", weight: 0.8, tone: "accent", fx: "sleep", cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
+                        { id: "restart", icon: "restart_alt", label: "Restart", hint: "R", weight: 1.3, tone: "accent", fx: "crt", cmd: ["systemctl", "reboot"] },
+                        { id: "off", icon: "power_settings_new", label: "Shut down", hint: "U", weight: 1.6, tone: "danger", fx: "crt", cmd: ["systemctl", "poweroff"] }
+                    ].filter(a => !content.hidden.includes(a.id))
+                    property string hintText: "Hold a button, or its key, to confirm"
                     property bool sent: false
 
                     // The capsule fired: the others fade away and, except for Lock, its liquid floods the window; the command
@@ -220,32 +242,10 @@ Scope {
 
                     Component.onCompleted: content.forceActiveFocus()
 
-                    ColumnLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
-                        opacity: content.fadeBackdrop ? 1 - content.leave : 1
-                        transform: Translate { y: (1 - Math.min(1, content.enter * 1.6)) * -18 }
-
-                        BarText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: Qt.locale().toString(DateTime.clock.date, "hh:mm")
-                            font.family: BarStyle.displayFont
-                            font.pixelSize: 96
-                            font.weight: BarStyle.displayWeight
-                            color: "#ffffff"
-                        }
-                        BarText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: Qt.locale().toString(DateTime.clock.date, "dddd, d MMMM")
-                            font.pixelSize: 18
-                            color: "#ffffff"; opacity: 0.7
-                        }
-                    }
-
                     RowLayout {
                         id: actionRow
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 12
+                        spacing: 36
                         Repeater {
                             id: caps
                             model: content.actions
@@ -261,6 +261,8 @@ Scope {
                                 icon: modelData.icon
                                 label: modelData.label
                                 key: modelData.hint
+                                backdrop: behind
+                                origin: Qt.point(content.x + actionRow.x + x, content.y + actionRow.y + y + (1 - appear) * 40 + (chosen ? 0 : leave * 10))
                                 tone: modelData.tone === "danger" ? BarStyle.danger : BarStyle.accent
                                 weight: modelData.weight ?? 1
                                 selected: content.sel === index
@@ -278,11 +280,12 @@ Scope {
                         Layout.alignment: Qt.AlignHCenter
                         text: content.hintText
                         font.pixelSize: 14
-                        color: content.hintText.indexOf("Keep") === 0 ? BarStyle.accent : "#ffffff"
-                        opacity: (content.hintText.indexOf("Keep") === 0 ? 1 : 0.5) * Math.min(1, content.enter * 1.4) * (1 - content.leave)
+                        color: "#ffffff"
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4)
+                        opacity: (content.hintText.indexOf("Keep") === 0 ? 1 : 0.9) * Math.min(1, content.enter * 1.4) * (1 - content.leave)
                         Behavior on color { ColorAnimation { duration: 160 } }
                     }
-                    Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "Hold a tile, or its key, to confirm" }
+                    Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "Hold a button, or its key, to confirm" }
                 }
 
                 // On top of everything: the liquid of the fired capsule flooding the window, and what follows it

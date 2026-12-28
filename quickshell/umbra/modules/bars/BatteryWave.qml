@@ -39,6 +39,6 @@ ClippingRectangle {
             c.fill()
         }
     }
-    BarText { x: 16; anchors.verticalCenter: parent.verticalCenter; text: Math.round(root.level * 100) + "%"; font.pixelSize: 18; font.weight: Font.Bold; color: BarStyle.onAccent }
+    BarText { x: 16; anchors.verticalCenter: parent.verticalCenter; text: Math.round(root.level * 100) + "%"; font.pixelSize: BarStyle.px(18); font.weight: Font.Bold; color: BarStyle.onAccent }
     BarIcon { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } name: root.charging ? "bolt" : "battery_full"; size: 22; fill: 1; color: BarStyle.text }
 }

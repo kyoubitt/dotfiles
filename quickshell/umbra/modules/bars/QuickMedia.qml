@@ -49,7 +49,7 @@ ClippingRectangle {
         blurMax: 48
         brightness: -0.35
         opacity: art.status === Image.Ready ? 0.7 : 0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(180) } }
     }
     // a veil so the text reads whatever the cover looks like
     Rectangle { anchors.fill: parent; color: Qt.rgba(BarStyle.card.r, BarStyle.card.g, BarStyle.card.b, art.status === Image.Ready ? 0.4 : 0) }
@@ -60,7 +60,7 @@ ClippingRectangle {
         anchors.centerIn: parent
         spacing: 4
         BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "music_off"; size: 26; color: BarStyle.subtext }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: "No media playing"; font.pixelSize: 12; color: BarStyle.subtext }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: "No media playing"; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
     }
 
     Item {
@@ -92,7 +92,7 @@ ClippingRectangle {
             width: parent.width - x - 14; height: cover.height
             BarMarquee { width: parent.width; text: root.p?.trackTitle ?? "Nothing playing"; pixelSize: 15; weight: Font.DemiBold }
             BarMarquee { y: 22; width: parent.width - 54; text: root.p?.trackArtist ?? ""; color: BarStyle.subtext; pixelSize: 12 }
-            BarText { y: parent.height - height; text: root.fmt(root.pos) + " / " + root.fmt(root.len); font.pixelSize: 11; color: BarStyle.subtext }
+            BarText { y: parent.height - height; text: root.fmt(root.pos) + " / " + root.fmt(root.len); font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
             // play: a circle while paused, a rounded square in the accent while it plays
             BarButton {
                 id: playBtn

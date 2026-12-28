@@ -109,26 +109,27 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region {}
+            BackgroundEffect.blurRegion: SheetBlur { sheet: pill }
 
             // rises out of the edge and sinks back into it; the content rides along
-            EdgeSheet {
+            GlassSheet {
                 id: pill
                 readonly property bool bar: root.value >= 0
                 property real out: root.shown ? 1 : 0
                 Behavior on out { NumberAnimation { duration: root.shown ? 260 : 180; easing.type: root.shown ? Easing.OutQuint : Easing.InCubic } }
-                edge: root.position === "top" ? "top" : "bottom"
-                clip: false
+                readonly property bool atTop: root.position === "top"
+                edge: atTop ? "top" : "bottom"
                 width: bar ? 300 : Math.max(180, line.implicitWidth + 56)
-                height: 52 * out
+                height: 54 * out
                 x: Math.round((parent.width - width) / 2)
-                y: edge === "top" ? 0 : parent.height - height
+                y: atTop ? 0 : parent.height - height
                 visible: out > 0.01
-                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
 
                 Item {
                 id: inside
-                width: parent.width; height: 52
-                y: pill.edge === "top" ? pill.height - 52 : 0
+                width: parent.width; height: 54
+                y: pill.atTop ? pill.height - height : 0
                 opacity: pill.out
                 BarIcon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 22; fill: 1; color: BarStyle.accent }
 
@@ -137,15 +138,16 @@ Scope {
                     visible: pill.bar
                     x: 58; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 58 - 22; height: 34
-                    BarText { anchors { left: parent.left; top: parent.top } text: root.label; font.pixelSize: 12; color: BarStyle.subtext }
-                    BarText { anchors { right: parent.right; top: parent.top } text: root.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    BarText { anchors { left: parent.left; top: parent.top } text: root.label; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
+                    RollingNumber { visible: /^\d+%$/.test(root.text); anchors { right: parent.right; top: parent.top } value: parseInt(root.text) || 0; suffix: "%"; pixelSize: BarStyle.px(12); weight: Font.DemiBold }
+                    BarText { visible: !/^\d+%$/.test(root.text); anchors { right: parent.right; top: parent.top } text: root.text; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold }
                     Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; }
                         height: 6; radius: 3; color: BarStyle.cardHigh }
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: Math.max(6, parent.width * Math.max(0, Math.min(1, root.value))); height: 6; radius: 3
                         color: BarStyle.accent
-                        Behavior on width { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                        Behavior on width { NumberAnimation { duration: BarStyle.ms(90); easing.type: Easing.OutCubic } }
                     }
                 }
 

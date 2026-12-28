@@ -24,7 +24,7 @@ Rectangle {
     radius: glide ? Math.min(width, height) / 2 : BarStyle.radiusSmall
     antialiasing: true
     color: Qt.rgba(BarStyle.text.r, BarStyle.text.g, BarStyle.text.b, pressed ? pressAlpha : ((hovered || glide) ? hoverAlpha : 0))
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
 
     // ---- glide: where the layer is going, where its four edges are, and whether it has been placed yet
     property real goalL: 0
@@ -79,14 +79,14 @@ Rectangle {
     FrameAnimation { running: root.glide && root.target !== null; onTriggered: root.measure() }
 
     opacity: glide ? (has ? 1 : 0) : 1
-    Behavior on opacity { enabled: root.glide; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    Behavior on opacity { enabled: root.glide; NumberAnimation { duration: BarStyle.ms(140); easing.type: Easing.OutCubic } }
     visible: !glide || has || opacity > 0
     onOpacityChanged: if (root.glide && opacity === 0 && !has) root.placed = false
 
     readonly property bool moving: glide && has && (Math.abs(edgeL - goalL) > 0.5 || Math.abs(edgeR - goalR) > 0.5
         || Math.abs(edgeT - goalT) > 0.5 || Math.abs(edgeB - goalB) > 0.5)
     property real lift: moving ? 1 : 0
-    Behavior on lift { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    Behavior on lift { NumberAnimation { duration: BarStyle.ms(240); easing.type: Easing.OutCubic } }
     scale: glide ? (pressed ? 0.92 : 1 + 0.07 * lift) : 1
-    Behavior on scale { enabled: root.glide; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    Behavior on scale { enabled: root.glide; NumberAnimation { duration: BarStyle.ms(140); easing.type: Easing.OutCubic } }
 }

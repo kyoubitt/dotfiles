@@ -13,7 +13,7 @@ Scope {
     property bool open: false
     property string source: ""
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property string shotsDir: Quickshell.env("HOME") + "/Pictures/Screenshots"
+    readonly property string shotsDir: BarTools.shotsDir
 
     function edit(path: string): void {
         if (path.length === 0) return
@@ -164,7 +164,7 @@ Scope {
                     ShotButton { icon: "save"; tip: "Save  (Ctrl+S)"; onTapped: win.saveDefault() }
                     ShotButton { icon: "save_as"; tip: "Save as…  (Ctrl+Shift+S)"; onTapped: win.saveAs() }
                 }
-                BarText { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; text: Math.round(win.cw) + "×" + Math.round(win.ch); color: BarStyle.subtext; font.pixelSize: 13 }
+                BarText { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; text: Math.round(win.cw) + "×" + Math.round(win.ch); color: BarStyle.subtext; font.pixelSize: BarStyle.px(13) }
             }
 
             // ---- Bottom bar: style on the left, the place to save on the right
@@ -206,7 +206,7 @@ Scope {
                             x: 40; width: parent.width - 52; height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
                             color: BarStyle.text
-                            font.pixelSize: 13
+                            font.pixelSize: BarStyle.px(13)
                             clip: true
                             selectByMouse: true
                             text: win.fname
@@ -222,7 +222,7 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         color: saveArea.pressed ? BarStyle.border : BarStyle.accent
                         scale: saveArea.pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: 70 } }
+                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(70) } }
                         Row {
                             id: saveRow; anchors.centerIn: parent; spacing: 7
                             BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "save"; size: 19; color: BarStyle.onAccent }
@@ -235,7 +235,7 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         color: copyArea.pressed ? BarStyle.border : BarStyle.plateHover
                         scale: copyArea.pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: 70 } }
+                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(70) } }
                         Row {
                             id: copyRow; anchors.centerIn: parent; spacing: 7
                             BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "content_copy"; size: 19; color: BarStyle.text }

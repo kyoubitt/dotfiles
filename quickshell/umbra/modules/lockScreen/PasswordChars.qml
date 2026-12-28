@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.waffle.startMenu
 
 // One expressive shape per typed character. Each grows in with a springy overshoot and settles from the
 // accent colour to the foreground colour. The row follows the newest character when the password outgrows
@@ -139,8 +138,8 @@ Flickable {
                         ]
                         shape: charShapes[charItem.index % charShapes.length]
 
-                        readonly property color base: Qt.tint(SMColors.accent, Qt.rgba(SMColors.fg.r, SMColors.fg.g, SMColors.fg.b, charItem.settle))
-                        readonly property color withAccent: Qt.tint(base, Qt.rgba(SMColors.accent.r, SMColors.accent.g, SMColors.accent.b, charItem.fx[5]))
+                        readonly property color base: Qt.tint(ScreenColors.accent, Qt.rgba(ScreenColors.fg.r, ScreenColors.fg.g, ScreenColors.fg.b, charItem.settle))
+                        readonly property color withAccent: Qt.tint(base, Qt.rgba(ScreenColors.accent.r, ScreenColors.accent.g, ScreenColors.accent.b, charItem.fx[5]))
                         color: Qt.tint(withAccent, Qt.rgba(root.warnColor.r, root.warnColor.g, root.warnColor.b, charItem.fx[6]))
                         implicitSize: 0
                         opacity: 0

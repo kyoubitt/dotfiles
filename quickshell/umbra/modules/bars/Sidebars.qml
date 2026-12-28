@@ -9,7 +9,7 @@ import qs.services
 import qs.modules.common
 
 // Two slide-in panels. Left: the quick panel (toggles, sliders, player, tasks, stats).
-// Right: collapsible sections for calendar, weather, notifications and system.
+// Right: the tools (timer, calculator, converter, notes) and the translator.
 // Open from the bar buttons or with `ipc call sidebars toggle left|right`: that pins the panel
 // (click outside or Escape closes it). Resting the pointer on a screen edge only peeks: no click
 // catcher, the panel leaves with the pointer, and touching anything inside pins it.
@@ -107,6 +107,36 @@ Scope {
                 }
                 Timer { interval: 90; running: strip.active && strip.visible; onTriggered: BarState.peek(strip.side) }
             }
+            // A finger cannot rest on an edge: on a touchscreen a short strip in the middle of each side is swiped in from,
+            // and one at the bottom brings up the apps. They are no wider than the gap round the windows.
+            component Swipe: PanelWindow {
+                id: swipe
+                required property string from
+                readonly property bool side: from !== "bottom"
+                screen: edges.modelData
+                visible: BarState.hasTouch && (root.options.touchEdges ?? true) && BarState.sidebar === "" && !NiriService.inOverview && !GlobalStates.screenLocked && !edges.trulyFull
+                color: "transparent"
+                exclusionMode: ExclusionMode.Ignore
+                implicitWidth: side ? 8 : 360
+                implicitHeight: side ? 320 : 8
+                anchors { left: from === "left"; right: from === "right"; bottom: from === "bottom" }
+                WlrLayershell.namespace: "quickshell:umbra-touch-edge"
+                WlrLayershell.layer: WlrLayer.Top
+                DragHandler {
+                    target: null; acceptedDevices: PointerDevice.TouchScreen; dragThreshold: 14
+                    property bool done: false
+                    onActiveChanged: if (active) { done = false; BarState.touched() }
+                    onActiveTranslationChanged: {
+                        const t = activeTranslation
+                        if (!active || done || (swipe.from === "left" ? t.x : swipe.from === "right" ? -t.x : -t.y) < 36) return
+                        done = true
+                        if (swipe.side) BarState.toggleSidebar(swipe.from); else GlobalStates.searchOpen = true
+                    }
+                }
+            }
+            Swipe { from: "left" }
+            Swipe { from: "right" }
+            Swipe { from: "bottom" }
             Strip { side: "left" }
             Strip { side: "right" }
         }
@@ -129,7 +159,7 @@ Scope {
             property string tab: "main"
             Component.onCompleted: {
                 const sb = Config.options?.bars?.sidebars
-                if (sb && !sb.collapsedV2) { sb.expanded = ["notifications"]; sb.collapsedV2 = true }
+                if (sb && !sb.collapsedV2) { sb.expanded = ["timer"]; sb.collapsedV2 = true }
             }
             property string query: ""
             readonly property bool onRight: displaySide === "right"
@@ -177,11 +207,8 @@ Scope {
                 HoverHandler { id: holdHover }
             }
 
-            EdgeSheet {
-                visible: panel.visible
-                edge: win.onRight ? "right" : "left"
-                x: panel.x; y: panel.y; width: panel.width; height: panel.height
-            }
+            GlassSheet { id: glass; visible: panel.visible; edge: win.onRight ? "right" : "left"; x: panel.x; y: panel.y; width: panel.width; height: panel.height }
+            BackgroundEffect.blurRegion: SheetBlur { sheet: glass }
             Item {
                 id: panel
                 readonly property int fullWidth: 384
@@ -190,11 +217,17 @@ Scope {
                 visible: p > 0.001
                 clip: true
                 // Grows out of the screen edge, between the bar's corner tab and the bottom.
-                width: fullWidth * p
+                width: Math.round(fullWidth * p)
                 y: BarStyle.barHeight + 2 * BarStyle.flare + 4
-                height: win.height - y - BarStyle.flare - 8
+                height: win.height - y - BarStyle.flare - 6
                 x: win.onRight ? screenW - width : 0
                 MouseArea { anchors.fill: parent }
+                TouchSense {}
+                // swipe it back to its edge
+                DragHandler {
+                    target: null; acceptedDevices: PointerDevice.TouchScreen; yAxis.enabled: false; dragThreshold: 24
+                    onActiveChanged: if (!active && (win.onRight ? persistentTranslation.x : -persistentTranslation.x) > 60) BarState.closeAll(); else if (active) persistentTranslation = Qt.vector2d(0, 0)
+                }
 
                 // A panel opened by the screen edge leaves when the pointer does. The gap between the
                 // panel and the screen edge counts as inside, or the panel would close under a pointer
@@ -218,9 +251,9 @@ Scope {
                     id: head
                     x: 20; y: 14; width: parent.width - 40
                     avatar: !win.onRight
-                    icon: "notifications"
-                    title: win.onRight ? "Notifications" : (Config.options?.account?.name || SystemInfo.displayName)
-                    subtitle: win.onRight ? "Timer, notes and tools below" : ""
+                    icon: "handyman"
+                    title: win.onRight ? "Tools" : (Config.options?.account?.name || SystemInfo.displayName)
+                    subtitle: win.onRight ? "Timer, notes and the translator" : ""
                     PanelButton { icon: "push_pin"; size: 36; toggled: BarState.pinned; tip: BarState.pinned ? "Pinned: stays until closed" : "Pin open"; onTapped: BarState.pinned = !BarState.pinned }
                     PanelButton { icon: "close"; size: 36; tip: "Close"; onTapped: BarState.closeAll() }
                 }
@@ -236,7 +269,7 @@ Scope {
                     Row {
                         anchors.centerIn: parent; spacing: 8
                         BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "widgets"; size: 16; fill: 1; color: BarStyle.accent }
-                        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Edit widgets"; font.pixelSize: 13; font.weight: Font.DemiBold; color: editBtn.ink }
+                        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Edit widgets"; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: editBtn.ink }
                     }
                 }
                 // Sections / Translate as one segmented control with a sliding highlight
@@ -266,7 +299,7 @@ Scope {
                             Row {
                                 anchors.centerIn: parent; spacing: 6
                                 BarIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.i; size: 16; fill: tb.on ? 1 : 0; color: tb.on ? BarStyle.onAccent : BarStyle.subtext }
-                                BarText { anchors.verticalCenter: parent.verticalCenter; text: tb.modelData.t; font.pixelSize: 13; font.weight: Font.DemiBold; color: tb.on ? BarStyle.onAccent : BarStyle.subtext }
+                                BarText { anchors.verticalCenter: parent.verticalCenter; text: tb.modelData.t; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: tb.on ? BarStyle.onAccent : BarStyle.subtext }
                             }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.tab = tb.modelData.k }
                         }
@@ -285,7 +318,7 @@ Scope {
                         x: 42; width: parent.width - 42 - 40; height: parent.height
                         verticalAlignment: TextInput.AlignVCenter
                         color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
-                        font.family: Appearance.font.family.expressive; font.pixelSize: 13
+                        font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(13)
                         renderType: Text.NativeRendering
                         clip: true
                         text: win.query
@@ -297,7 +330,7 @@ Scope {
                             const f = rightSections.firstMatch
                             if (f !== "" && !Config.options.bars.sidebars.expanded.includes(f)) Config.options.bars.sidebars.expanded = Config.options.bars.sidebars.expanded.concat([f])
                         }
-                        BarText { visible: searchInput.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Search sections and tools"; font.pixelSize: 13; color: BarStyle.subtext; opacity: 0.8 }
+                        BarText { visible: searchInput.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Search sections and tools"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext; opacity: 0.8 }
                     }
                     BarIcon {
                         visible: searchInput.text.length > 0
@@ -321,7 +354,7 @@ Scope {
                     anchors.fill: parent
                     anchors.margins: 20
                     anchors.topMargin: win.onRight ? 212 : 78
-                    anchors.bottomMargin: 8
+                    anchors.bottomMargin: 14
                     contentHeight: column.implicitHeight + 24
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -408,18 +441,7 @@ Scope {
                     }
                 }
 
-                // Fade and a slim scrollbar so cut-off content reads as "scrolls", not "cropped".
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 1; rightMargin: 1; bottomMargin: 1 }
-                    height: 36
-                    radius: BarStyle.radiusSheet
-                    opacity: flick.contentY + flick.height < flick.contentHeight - 4 ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 120 } }
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.rgba(BarStyle.surface.r, BarStyle.surface.g, BarStyle.surface.b, 0) }
-                        GradientStop { position: 1; color: BarStyle.surface }
-                    }
-                }
+                // A slim scrollbar
                 Rectangle {
                     visible: flick.contentHeight > flick.height + 2
                     x: parent.width - 8; width: 3; radius: 1.5

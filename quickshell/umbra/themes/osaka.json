@@ -1,0 +1,48 @@
+{
+  "name": "Osaka",
+  "folder": "Osaka",
+  "accent": "#2aa198",
+  "terminal": [
+    "#073642",
+    "#dc322f",
+    "#859900",
+    "#b58900",
+    "#268bd2",
+    "#d33682",
+    "#2aa198",
+    "#eee8d5",
+    "#586e75",
+    "#cb4b16",
+    "#859900",
+    "#b58900",
+    "#268bd2",
+    "#6c71c4",
+    "#2aa198",
+    "#fdf6e3"
+  ],
+  "wallpaper": "",
+  "alpha": "100",
+  "special": {
+    "background": "#001a1d",
+    "foreground": "#93a1a1",
+    "cursor": "#93a1a1"
+  },
+  "colors": {
+    "color0": "#073642",
+    "color1": "#dc322f",
+    "color2": "#859900",
+    "color3": "#b58900",
+    "color4": "#2aa198",
+    "color5": "#d33682",
+    "color6": "#2aa198",
+    "color7": "#eee8d5",
+    "color8": "#586e75",
+    "color9": "#cb4b16",
+    "color10": "#859900",
+    "color11": "#b58900",
+    "color12": "#2aa198",
+    "color13": "#6c71c4",
+    "color14": "#2aa198",
+    "color15": "#fdf6e3"
+  }
+}

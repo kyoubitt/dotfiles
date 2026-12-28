@@ -1,0 +1,48 @@
+{
+  "name": "Nord",
+  "folder": "Nord",
+  "accent": "#88c0d0",
+  "terminal": [
+    "#3b4252",
+    "#bf616a",
+    "#a3be8c",
+    "#ebcb8b",
+    "#81a1c1",
+    "#b48ead",
+    "#88c0d0",
+    "#e5e9f0",
+    "#4c566a",
+    "#bf616a",
+    "#a3be8c",
+    "#ebcb8b",
+    "#81a1c1",
+    "#b48ead",
+    "#8fbcbb",
+    "#eceff4"
+  ],
+  "wallpaper": "",
+  "alpha": "100",
+  "special": {
+    "background": "#2e3440",
+    "foreground": "#d8dee9",
+    "cursor": "#d8dee9"
+  },
+  "colors": {
+    "color0": "#3b4252",
+    "color1": "#bf616a",
+    "color2": "#a3be8c",
+    "color3": "#ebcb8b",
+    "color4": "#88c0d0",
+    "color5": "#b48ead",
+    "color6": "#88c0d0",
+    "color7": "#e5e9f0",
+    "color8": "#4c566a",
+    "color9": "#bf616a",
+    "color10": "#a3be8c",
+    "color11": "#ebcb8b",
+    "color12": "#88c0d0",
+    "color13": "#b48ead",
+    "color14": "#8fbcbb",
+    "color15": "#eceff4"
+  }
+}

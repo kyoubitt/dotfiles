@@ -30,7 +30,7 @@ Item {
     property real shown: 0
     onTargetChanged: root.shown = root.target
     Component.onCompleted: root.shown = root.target
-    Behavior on shown { enabled: !root.dragging && !root.holding; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: !root.dragging && !root.holding; NumberAnimation { duration: BarStyle.ms(110); easing.type: Easing.OutCubic } }
     Timer { id: release; interval: 300; onTriggered: root.holding = false }
     onValueChanged: if (!root.dragging && root.holding && Math.abs(value - root.local) < 0.02) { release.stop(); root.holding = false }
     // At most one update per frame goes to the service.

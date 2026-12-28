@@ -9,14 +9,10 @@ import qs.modules.closeConfirm
 import qs.modules.lockScreen
 import qs.modules.bars as BarsModule
 import qs.modules.music as MusicModule
-import qs.modules.dock2 as Dock2Module
 import qs.modules.iris.dock as IrisDockModule
-import qs.modules.waffle.background as WaffleBackgroundModule
-import qs.modules.waffle.sideDock as WaffleSideDockModule
-import qs.modules.waffle.startMenu
+import qs.modules.wallpaper as WallpaperModule
 import qs.modules.launcher as LauncherModule
 import qs.modules.polkit
-import qs.modules.waffle.notificationPopup as WaffleNotificationPopupModule
 import qs.modules.sessionScreen
 
 import QtQuick
@@ -40,7 +36,6 @@ ShellRoot {
     property var _windowPreviewService: WindowPreviewService
     property var _weatherService: Weather
     property var _powerProfilePersistence: PowerProfilePersistence
-    property var _voiceSearchService: VoiceSearch
 
     Component.onCompleted: {
         root._log("[Shell] Initializing singletons");
@@ -74,15 +69,15 @@ ShellRoot {
     Timer { interval: 300000; repeat: true; running: true; onTriggered: gc() }
 
     // === Panel Loaders ===
-    // Waffle background is enabled so overview/backdrop blur can render.
+    // The wallpaper window is always there so overview/backdrop blur can render.
     LazyLoader {
         active: Config.ready && (Config.options?.enabledPanels ?? []).includes("wBackground")
-        component: WaffleBackgroundModule.WaffleBackground {}
+        component: WallpaperModule.Wallpaper {}
     }
 
     LazyLoader {
         active: Config.ready && (Config.options?.enabledPanels ?? []).includes("wBackground")
-        component: WaffleBackgroundModule.WaffleOverviewBackdrop {}
+        component: WallpaperModule.OverviewBackdrop {}
     }
 
     // Start menu (application launcher) - handles IPC target "search"
@@ -97,33 +92,14 @@ ShellRoot {
         component: Polkit {}
     }
 
-    // Notification popups
-    LazyLoader {
-        active: Config.ready && (Config.options?.enabledPanels ?? []).includes("wNotificationPopup") && (Config.options?.bars?.notifications?.engine ?? "rice") === "waffle"
-        component: WaffleNotificationPopupModule.WaffleNotificationPopup {}
-    }
-
     // Close confirmation dialog (always loaded, handles IPC)
     LazyLoader { active: Config.ready; component: CloseConfirm {} }
 
-    // Vertical side dock: workspace indicator, media toggle, quick toggles,
-    // settings/power. Gated on its own Config.options.waffles.sideDock.enable
-    // rather than enabledPanels, so it doesn't need a config-file migration.
-    LazyLoader {
-        active: Config.ready && (Config.options.waffles?.sideDock?.enable ?? true)
-        component: WaffleSideDockModule.WSideDock {}
-    }
-
-    LazyLoader {
-        active: Config.ready && ["macos", "pill", "panel"].includes(Config.options?.dock?.kind ?? "")
-        component: Dock2Module.ClassicDock {}
-    }
-
-    // qs -c umbra ipc call dockkind set <iris|macos|pill|panel|off>
+    // qs -c umbra ipc call dockkind set <iris|off>
     IpcHandler {
         target: "dockkind"
         function set(kind: string): string {
-            if (!["iris", "macos", "pill", "panel", "off"].includes(kind)) return "unknown kind"
+            if (!["iris", "off"].includes(kind)) return "unknown kind"
             Config.setNestedValue(["dock", "kind"], kind)
             return kind
         }
@@ -139,26 +115,9 @@ ShellRoot {
         component: BarsModule.TopBar {}
     }
     // Floating dock (modules/iris/dock), off until iris.dock.enable is set.
-    // Independent of the side dock above.
     LazyLoader {
         active: Config.ready && (Config.options?.dock?.kind ?? "iris") === "iris" && (Config.options?.iris?.dock?.enable ?? false)
         component: IrisDockModule.IrisDockHost {}
-    }
-
-    // Pin picker flyout for the side dock's pinned-apps row - kept as its
-    // own always-loaded Scope (like CloseConfirm above) rather than nested
-    // inside WSideDock, since it's a separate top-level Scope/PanelWindow,
-    // not dock content. Gated only on GlobalStates.pinPickerOpen internally.
-    LazyLoader {
-        active: Config.ready && (Config.options.waffles?.sideDock?.enable ?? true)
-        component: WaffleSideDockModule.WSideDockPinPicker {}
-    }
-
-    // Right-click context menu for a dock app icon - same reasoning as the
-    // pin picker above.
-    LazyLoader {
-        active: Config.ready && (Config.options.waffles?.sideDock?.enable ?? true)
-        component: WaffleSideDockModule.WSideDockContextMenu {}
     }
 
     // Session/power menu (toggle via IPC / keybind)

@@ -17,7 +17,7 @@ Column {
     }
     readonly property var modes: [{ m: "normal", t: "Normal" }, { m: "silent", t: "Silent" }, { m: "mute", t: "Muted" }]
 
-    BarText { visible: root.apps.length === 0; text: "No apps yet. They appear once something notifies."; color: BarStyle.subtext; font.pixelSize: 12; width: root.width; wrapMode: Text.Wrap }
+    BarText { visible: root.apps.length === 0; text: "No apps yet. They appear once something notifies."; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12); width: root.width; wrapMode: Text.Wrap }
     Repeater {
         model: root.apps
         delegate: Item {
@@ -48,7 +48,7 @@ Column {
                             width: optText.implicitWidth + 20; height: 24; radius: 12
                             color: on ? (modelData.m === "mute" ? BarStyle.danger : BarStyle.accent) : "transparent"
                             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-                            BarText { id: optText; anchors.centerIn: parent; text: opt.modelData.t; font.pixelSize: 11; font.weight: opt.on ? Font.DemiBold : Font.Medium; color: opt.on ? (opt.modelData.m === "mute" ? Appearance.colors.colOnError : BarStyle.onAccent) : BarStyle.subtext }
+                            BarText { id: optText; anchors.centerIn: parent; text: opt.modelData.t; font.pixelSize: BarStyle.px(11); font.weight: opt.on ? Font.DemiBold : Font.Medium; color: opt.on ? (opt.modelData.m === "mute" ? Appearance.colors.colOnError : BarStyle.onAccent) : BarStyle.subtext }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: NotifRules.setMode(row.modelData, opt.modelData.m) }
                         }
                     }

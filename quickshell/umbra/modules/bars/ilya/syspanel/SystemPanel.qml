@@ -268,28 +268,28 @@ Item {
 
     ParallelAnimation {
         id: startupSequence
-        NumberAnimation { target: root; property: "introContent"; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
-        NumberAnimation { target: root; property: "introTop"; from: 0; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "introContent"; to: 1.0; duration: BarStyle.ms(250); easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "introTop"; from: 0; to: 1.0; duration: BarStyle.ms(250); easing.type: Easing.OutCubic }
 
         SequentialAnimation {
-            PauseAnimation { duration: 30 }
-            NumberAnimation { target: root; property: "introSliders"; from: 0; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: BarStyle.ms(30) }
+            NumberAnimation { target: root; property: "introSliders"; from: 0; to: 1.0; duration: BarStyle.ms(250); easing.type: Easing.OutCubic }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 55 }
-            NumberAnimation { target: root; property: "introQuickActions"; from: 0; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: BarStyle.ms(55) }
+            NumberAnimation { target: root; property: "introQuickActions"; from: 0; to: 1.0; duration: BarStyle.ms(250); easing.type: Easing.OutCubic }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 80 }
-            NumberAnimation { target: root; property: "introNotifs"; from: 0; to: 1.0; duration: 330; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: BarStyle.ms(80) }
+            NumberAnimation { target: root; property: "introNotifs"; from: 0; to: 1.0; duration: BarStyle.ms(330); easing.type: Easing.OutCubic }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 105 }
-            NumberAnimation { target: root; property: "introActions"; from: 0; to: 1.0; duration: 330; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: BarStyle.ms(105) }
+            NumberAnimation { target: root; property: "introActions"; from: 0; to: 1.0; duration: BarStyle.ms(330); easing.type: Easing.OutCubic }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 130 }
-            NumberAnimation { target: root; property: "introCore"; from: 0; to: 1.0; duration: 340; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: BarStyle.ms(130) }
+            NumberAnimation { target: root; property: "introCore"; from: 0; to: 1.0; duration: BarStyle.ms(340); easing.type: Easing.OutCubic }
         }
     }
 
@@ -306,13 +306,13 @@ Item {
     SequentialAnimation {
         id: closeSequence
         ParallelAnimation {
-            NumberAnimation { target: root; property: "introContent"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introTop"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introSliders"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introQuickActions"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introNotifs"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introActions"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introCore"; to: 0.0; duration: 250; easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introContent"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introTop"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introSliders"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introQuickActions"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introNotifs"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introActions"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "introCore"; to: 0.0; duration: BarStyle.ms(250); easing.type: Easing.InCubic }
         }
         ScriptAction {
             script: {
@@ -356,7 +356,7 @@ Item {
                 text: ThemeBackend.symOf(root.isCharging ? "󰂄" : (root.batCapacity > 20 ? "󰁹" : "󰂃")) || (root.isCharging ? "󰂄" : (root.batCapacity > 20 ? "󰁹" : "󰂃"))
                 Behavior on color {
                     enabled: root.visible
-                    ColorAnimation { duration: 400 }
+                    ColorAnimation { duration: BarStyle.ms(400) }
                 }
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -375,7 +375,7 @@ Item {
                     text: Math.round(root.animCapacity) + "%"
                     Behavior on color {
                         enabled: root.visible
-                        ColorAnimation { duration: 400 }
+                        ColorAnimation { duration: BarStyle.ms(400) }
                     }
                 }
 
@@ -398,7 +398,7 @@ Item {
                     text: timeString
                     Behavior on color {
                         enabled: root.visible
-                        ColorAnimation { duration: 250 }
+                        ColorAnimation { duration: BarStyle.ms(250) }
                     }
                 }
             }

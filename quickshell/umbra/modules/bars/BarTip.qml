@@ -68,7 +68,7 @@ Item {
             color: BarStyle.surface
             border.width: 1
             border.color: BarStyle.edge
-            BarText { id: label; anchors.centerIn: parent; text: tip.text; font.pixelSize: 12 }
+            BarText { id: label; anchors.centerIn: parent; text: tip.text; font.pixelSize: BarStyle.px(12) }
         }
     }
 }

@@ -29,7 +29,7 @@ Scope {
         target: "barpopup"
         function open(kind: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: root.names[kind] ?? kind, x: 960, side: "", tab: "" } }
         function close(): void { GlobalStates.barPopup = null }
-
+        function toggle(kind: string): void { if (root.kind === (root.names[kind] ?? kind)) close(); else open(kind) }
     }
 
     // Every popup is one of the bar's tabs grown down: file, size, and which tab it belongs to when nothing was clicked.
@@ -41,6 +41,7 @@ Scope {
         network: { src: Qt.resolvedUrl("ilya/network/NetworkPopup.qml"), w: 600, h: 460, at: "right" },
         battery: { src: Qt.resolvedUrl("ilya/battery/BatteryPopup.qml"), w: 440, h: 0, at: "right" },
         system: { src: Qt.resolvedUrl("ilya/syspanel/SystemPanel.qml"), w: 440, h: 0, at: "right" },
+        notifications: { src: Qt.resolvedUrl("NotificationCentre.qml"), w: 420, h: 0, at: "right" },
         sysmon: { src: Qt.resolvedUrl("ilya/sysmon/SystemMonitorPopup.qml"), w: 520, h: 0, at: "right" }
     })
     // other names people and old keybinds use
@@ -49,6 +50,7 @@ Scope {
     readonly property var spec: kinds[kind] ?? null
     readonly property string side: spec ? (popup?.side || spec.at) : ""
     readonly property int top: BarStyle.barHeight
+    function place(side: string, w: real, full: real): real { return side === "left" ? 0 : side === "right" ? full - w : Math.round((full - w) / 2) }
     function close(): void { GlobalStates.barPopup = null }
 
     // Created once and shown/hidden, so a click never waits for the window to be built.
@@ -61,7 +63,8 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             anchors { left: true; right: true; top: true; bottom: true }
             WlrLayershell.namespace: "quickshell:umbra-bar-popup"
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
+            onVisibleChanged: if (!visible) { BarState.popupTaken = false; handover.seen = 0 }
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
             // The bar strip stays clickable, so another bar item can be pressed while a popup is open.
@@ -78,24 +81,37 @@ Scope {
                     } else root.close()
                 }
             }
+            // two drawn frames, then the bar hands its glass over
+            FrameAnimation {
+                id: handover
+                property int seen: 0
+                running: win.visible && seen < 3
+                onTriggered: if (++seen > 2) BarState.popupTaken = true
+            }
             Item { focus: true; Keys.onEscapePressed: root.close() }
 
             Shortcut { sequence: "Escape"; enabled: root.popup !== null; onActivated: root.close() }
 
-            // The lower half of each tab. Two can be on screen for a moment, one leaving while the other arrives.
-            component Fall: EdgeSheet {
-                id: fall
+            // Each tab and what has grown out of it. Two can be on screen for a moment, one leaving while the other arrives.
+            component Fall: GlassSheet {
                 required property string side
                 readonly property var sheet: BarState.sheet(side)
                 visible: sheet.p > 0.001
-                y: root.top; width: sheet.width; height: sheet.drop
-                x: side === "left" ? 0 : side === "right" ? win.width - width : Math.round((win.width - width) / 2)
-                seam: true
+                color: BarStyle.pouring(sheet.p)
+                readonly property real from: BarStyle.strip ? BarStyle.barHeight : 0
+                y: from; width: sheet.width; height: root.top - from + sheet.drop
+                x: root.place(side, width, win.width)
                 cornerStart: side === "left"; cornerEnd: side === "right"
             }
-            Fall { side: "left" }
-            Fall { side: "middle" }
-            Fall { side: "right" }
+            Fall { id: fallLeft; side: "left" }
+            Fall { id: fallMiddle; side: "middle" }
+            Fall { id: fallRight; side: "right" }
+            BackgroundEffect.blurRegion: Region {
+                SheetBlur { sheet: fallLeft }
+                SheetBlur { sheet: fallMiddle }
+                SheetBlur { sheet: fallRight }
+                Region { item: BarStyle.blur && (card.visible) ? card : null; radius: BarStyle.radiusLarge }
+            }
 
             // The content keeps its full size and is uncovered as the sheet grows over it.
             Item {
@@ -103,16 +119,27 @@ Scope {
                 readonly property var sheet: BarState.sheet(root.lastSide)
                 clip: true
                 y: root.top; width: sheet.width; height: sheet.drop
-                x: root.lastSide === "left" ? 0 : root.lastSide === "right" ? win.width - width : Math.round((win.width - width) / 2)
+                x: root.place(root.lastSide, width, win.width)
                 visible: pl.active
-                opacity: Math.max(0, Math.min(1, (sheet.p - 0.35) / 0.5))
+                readonly property real enter: Math.max(0, Math.min(1, (sheet.p - 0.35) / 0.5))
+                opacity: enter
                 MouseArea { anchors.fill: parent }
+                TouchSense {}
+                // push it back up to close it
+                DragHandler {
+                    id: push
+                    property real up: 0
+                    target: null; acceptedDevices: PointerDevice.TouchScreen; xAxis.enabled: false; dragThreshold: 24
+                    onActiveTranslationChanged: if (active) up = -activeTranslation.y
+                    onActiveChanged: if (active) up = 0; else if (up > 70) root.close()
+                }
                 Loader {
                     id: pl
                     active: false
                     width: root.lastSpec?.w ?? 0
                     height: root.lastSpec ? (root.lastSpec.h > 0 ? root.lastSpec.h : Math.min(win.height - root.top - 24, item?.contentHeight ?? 420)) : 0
                     x: root.lastSide === "left" ? 0 : root.lastSide === "right" ? parent.width - width : Math.round((parent.width - width) / 2)
+                    y: Math.round((1 - stage.enter) * 14)
                     onLoaded: { item.visible = true; if (root.popup?.tab && item.gotoTab) item.gotoTab(root.popup.tab) }
                 }
                 Binding { target: stage.sheet; property: "w"; value: pl.width; when: pl.active && root.spec !== null }
@@ -151,17 +178,18 @@ Scope {
                 y: atPointer ? Math.round(Math.max(8, Math.min(win.height - height - 8, root.popup?.y ?? 0))) : root.top + 8
                 transformOrigin: Item.TopLeft
                 scale: open ? 1 : 0.9
-                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
+                Behavior on scale { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
                 radius: BarStyle.radiusLarge
                 antialiasing: true
-                color: BarStyle.surface
+                color: "transparent"
+                GlassPane { anchors.fill: parent; radius: card.radius }
                 opacity: 0
                 property real slide: 8
                 transform: Translate { y: card.slide }
                 readonly property bool open: win.visible
                 onOpenChanged: { opacity = open ? 1 : 0; slide = open ? 0 : 8 }
-                Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                Behavior on slide { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
+                Behavior on slide { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
                 MouseArea { anchors.fill: parent }
 
                 Loader {
@@ -169,7 +197,7 @@ Scope {
                     x: card.pad; y: card.pad
                     property real implicitWidth: item?.implicitWidth ?? 0
                     property real implicitHeight: item?.implicitHeight ?? 0
-                    sourceComponent: ({ notifications: notifications, clipboard: clipboard, desktopmenu: desktopmenu })[root.popup?.kind ?? ""] ?? null
+                    sourceComponent: ({ clipboard: clipboard, desktopmenu: desktopmenu })[root.popup?.kind ?? ""] ?? null
                 }
             }
 
@@ -204,7 +232,7 @@ Scope {
                         running: true
                         PropertyAction { target: en.target; property: "opacity"; value: 0 }
                         PauseAnimation { duration: 50 + en.order * 32 }
-                        NumberAnimation { target: en.target; property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: en.target; property: "opacity"; to: 1; duration: BarStyle.ms(180); easing.type: Easing.OutCubic }
                     }
                     Row {
                         id: iconRow
@@ -223,12 +251,12 @@ Scope {
                                     anchors.fill: parent; radius: BarStyle.radiusSmall
                                     color: ima.pressed ? BarStyle.pressFill : (ib.modelData.on ? BarStyle.accent : (ima.containsMouse ? BarStyle.hoverFill : BarStyle.card))
                                     scale: ima.pressed ? 0.95 : 1
-                                    Behavior on color { ColorAnimation { duration: 120 } }
-                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                    Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
+                                    Behavior on scale { NumberAnimation { duration: BarStyle.ms(120); easing.type: Easing.OutCubic } }
                                     Column {
                                         anchors.centerIn: parent; spacing: 4
                                         BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: ib.modelData.i; size: 22; color: ib.modelData.on ? BarStyle.onAccent : BarStyle.text }
-                                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ib.modelData.t; font.pixelSize: 11; color: ib.modelData.on ? BarStyle.onAccent : BarStyle.subtext }
+                                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ib.modelData.t; font.pixelSize: BarStyle.px(11); color: ib.modelData.on ? BarStyle.onAccent : BarStyle.subtext }
                                     }
                                 }
                                 MouseArea { id: ima; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dm.run(ib.modelData.f) }
@@ -247,14 +275,14 @@ Scope {
                                 anchors.fill: parent; radius: BarStyle.radiusSmall
                                 color: rma.pressed ? BarStyle.pressFill : rma.containsMouse ? (rw.modelData.danger ? Qt.alpha(BarStyle.danger, 0.18) : BarStyle.hoverFill) : "transparent"
                                 scale: rma.pressed ? 0.98 : 1
-                                Behavior on color { ColorAnimation { duration: 120 } }
-                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
+                                Behavior on scale { NumberAnimation { duration: BarStyle.ms(120); easing.type: Easing.OutCubic } }
                             }
                             // the icon sits in a small tile that takes the accent while the row is under the pointer
                             Rectangle {
                                 x: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; radius: 10
                                 color: rma.containsMouse ? (rw.modelData.danger ? Qt.alpha(BarStyle.danger, 0.22) : BarStyle.accentContainer) : "transparent"
-                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
                                 BarIcon { anchors.centerIn: parent; name: rw.modelData.i; size: 20; color: rw.modelData.danger ? BarStyle.danger : BarStyle.accent }
                             }
                             BarText { x: 46; anchors.verticalCenter: parent.verticalCenter; text: rw.modelData.t; color: rw.modelData.danger ? BarStyle.danger : BarStyle.text }
@@ -264,7 +292,6 @@ Scope {
                 }
             }
 
-            Component { id: notifications; NotificationsPopup {} }
             Component {
                 id: clipboard
                 Column {

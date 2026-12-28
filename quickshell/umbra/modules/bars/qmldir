@@ -2,10 +2,10 @@ module qs.modules.bars
 singleton BarStyle 1.0 BarStyle.qml
 singleton NetLink 1.0 NetLink.qml
 singleton BarState 1.0 BarState.qml
+singleton Themes 1.0 Themes.qml
 singleton BarTools 1.0 BarTools.qml
 singleton NotifRules 1.0 NotifRules.qml
 singleton WidgetRegistry 1.0 WidgetRegistry.qml
-singleton BarActivity 1.0 BarActivity.qml
 BarText 1.0 BarText.qml
 BarIcon 1.0 BarIcon.qml
 BarCava 1.0 BarCava.qml
@@ -13,7 +13,6 @@ TopBar 1.0 TopBar.qml
 BarPopupHost 1.0 BarPopupHost.qml
 BarRing 1.0 BarRing.qml
 BarSlider 1.0 BarSlider.qml
-NotificationsPopup 1.0 NotificationsPopup.qml
 BarTip 1.0 BarTip.qml
 Sidebars 1.0 Sidebars.qml
 QuickHeader 1.0 QuickHeader.qml
@@ -21,7 +20,6 @@ QuickToggles 1.0 QuickToggles.qml
 QuickSliders 1.0 QuickSliders.qml
 QuickMedia 1.0 QuickMedia.qml
 QuickRings 1.0 QuickRings.qml
-ActivityChips 1.0 ActivityChips.qml
 BarMarquee 1.0 BarMarquee.qml
 AccordionSection 1.0 AccordionSection.qml
 TasksSection 1.0 TasksSection.qml
@@ -33,6 +31,8 @@ BarEditor 1.0 BarEditor.qml
 BarButton 1.0 BarButton.qml
 BarCard 1.0 BarCard.qml
 BarSwitch 1.0 BarSwitch.qml
+TouchSense 1.0 TouchSense.qml
+FingerLens 1.0 FingerLens.qml
 BarHoverFill 1.0 BarHoverFill.qml
 BatteryWave 1.0 BatteryWave.qml
 NotifRulesSection 1.0 NotifRulesSection.qml
@@ -63,11 +63,13 @@ PanelButton 1.0 PanelButton.qml
 QuickSlider 1.0 QuickSlider.qml
 QuickRing 1.0 QuickRing.qml
 Translator 1.0 Translator.qml
-TextCanvas 1.0 TextCanvas.qml
-LanguageSelectorButton 1.0 LanguageSelectorButton.qml
 BarBlock 1.0 BarBlock.qml
 BatteryPopup 1.0 BatteryPopup.qml
-EdgeSheet 1.0 EdgeSheet.qml
+RollingNumber 1.0 RollingNumber.qml
+GlassPane 1.0 GlassPane.qml
+GlassSheet 1.0 GlassSheet.qml
+SheetBlur 1.0 SheetBlur.qml
+GlassText 1.0 GlassText.qml
 BarItem 1.0 BarItem.qml
 TodayPopup 1.0 TodayPopup.qml
 FingerprintPage 1.0 FingerprintPage.qml

@@ -13,6 +13,12 @@ import qs.services
 Singleton {
     id: root
 
+    // where screenshots go: Pictures/Screenshots, or the folder from Settings > Feedback (it ends up in shell commands, so
+    // the characters a shell would act on are left out)
+    readonly property string shotsDir: {
+        const home = Quickshell.env("HOME"), f = String(Config.options?.bars?.shots?.folder ?? "").replace(/["'`$\\\n]/g, "").trim().replace(/\/+$/, "")
+        return f === "" ? home + "/Pictures/Screenshots" : f.startsWith("/") ? f : home + "/" + f.replace(/^~\/?/, "")
+    }
     readonly property bool recording: recorder.running
     readonly property bool caffeine: inhibit.running
     readonly property bool nightLight: Hyprsunset.active

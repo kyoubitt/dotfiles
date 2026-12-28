@@ -32,10 +32,10 @@ Item {
             if (root.exitCallback) { const cb = root.exitCallback; root.exitCallback = null; cb(); }
         }
     }
-    NumberAnimation { id: introAnim; target: root; property: "intro"; to: 1; duration: 240; easing.type: Easing.OutCubic }
+    NumberAnimation { id: introAnim; target: root; property: "intro"; to: 1; duration: BarStyle.ms(240); easing.type: Easing.OutCubic }
     SequentialAnimation {
         id: outAnim
-        NumberAnimation { target: root; property: "intro"; to: 0; duration: 160; easing.type: Easing.InCubic }
+        NumberAnimation { target: root; property: "intro"; to: 0; duration: BarStyle.ms(160); easing.type: Easing.InCubic }
         ScriptAction { script: { if (root.exitCallback) { const cb = root.exitCallback; root.exitCallback = null; cb(); } } }
     }
 
@@ -124,7 +124,7 @@ Item {
     readonly property real gpuLoad: Svc.ResourceUsage.gpuAvailable ? Svc.ResourceUsage.gpuUsage : -1
     readonly property real memFrac: memTotal > 0 ? memUsed / memTotal : 0
     property real shownCpu: 0
-    Behavior on shownCpu { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on shownCpu { NumberAnimation { duration: BarStyle.ms(300); easing.type: Easing.OutCubic } }
     onCpuTotalChanged: shownCpu = cpuTotal
     Component.onCompleted: shownCpu = cpuTotal
     readonly property color tone: ThemeBackend.blue

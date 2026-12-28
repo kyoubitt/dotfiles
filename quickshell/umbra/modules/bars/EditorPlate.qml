@@ -39,13 +39,13 @@ Rectangle {
         height: 22
         spacing: 8
         BarIcon { visible: root.icon.length > 0; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 16; fill: 1; color: BarStyle.accent }
-        BarText { anchors.verticalCenter: parent.verticalCenter; text: root.title; font.pixelSize: 12; font.weight: Font.DemiBold; color: BarStyle.subtext }
+        BarText { anchors.verticalCenter: parent.verticalCenter; text: root.title; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.subtext }
     }
     BarText {
         visible: root.titled && root.hint.length > 0
         anchors.right: parent.right; anchors.rightMargin: root.pad + 2
         y: root.pad + Math.round((22 - height) / 2)
-        text: root.hint; font.pixelSize: 11; color: BarStyle.subtext
+        text: root.hint; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext
     }
     Item {
         id: body

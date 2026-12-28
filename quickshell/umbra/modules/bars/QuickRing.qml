@@ -57,6 +57,6 @@ Item {
         }
         BarIcon { anchors.centerIn: parent; name: ring.icon; size: 20; fill: 1; color: ring.tint }
     }
-    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: ring.size + 4; text: ring.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: ring.size + 21; text: ring.label; font.pixelSize: 11; color: BarStyle.subtext }
+    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: ring.size + 4; text: ring.text; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold }
+    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: ring.size + 21; text: ring.label; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
 }

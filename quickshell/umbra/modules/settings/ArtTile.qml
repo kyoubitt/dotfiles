@@ -67,7 +67,7 @@ Item {
     BarText {
         y: 66
         width: tile.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-        text: tile.label; font.pixelSize: 12; font.weight: tile.selected ? Font.DemiBold : Font.Medium
+        text: tile.label; font.pixelSize: BarStyle.px(12); font.weight: tile.selected ? Font.DemiBold : Font.Medium
         color: tile.selected ? BarStyle.accent : BarStyle.subtext
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

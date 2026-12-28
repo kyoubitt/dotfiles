@@ -227,10 +227,12 @@ switch() {
     color_flag="$4"
     color="$5"
 
-    # Start Gemini auto-categorization if enabled
-    aiStylingEnabled=$(jq -r '.background.clock.cookie.aiStyling' "$SHELL_CONFIG_FILE")
-    if [[ "$aiStylingEnabled" == "true" ]]; then
-        "$SCRIPT_DIR/../ai/gemini-categorize-wallpaper.sh" "$imgpath" > "$STATE_DIR/user/generated/wallpaper/category.txt" &
+    # A theme picked in Settings > Look (themes/<name>.json) wins over the picture's own colours.
+    local theme="$theme_flag" theme_file="" theme_accent=""
+    [[ -n "$theme" ]] || theme="$(jq -r '.bars.theme // "wallpaper"' "$SHELL_CONFIG_FILE" 2> /dev/null)"
+    if [[ "$theme" =~ ^[a-z-]+$ && -f "$SCRIPT_DIR/../../themes/$theme.json" ]]; then
+        theme_file="$(realpath "$SCRIPT_DIR/../../themes/$theme.json")"
+        theme_accent="$(jq -r .accent "$theme_file")"
     fi
 
     # Hyprland-specific cursor/monitor math: only run if hyprctl is available.
@@ -320,7 +322,7 @@ switch() {
             generate_colors_material_args=(--path "$imgpath")
             if command -v wallust >/dev/null 2>&1; then
                 (
-                    wallust run "$imgpath"
+                    if [[ -n "$theme_file" ]]; then wallust cs -f pywal "$theme_file"; else wallust run "$imgpath"; fi
                     $HOME/.config/niri/scripts/sync-colors.sh
                     [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
                     if [[ -f "$HOME/.config/scripts/theme-sync.sh" ]]; then
@@ -333,6 +335,12 @@ switch() {
             set_wallpaper_path "$imgpath"
             remove_restore
         fi
+    fi
+
+    if [[ -n "$theme_accent" ]]; then
+        matugen_args=(color hex "$theme_accent")
+        generate_colors_material_args=(--color "$theme_accent")
+        type_flag="scheme-tonal-spot"
     fi
 
     # Determine mode if not set
@@ -409,6 +417,19 @@ switch() {
 
     wait "${bg_pids[@]}"
 
+    # the terminals get the theme's sixteen colours as they are, on its own background
+    if [[ -n "$theme_file" ]]; then
+        python3 - "$theme_file" "$STATE_DIR/user/generated/material_colors.scss" << 'EOF'
+import json, re, sys
+t = json.load(open(sys.argv[1])); s = open(sys.argv[2]).read()
+new = {f"term{i}": c for i, c in enumerate(t["terminal"])}
+bg, fg = t["special"]["background"], t["special"]["foreground"]
+new |= {"term0": bg, "term7": fg, "background": bg, "onBackground": fg, "surface": bg, "surfaceDim": bg, "onSurface": fg, "primary": t["accent"], "onPrimary": bg}
+for k, v in new.items(): s = re.sub(rf"(?m)^\${k}: .*$", f"${k}: {v};", s)
+open(sys.argv[2], "w").write(s)
+EOF
+    fi
+
     "$SCRIPT_DIR"/applycolor.sh
     [[ -n "$venv_activate" && -f "$venv_activate" ]] && command -v deactivate >/dev/null 2>&1 && deactivate
 
@@ -424,6 +445,7 @@ main() {
     color_flag=""
     color=""
     noswitch_flag=""
+    theme_flag=""
 
     get_type_from_config() {
         jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
@@ -468,6 +490,10 @@ main() {
                     set_accent_color $(hyprpicker --no-fancy)
                     shift
                 fi
+                ;;
+            --theme)
+                theme_flag="$2"
+                shift 2
                 ;;
             --image)
                 imgpath="$2"

@@ -11,7 +11,7 @@ Rectangle {
     radius: BarStyle.radiusMedium
     color: BarStyle.card
 
-    BarText { visible: root.title.length > 0; x: root.pad + 2; y: root.pad - 2; text: root.title; font.pixelSize: 12; font.weight: Font.DemiBold; color: BarStyle.subtext }
+    BarText { visible: root.title.length > 0; x: root.pad + 2; y: root.pad - 2; text: root.title; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.subtext }
     Item {
         id: body
         x: root.pad; y: root.pad + (root.title.length > 0 ? 24 : 0)

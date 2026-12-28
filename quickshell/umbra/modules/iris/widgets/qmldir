@@ -24,3 +24,4 @@ IrisTimerFace 1.0 IrisTimerFace.qml
 IrisControlsFace 1.0 IrisControlsFace.qml
 FaceHeader 1.0 FaceHeader.qml
 IrisAgendaFace 1.0 IrisAgendaFace.qml
+PlayerBase 1.0 PlayerBase.qml

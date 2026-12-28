@@ -38,7 +38,7 @@ Item {
     readonly property string capText: dev.energyCapacity > 0 ? (wDesign > 0 && wFull > 0 ? dev.energyCapacity.toFixed(0) + " / " + (dev.energyCapacity * wDesign / wFull).toFixed(0) + " Wh" : dev.energyCapacity.toFixed(0) + " Wh") : "–"
     readonly property string cycleText: parseInt(fCycles.text()) > 0 ? parseInt(fCycles.text()) + "" : "–"
 
-    Behavior on tone { ColorAnimation { duration: 400 } }
+    Behavior on tone { ColorAnimation { duration: BarStyle.ms(400) } }
     property real shownLevel: 0
     Behavior on shownLevel { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
     onLevelChanged: shownLevel = level
@@ -184,7 +184,7 @@ Item {
                     width: (parent.width - 8) / seg.items.length
                     x: 4 + seg.idx * width
                     color: ThemeBackend.blue
-                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on x { NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
                 }
                 Repeater {
                     model: seg.items

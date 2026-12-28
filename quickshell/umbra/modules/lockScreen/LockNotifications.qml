@@ -3,8 +3,8 @@ import Qt5Compat.GraphicalEffects as GE
 import QtQuick.Layouts
 import qs.services
 import qs.modules.common
+import qs.modules.bars
 import qs.modules.common.functions
-import qs.modules.waffle.startMenu
 
 // Notifications grouped by app: icon, app name, latest summary, count.
 // A header shows the total with a "clear all" button; hovering a card swaps
@@ -19,6 +19,8 @@ Item {
     readonly property int cardHeight: 48
     readonly property int cardSpacing: 8
     property int maxVisible: 3
+    required property ShaderEffectSource backdrop
+    property point origin
 
     readonly property var groups: {
         const byApp = {}
@@ -42,7 +44,7 @@ Item {
         + Math.min(column.implicitHeight, maxVisible * cardHeight + (maxVisible - 1) * cardSpacing)
 
     // ---------------- header ----------------
-    Rectangle { width: counter.width + 24; height: root.headerHeight; radius: 12; color: "#050507"; opacity: 0.72 }
+    GlassPane { width: counter.width + 24; height: root.headerHeight; radius: height / 2; backdrop: root.backdrop; frost: 4; origin: root.origin }
     LockText {
         id: counter
         x: 12
@@ -63,9 +65,10 @@ Item {
         height: root.headerHeight
         radius: 12
         antialiasing: true
-        color: clearMouse.containsMouse ? ColorUtils.applyAlpha(SMColors.fg, 0.16) : ColorUtils.applyAlpha("#050507", 0.72)
+        color: "transparent"
+        GlassPane { anchors.fill: parent; radius: height / 2; backdrop: root.backdrop; frost: 4; origin: Qt.point(root.origin.x + clearBtn.x, root.origin.y); color: clearMouse.containsMouse ? BarStyle.glassClear : BarStyle.glass }
         border.width: 0
-        border.color: ColorUtils.applyAlpha(SMColors.fg, clearMouse.containsMouse ? 0.5 : 0.28)
+        border.color: ColorUtils.applyAlpha(ScreenColors.fg, clearMouse.containsMouse ? 0.5 : 0.28)
         Behavior on color { ColorAnimation { duration: 150 } }
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
@@ -133,9 +136,10 @@ Item {
                     height: root.cardHeight
                     radius: 12
                     antialiasing: true
-                    color: ColorUtils.applyAlpha("#050507", 0.72)
+                    color: "transparent"
+                    GlassPane { anchors.fill: parent; radius: 20; color: BarStyle.glassClear; backdrop: root.backdrop; frost: 4; origin: Qt.point(root.origin.x, root.origin.y + flick.y + card.y - flick.contentY) }
                     border.width: 0
-                    border.color: ColorUtils.applyAlpha(SMColors.fg, cardHover.hovered ? 0.4 : 0.25)
+                    border.color: ColorUtils.applyAlpha(ScreenColors.fg, cardHover.hovered ? 0.4 : 0.25)
                     Behavior on border.color { ColorAnimation { duration: 150 } }
 
                     HoverHandler { id: cardHover }
@@ -151,7 +155,7 @@ Item {
                             Layout.preferredHeight: 32
                             radius: width / 2
                             antialiasing: true
-                            color: ColorUtils.applyAlpha(SMColors.accent, 0.18)
+                            color: ColorUtils.applyAlpha(ScreenColors.accent, 0.18)
 
                             Image {
                                 id: appIcon
@@ -168,7 +172,7 @@ Item {
                                 anchors.centerIn: parent
                                 visible: appIcon.status !== Image.Ready
                                 text: card.modelData.app[0].toUpperCase()
-                                color: SMColors.accent
+                                color: ScreenColors.accent
                                 font.pixelSize: 15
                                 font.bold: true
                             }
@@ -201,7 +205,7 @@ Item {
                                 anchors.centerIn: parent
                                 visible: card.modelData.count > 1 && !cardHover.hovered
                                 text: card.modelData.count
-                                color: SMColors.accent
+                                color: ScreenColors.accent
                                 font.pixelSize: 13
                                 font.bold: true
                             }
@@ -258,7 +262,7 @@ Item {
         width: 3
         height: Math.max(16, flick.visibleArea.heightRatio * flick.height)
         radius: 2
-        color: SMColors.fg
+        color: ScreenColors.fg
         opacity: flick.moving && flick.visibleArea.heightRatio < 1 ? 0.5 : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }

@@ -13,7 +13,7 @@ Text {
     property var defaultFont: Appearance.font.family.expressive
     
     font {
-        hintingPreference: Font.PreferFullHinting
+        hintingPreference: Font.PreferDefaultHinting
         weight: Font.Medium
         family: defaultFont
         pixelSize: Appearance?.font.pixelSize.small ?? 15

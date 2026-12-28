@@ -266,7 +266,7 @@ Scope {
             anchors.top: true
             anchors.left: true
             anchors.right: true
-            margins.top: 10 + BarState.island.drop       // under a message, not on it
+            margins.top: 10 + BarState.island.drop + (BarState.island.p > 0 ? BarStyle.gutter : 0)       // under a message, not on it
             
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell:toast-manager"
@@ -276,6 +276,8 @@ Scope {
                 item: toastColumn
             }
             
+            BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? toastColumn : null; radius: BarStyle.radiusMedium }
+
             implicitHeight: toastColumn.implicitHeight + 20
             color: "transparent"
 

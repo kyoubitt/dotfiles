@@ -3,11 +3,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 
-// The latest screenshots from ~/Pictures/Screenshots. Click opens one, the pencil edits it in the screenshot editor.
+// The latest screenshots from the screenshots folder. Click opens one, the pencil edits it in the screenshot editor.
 Column {
     id: root
 
-    readonly property string dir: Quickshell.env("HOME") + "/Pictures/Screenshots"
+    readonly property string dir: BarTools.shotsDir
     property var files: []
     spacing: 8
 
@@ -21,7 +21,7 @@ Column {
         stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(l => l.length > 0) }
     }
 
-    BarText { visible: root.files.length === 0; text: "No screenshots yet"; color: BarStyle.subtext; font.pixelSize: 12 }
+    BarText { visible: root.files.length === 0; text: "No screenshots yet"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
 
     Grid {
         columns: 3
@@ -42,7 +42,7 @@ Column {
                     asynchronous: true
                     cache: false
                 }
-                Rectangle { anchors.fill: parent; color: "black"; opacity: cellHover.hovered ? 0.25 : 0; Behavior on opacity { NumberAnimation { duration: 100 } } }
+                Rectangle { anchors.fill: parent; color: "black"; opacity: cellHover.hovered ? 0.25 : 0; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100) } } }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["xdg-open", cell.modelData]) }
                 Rectangle {
                     visible: cellHover.hovered || editArea.containsMouse

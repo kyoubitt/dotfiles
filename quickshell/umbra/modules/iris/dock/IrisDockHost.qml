@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import qs.modules.common
-import qs.modules.dock2
 import qs.modules.bars
 
 // One full-screen, click-through layer per output that carries the floating

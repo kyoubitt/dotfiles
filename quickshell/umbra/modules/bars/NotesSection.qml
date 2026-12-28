@@ -35,7 +35,7 @@ Rectangle {
             color: BarStyle.text
             selectionColor: BarStyle.accent
             selectedTextColor: BarStyle.onAccent
-            font.pixelSize: 13
+            font.pixelSize: BarStyle.px(13)
             onTextChanged: if (root.loaded) save.restart()
             onCursorRectangleChanged: {
                 if (cursorRectangle.y < flick.contentY) flick.contentY = cursorRectangle.y

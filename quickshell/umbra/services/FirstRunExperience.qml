@@ -11,7 +11,7 @@ Singleton {
     property string firstRunFileContent: "This file is just here to confirm you've been greeted :>"
     property string firstRunNotifSummary: "Welcome!"
     property string firstRunNotifBody: "Hit Super+/ for a list of keybinds"
-    property string defaultWallpaperPath: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers/Colours/Pink/wallhaven-k8k3km.jpg`)
+    property string defaultWallpaperPath: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg`)
     property string welcomeQmlPath: FileUtils.trimFileProtocol(Quickshell.shellPath("welcome.qml"))
 
     function load() {

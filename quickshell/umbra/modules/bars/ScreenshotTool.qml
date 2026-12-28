@@ -14,7 +14,7 @@ import qs.modules.common.widgets
 // then Save or Copy, all in the same place. Window mode lists the windows and opens the editor window.
 // Dragging works like slurp: every drag makes a new box (Space while dragging carries it along); the edges and corners resize it.
 // Keys: Space or Enter copy, Ctrl+S save, 1 region, 2 window, 3 screen, S select, B I Z R E T M U G tools, Ctrl+Z/Y, Esc cancel.
-// `ipc call screenshot open|region|window|screen|edit <png>|take <mode> <action>`.
+// `ipc call screenshot open|region|window|screen|last|edit <png>|take <mode> <action>`.
 Scope {
     id: root
 
@@ -39,7 +39,9 @@ Scope {
     property var scene: null           // the frozen screen with its marks, set by the visible overlay
 
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property string shotsDir: Quickshell.env("HOME") + "/Pictures/Screenshots"
+    readonly property string shotsDir: BarTools.shotsDir
+    // what Space and Enter do (Settings > Feedback)
+    readonly property string usual: Config.options?.bars?.shots?.action === "save" ? "save" : "copy"
     property int seq: 0
     readonly property string frozen: runtime + "/umbra-shot-frozen-" + seq + ".ppm"
     readonly property bool hasRegion: root.selW > 8 && root.selH > 8
@@ -55,18 +57,21 @@ Scope {
         GlobalStates.searchOpen = false            // the Waffle app menu holds the keyboard too
         GlobalStates.sessionOpen = false
         BarState.closeOverlays()                  // wallpaper picker, switcher: anything else that holds the keyboard
-        GlobalStates.pinPickerOpen = false
-        GlobalStates.dockContextMenuOpen = false
-        GlobalStates.waffleActionCenterOpen = false
-        GlobalStates.waffleWidgetsOpen = false
         if (!root.pendingRect) root.sel = Qt.rect(0, 0, 0, 0)
         root.mode = mode
         root.outName = NiriService.currentOutput || Quickshell.screens[0].name
-        root.windowId = NiriService.activeWindow?.id ?? -1
+        // the window in use; with none in focus, the one last used on this workspace, or simply the first
+        const all = NiriService.windows ?? []
+        const ws = (NiriService.allWorkspaces ?? []).find(w => w.is_focused)
+        root.windowId = (NiriService.activeWindow ?? all.find(w => w.is_focused) ?? all.find(w => w.id === ws?.active_window_id) ?? all.find(w => w.workspace_id === ws?.id) ?? all[0])?.id ?? -1
         root.seq++
         root.busy = true
+        // "Screenshot copied" from the last one must not be in this one: send it away, and wait until it has gone.
+        const old = Notifications.popupList.filter(n => n.appName === "Screenshot")
+        old.forEach(n => Notifications.timeoutNotification(n.notificationId))
+        const wait = Math.max(root.delay, old.length > 0 ? 0.4 : 0)
         // The delay and the cursor are applied when the screen is frozen.
-        grab.command = ["sh", "-c", (root.delay > 0 ? "sleep " + root.delay + "; " : "") + "grim " + (root.cursor ? "-c " : "") + "-t ppm -o " + root.outName + " \"" + root.frozen + "\""]
+        grab.command = ["sh", "-c", (wait > 0 ? "sleep " + wait + "; " : "") + "grim " + (root.cursor ? "-c " : "") + "-t ppm -o " + root.outName + " \"" + root.frozen + "\""]
         grab.running = true
     }
     function setMode(m: string): void {
@@ -90,7 +95,7 @@ Scope {
         const tmp = root.runtime + "/umbra-shot-out.png"
         const out = action === "save" ? savePath : tmp
         const copy = "wl-copy -t image/png < \"" + out + "\""
-        const note = action === "save" ? "notify-send -a Screenshot -i \"" + out + "\" 'Screenshot saved' 'Pictures/Screenshots, and copied'" : "notify-send -a Screenshot -i \"" + out + "\" 'Screenshot copied' 'Paste it anywhere'"
+        const note = action === "save" ? "notify-send -a Screenshot -i \"" + out + "\" 'Screenshot saved' '" + root.shotsDir.replace(Quickshell.env("HOME") + "/", "") + ", and copied'" : "notify-send -a Screenshot -i \"" + out + "\" 'Screenshot copied' 'Paste it anywhere'"
         if (root.mode === "window") {
             // A window is rendered by niri itself.
             // niri answers before the picture is written, so wait for the file to be whole.
@@ -114,9 +119,9 @@ Scope {
             const w = whole ? Math.round(root.screenObj.width * sc) : Math.round(root.selW * sc), h = whole ? Math.round(root.screenObj.height * sc) : Math.round(root.selH * sc)
             const crop = "magick \"" + src + "\" -crop " + w + "x" + h + "+" + x + "+" + y + " +repage -define png:compression-level=1"
             let script
-            if (action === "save") script = crop + " \"" + savePath + "\" && { wl-copy -t image/png < \"" + savePath + "\"; notify-send -a Screenshot -i \"" + savePath + "\" 'Screenshot saved' 'Pictures/Screenshots, and copied'; }"
+            if (action === "save") script = crop + " \"" + savePath + "\" && { wl-copy -t image/png < \"" + savePath + "\"; notify-send -a Screenshot -i \"" + savePath + "\" 'Screenshot saved' '" + root.shotsDir.replace(Quickshell.env("HOME") + "/", "") + ", and copied'; }"
             else script = crop + " png:- | wl-copy -t image/png && notify-send -a Screenshot 'Screenshot copied' 'Paste it anywhere'"
-            script += " || fail '" + (action === "save" ? "It could not be saved to Pictures/Screenshots" : "It could not be copied") + "'"
+            script += " || fail '" + (action === "save" ? "It could not be saved" : "It could not be copied") + "'"
             script += "; rm -f \"" + frozenNow + "\" \"" + full + "\""
             root.open = false
             Quickshell.execDetached(["bash", "-c", root.prelude + script])
@@ -156,7 +161,8 @@ Scope {
         stdout: SplitParser {
             onRead: line => {
                 const c = line.trim()
-                if (c === "region" || c === "screen" || c === "window") root.begin(c)
+                if (c === "last") root.editLast()
+                else if (c === "region" || c === "screen" || c === "window") root.begin(c)
             }
         }
         onExited: reopen.start()
@@ -164,6 +170,14 @@ Scope {
     Timer { id: reopen; interval: 2; onTriggered: keyPipe.running = true }
 
     ScreenshotEditor { id: editor }
+
+    // The newest picture in the folder, in the editor; with none there yet, the menu.
+    function editLast(): void { if (!root.open && !root.busy && !newest.running) newest.running = true }
+    Process {
+        id: newest
+        command: ["bash", "-c", "shopt -s nullglob nocaseglob; f=(\"$1\"/*.png \"$1\"/*.jpg \"$1\"/*.jpeg \"$1\"/*.webp); (( ${#f[@]} )) && ls -t -- \"${f[@]}\" | head -n 1", "sh", root.shotsDir]
+        stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p.length > 0) editor.edit(p); else root.begin("region") } }
+    }
 
     IpcHandler {
         target: "screenshot"
@@ -173,6 +187,7 @@ Scope {
         function screen(): void { root.begin("screen") }
         function cancel(): void { root.cancel() }
         function edit(path: string): void { editor.edit(path) }
+        function last(): void { root.editLast() }
         // For scripts and fixed-area keybinds: take the area x, y, w, h straight away; action: copy or save.
         function area(x: int, y: int, w: int, h: int, action: string): void {
             if (root.open || root.busy) return
@@ -244,6 +259,19 @@ Scope {
                 } else if (root.scene === scene) root.scene = null
             }
 
+            // ---- What is not in the picture is dimmed, so the frozen screen can't be taken for the real one
+            Item {
+                id: shade
+                anchors.fill: parent
+                visible: root.mode === "region"
+                readonly property color ink: Qt.rgba(0, 0, 0, 0.45)
+                readonly property rect r: win.cut || area.pressed ? win.area : Qt.rect(0, 0, 0, 0)
+                Rectangle { color: shade.ink; width: parent.width; height: shade.r.y }
+                Rectangle { color: shade.ink; y: shade.r.y; width: shade.r.x; height: shade.r.height }
+                Rectangle { color: shade.ink; x: shade.r.x + shade.r.width; y: shade.r.y; width: parent.width - x; height: shade.r.height }
+                Rectangle { color: shade.ink; y: shade.r.y + shade.r.height; width: parent.width; height: parent.height - y }
+            }
+
             // ---- The selection: border, size and handles
             Item {
                 visible: win.cut
@@ -262,7 +290,7 @@ Scope {
                     x: 0; y: root.selY > 40 ? -height - 8 : 8
                     width: sizeText.implicitWidth + 18; height: 24; radius: BarStyle.radiusSmall
                     color: BarStyle.surface
-                    BarText { id: sizeText; anchors.centerIn: parent; font.pixelSize: 12; text: Math.round(root.selW * (root.screenObj.devicePixelRatio || 1)) + " × " + Math.round(root.selH * (root.screenObj.devicePixelRatio || 1)) }
+                    BarText { id: sizeText; anchors.centerIn: parent; font.pixelSize: BarStyle.px(12); text: Math.round(root.selW * (root.screenObj.devicePixelRatio || 1)) + " × " + Math.round(root.selH * (root.screenObj.devicePixelRatio || 1)) }
                 }
             }
 
@@ -361,7 +389,7 @@ Scope {
                         radius: BarStyle.radiusSmall
                         readonly property bool picked: root.windowId === modelData.id
                         color: picked ? BarStyle.accent : (wHover.hovered ? Qt.rgba(BarStyle.plateHover.r, BarStyle.plateHover.g, BarStyle.plateHover.b, 0.5) : "transparent")
-                        Behavior on color { ColorAnimation { duration: 80 } }
+                        Behavior on color { ColorAnimation { duration: BarStyle.ms(80) } }
                         SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: AppSearch.lookupDesktopEntry(wrow.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(wrow.modelData.app_id ?? ""); iconSize: 26 }
                         BarText { x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 62; elide: Text.ElideRight; color: wrow.picked ? BarStyle.onAccent : BarStyle.text; text: wrow.modelData.title || wrow.modelData.app_id || "Window" }
                         HoverHandler { id: wHover }
@@ -385,11 +413,11 @@ Scope {
                         if (area.pressed) area.spaceDown = true
                         else if (!keys.spaceFired && (!event.isAutoRepeat || Date.now() - keys.openedAt > 250)) {
                             keys.spaceFired = true
-                            root.run(root.mode === "window" ? "edit" : "copy")
+                            root.run(root.mode === "window" ? "edit" : root.usual)
                         }
                     }
                     else if (event.key === Qt.Key_Escape) root.cancel()
-                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.run(root.mode === "window" ? "edit" : "copy")
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.run(root.mode === "window" ? "edit" : root.usual)
                     else if (ctrl && event.key === Qt.Key_S) root.run("save")
                     else if (ctrl && event.key === Qt.Key_C) root.run("copy")
                     else if (ctrl && event.key === Qt.Key_Z) marks.undo()
@@ -416,7 +444,7 @@ Scope {
             }
 
             // ---- One slim row under the selection: pen, copy, save. The pen opens the drawing tools.
-            Rectangle {
+            GlassPane {
                 id: dock
                 visible: root.mode !== "window" && (win.cut || win.whole) && area.kind === ""
                 width: bar.implicitWidth + 12
@@ -441,8 +469,8 @@ Scope {
                         spacing: 4
                         ShotButton { icon: "edit"; tip: win.annotating ? "Stop drawing  (S)" : "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
                         AnnotationTools { visible: win.annotating; ann: marks }
-                        ShotButton { icon: "content_copy"; tip: "Copy  (Space or Enter)"; onTapped: root.run("copy") }
-                        ShotButton { icon: "save"; tip: "Save  (Ctrl+S)"; onTapped: root.run("save") }
+                        ShotButton { icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
+                        ShotButton { icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
                         ShotButton { icon: "close"; tip: "Cancel  (Esc)"; onTapped: root.cancel() }
                     }
                     AnnotationStyle { visible: win.annotating; ann: marks }
@@ -453,11 +481,11 @@ Scope {
             Rectangle {
                 visible: opacity > 0.01
                 opacity: root.mode === "region" && !root.hasRegion && area.kind === "" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
                 width: hintText.implicitWidth + 36; height: 40; radius: BarStyle.radiusMedium
                 x: Math.round((win.width - width) / 2); y: win.height - height - 96
                 color: BarStyle.surface
-                BarText { id: hintText; anchors.centerIn: parent; text: "Drag to select. Space copies the whole screen. Esc cancels."; font.pixelSize: 13; color: BarStyle.subtext }
+                BarText { id: hintText; anchors.centerIn: parent; text: "Drag to select. Space " + (root.usual === "save" ? "saves" : "copies") + " the whole screen. Esc cancels."; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext }
             }
         }
     }

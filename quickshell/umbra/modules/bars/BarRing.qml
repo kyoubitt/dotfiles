@@ -35,7 +35,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(root.height / 2 - 1)
         text: root.text
-        font.pixelSize: 12
+        font.pixelSize: BarStyle.px(12)
         font.weight: Font.DemiBold
     }
 }

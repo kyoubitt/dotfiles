@@ -277,7 +277,7 @@ Item {
                         font.weight: root.fontWeight
                         // sizes step by whole pixels instead of scaling the text, so every line stays sharp
                         font.pixelSize: index === Lyrics.currentIndex ? root.baseActiveFont : Math.round(root.baseActiveFont * (Math.abs(index - Lyrics.currentIndex) === 1 ? 0.88 : 0.80))
-                        font.hintingPreference: Font.PreferFullHinting
+                        font.hintingPreference: Font.PreferDefaultHinting
                         Behavior on font.pixelSize { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
                         color: (index === Lyrics.currentIndex && (!modelData.words || modelData.words.length === 0)) ? root.activeLineColor : root.inactiveLineColor
                         opacity: {

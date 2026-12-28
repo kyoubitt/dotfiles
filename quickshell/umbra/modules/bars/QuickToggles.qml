@@ -45,8 +45,8 @@ Flow {
             x: chip.x + chip.width + 9
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 12
-            BarText { text: tile.title; width: parent.width; elide: Text.ElideRight; font.weight: Font.DemiBold; font.pixelSize: 12; color: tile.ink }
-            BarText { text: tile.sub; width: parent.width; elide: Text.ElideRight; font.pixelSize: 11; color: tile.inkSoft; opacity: tile.whole ? 0.85 : 1 }
+            BarText { text: tile.title; width: parent.width; elide: Text.ElideRight; font.weight: Font.DemiBold; font.pixelSize: BarStyle.px(12); color: tile.ink }
+            BarText { text: tile.sub; width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(11); color: tile.inkSoft; opacity: tile.whole ? 0.85 : 1 }
         }
     }
 

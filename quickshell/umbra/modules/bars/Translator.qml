@@ -113,7 +113,7 @@ Item {
         RowLayout {
             anchors { fill: parent; leftMargin: 12; rightMargin: 8 }
             spacing: 4
-            BarText { Layout.fillWidth: true; text: chip.label; elide: Text.ElideRight; font.pixelSize: 13; color: BarStyle.text }
+            BarText { Layout.fillWidth: true; text: chip.label; elide: Text.ElideRight; font.pixelSize: BarStyle.px(13); color: BarStyle.text }
             BarIcon { name: "expand_more"; size: 18; color: BarStyle.subtext }
         }
     }
@@ -195,7 +195,7 @@ Item {
                     selectionColor: BarStyle.accent
                     selectedTextColor: BarStyle.onAccent
                     font.family: Appearance.font.family.expressive
-                    font.pixelSize: 14
+                    font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
                     onTextChanged: translateTimer.restart()
                     Keys.onEscapePressed: BarState.closeAll()
@@ -205,7 +205,7 @@ Item {
                 visible: input.text.length === 0
                 x: 14; y: 14
                 text: "Type or paste text"
-                font.pixelSize: 14
+                font.pixelSize: BarStyle.px(14)
                 color: BarStyle.subtext
                 opacity: 0.8
             }
@@ -213,7 +213,7 @@ Item {
                 id: inFoot
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 6; bottomMargin: 6 }
                 spacing: 2
-                BarText { Layout.fillWidth: true; text: input.text.length > 0 ? input.text.length + " characters" : ""; font.pixelSize: 11; color: BarStyle.subtext }
+                BarText { Layout.fillWidth: true; text: input.text.length > 0 ? input.text.length + " characters" : ""; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                 FootButton { glyph: "content_paste"; onTapped: { input.text = Quickshell.clipboardText; input.forceActiveFocus() } }
                 FootButton { glyph: "close"; enabled: input.text.length > 0; onTapped: { input.text = ""; input.forceActiveFocus() } }
             }
@@ -247,7 +247,7 @@ Item {
                     selectionColor: BarStyle.accent
                     selectedTextColor: BarStyle.onAccent
                     font.family: Appearance.font.family.expressive
-                    font.pixelSize: 14
+                    font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
                 }
             }
@@ -255,7 +255,7 @@ Item {
                 visible: outputText.text.length === 0
                 x: 14; y: 14
                 text: translateProc.running ? "Translating..." : "Translation"
-                font.pixelSize: 14
+                font.pixelSize: BarStyle.px(14)
                 color: BarStyle.subtext
                 opacity: 0.8
             }
@@ -263,7 +263,7 @@ Item {
                 id: outFoot
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 6; bottomMargin: 6 }
                 spacing: 2
-                BarText { Layout.fillWidth: true; text: translateProc.running && outputText.text.length > 0 ? "Translating..." : ""; font.pixelSize: 11; color: BarStyle.subtext }
+                BarText { Layout.fillWidth: true; text: translateProc.running && outputText.text.length > 0 ? "Translating..." : ""; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                 FootButton { glyph: "content_copy"; enabled: outputText.text.trim().length > 0; onTapped: Quickshell.clipboardText = outputText.text }
                 FootButton {
                     glyph: "travel_explore"
@@ -327,7 +327,7 @@ Item {
                     spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        BarText { Layout.fillWidth: true; text: root.languageSelectorTarget ? "Translate to" : "Translate from"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        BarText { Layout.fillWidth: true; text: root.languageSelectorTarget ? "Translate to" : "Translate from"; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
                         BarButton {
                             Layout.preferredWidth: 30; Layout.preferredHeight: 30
                             tone: "plain"; radius: 10
@@ -349,7 +349,7 @@ Item {
                             x: 38; width: parent.width - 38 - 12; height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
                             color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
-                            font.family: Appearance.font.family.expressive; font.pixelSize: 13
+                            font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(13)
                             renderType: Text.NativeRendering
                             clip: true
                             onTextChanged: { picker.query = text; list.currentIndex = 0 }
@@ -358,7 +358,7 @@ Item {
                             Keys.onReturnPressed: picker.pick(picker.shown[list.currentIndex])
                             Keys.onEnterPressed: picker.pick(picker.shown[list.currentIndex])
                             Keys.onEscapePressed: root.showLanguageSelector = false
-                            BarText { visible: search.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Type a language"; font.pixelSize: 13; color: BarStyle.subtext; opacity: 0.8 }
+                            BarText { visible: search.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Type a language"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext; opacity: 0.8 }
                         }
                     }
                     ListView {

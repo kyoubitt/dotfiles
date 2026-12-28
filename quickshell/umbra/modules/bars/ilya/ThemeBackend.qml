@@ -37,9 +37,9 @@ QtObject {
     readonly property color subtext0: BarStyle.subtext
     readonly property color subtext1: Qt.tint(BarStyle.subtext, Qt.rgba(text.r, text.g, text.b, 0.3))
     readonly property color onSurface: text
-    readonly property color surface0: BarStyle.card
-    readonly property color surface1: BarStyle.cardHigh
-    readonly property color surface2: Qt.tint(BarStyle.cardHigh, Qt.rgba(text.r, text.g, text.b, 0.07))
+    readonly property color surface0: Qt.alpha(BarStyle.cardSolid, 0.5)
+    readonly property color surface1: Qt.alpha(BarStyle.cardHighSolid, 0.7)
+    readonly property color surface2: Qt.tint(BarStyle.cardHighSolid, Qt.rgba(text.r, text.g, text.b, 0.07))
     readonly property color overlay0: Qt.tint(base, Qt.rgba(text.r, text.g, text.b, 0.28))
     readonly property color overlay1: Qt.tint(base, Qt.rgba(text.r, text.g, text.b, 0.4))
     readonly property color overlay2: Qt.tint(base, Qt.rgba(text.r, text.g, text.b, 0.52))

@@ -3,7 +3,6 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import qs.modules.common
 import qs.modules.common.functions
-import qs.modules.waffle.startMenu
 import qs.services
 
 // Round profile picture in an accent ring. Tries the configured avatar, then
@@ -90,9 +89,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: ColorUtils.applyAlpha(Qt.tint(SMColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 0.18)
+        color: ColorUtils.applyAlpha(Qt.tint(ScreenColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 0.18)
         border.width: 2
-        border.color: ColorUtils.applyAlpha(Qt.tint(SMColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 1 - 0.7 * root.dim)
+        border.color: ColorUtils.applyAlpha(Qt.tint(ScreenColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 1 - 0.7 * root.dim)
     }
 
     // the progress arc, over the ring
@@ -100,7 +99,7 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: SMColors.accent
+            strokeColor: ScreenColors.accent
             strokeWidth: 3
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
@@ -154,7 +153,7 @@ Item {
         anchors.centerIn: parent
         visible: picture.status !== Image.Ready
         text: SystemInfo.username.length > 0 ? SystemInfo.username[0].toUpperCase() : "?"
-        color: SMColors.accent
+        color: ScreenColors.accent
         font.pixelSize: root.size * 0.44
         font.bold: true
     }

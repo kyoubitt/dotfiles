@@ -2,15 +2,32 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs
 import qs.modules.common
+import qs.services
 
 // Small shared state for the bar modules. A side panel and a bar popup are never open together.
 Singleton {
     // "", "left" or "right": which side panel is open.
     property string sidebar: ""
+    // While a tab is open its glass is drawn by the popup's window, in one piece, and the bar's icons sit above it: two
+    // blurred windows side by side show a line where they meet. `taken` is the window saying it is on screen.
+    property bool popupTaken: false
+    property bool islandTaken: false
+    // a window as big as the screen covers the bar; popups then go over it
+    readonly property bool covered: {
+        const w = NiriService.activeWindow?.layout?.window_size, s = GlobalStates.focusedScreen ?? Quickshell.screens[0]
+        return !!w && !!s && w[0] >= s.width - 2 && w[1] >= s.height - 2
+    }
     // Whether the top bar is on screen right now, so banners sit under it or up at the edge.
     property bool barShown: true
+    // The last thing used here was a finger; and whether this computer has a touchscreen at all (a direct input device).
+    property bool touch: false
+    property double touchedAt: 0
+    function touched(): void { touch = true; touchedAt = Date.now() }
+    property bool hasTouch: false
+    property Process touchLook: Process { running: true; command: ["grep", "-qx", "B: PROP=2", "/proc/bus/input/devices"]; onExited: code => hasTouch = code === 0 }
     // The one hover label allowed on screen (see BarTip).
     property string tipOwner: ""
     // A click that opens a panel or popup takes the pointer away from the bar without a "leave",
@@ -29,12 +46,15 @@ Singleton {
         property real w: 0
         property real h: 0
         property real rest: 0            // the closed tab's own width
+        // width runs a little ahead of the drop, like something poured: both pass the mark slightly and settle
         property real p: open ? 1 : 0
-        Behavior on p { NumberAnimation { duration: sh.open ? 280 : 170; easing.type: sh.open ? Easing.OutQuint : Easing.InOutCubic } }
-        Behavior on w { enabled: sh.p > 0.5; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        Behavior on h { enabled: sh.p > 0.5; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        readonly property real width: rest + Math.max(0, w - rest) * p
-        readonly property real drop: h * p
+        property real q: open ? 1 : 0
+        Behavior on p { NumberAnimation { duration: sh.open ? BarStyle.ms(BarStyle.liquid ? 460 : 280) : BarStyle.ms(190); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.7 } }
+        Behavior on q { NumberAnimation { duration: sh.open ? BarStyle.ms(BarStyle.liquid ? 380 : 280) : BarStyle.ms(210); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.5 } }
+        Behavior on w { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(300); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
+        Behavior on h { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(300); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
+        readonly property real width: rest + Math.max(0, w - rest) * Math.max(0, q)
+        readonly property real drop: h * Math.max(0, p)
     }
     readonly property Sheet left: Sheet {}
     readonly property Sheet middle: Sheet {}
@@ -46,7 +66,7 @@ Singleton {
     readonly property string litItem: {
         const k = openPopup?.kind ?? ""
         if (k === "network") return openPopup.tab === "bt" ? "bt" : "wifi"
-        return ({ today: "timedate", media: "media", volume: "vol", battery: "bat" })[k] ?? ""
+        return ({ today: "timedate", media: "media", volume: "vol", battery: "bat", notifications: "dnd" })[k] ?? ""
     }
     // The widget board (arrange desktop cards) is open.
     property bool board: false

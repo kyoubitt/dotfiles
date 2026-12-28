@@ -9,10 +9,11 @@ umbra <command>
   lock                 lock the screen
   power                power menu
   left | right         side panels
+  notifications        what came in
   menu                 app launcher
   settings             settings window
   fingerprint          set up the fingerprint reader
-  popup <name>         today, media, volume, network, battery, sysmon, system
+  popup <name>         today, notifications, media, volume, network, battery, sysmon, system
   wallpaper [file]     pick a wallpaper, or set this one (colours follow everywhere)
   random               a random wallpaper
   restart              restart the shell
@@ -105,12 +106,13 @@ case "${1:-help}" in
   lock) call lockScreen lock ;;
   power) call sessionScreen toggle ;;
   left | right) call sidebars toggle "$1" ;;
+  notifications) call barpopup toggle notifications ;;
   menu) call search toggle ;;
   settings) call settings open ;;
   fingerprint)
     # the page in Settings; in the terminal when the shell is not running or a finger is named
     if [[ -z "${2:-}" ]] && shell_pid > /dev/null; then call settings page Fingerprint; else fingerprint "${2:-}"; fi ;;
-  popup) call barpopup open "${2:?which popup? today, media, volume, network, battery, sysmon, system}" ;;
+  popup) call barpopup open "${2:?which popup? today, notifications, media, volume, network, battery, sysmon, system}" ;;
   wallpaper)
     if [[ -n "${2:-}" ]]; then
       exec bash "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/umbra/scripts/colors/switchwall.sh" --image "$(realpath -- "$2")"

@@ -152,6 +152,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             anchors { left: true; right: true; top: true; bottom: true }
             WlrLayershell.namespace: "quickshell:umbra-switcher"
+            BackgroundEffect.blurRegion: Region { item: BarStyle.blur && (root.revealed) ? panel : null; radius: BarStyle.radiusPane }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -159,7 +160,7 @@ Scope {
                 anchors.fill: parent
                 color: "black"
                 opacity: root.revealed ? 0.22 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
             }
             MouseArea { anchors.fill: parent; enabled: root.revealed; onClicked: root.cancel() }
 
@@ -191,14 +192,15 @@ Scope {
                 height: cardH + 2 * pad
                 x: Math.round((win.width - width) / 2)
                 y: Math.round((win.height - height) / 2 - 20)
-                radius: BarStyle.radiusSheet
-                color: BarStyle.surface
+                radius: BarStyle.radiusPane
+                color: "transparent"
+                GlassPane { anchors.fill: parent }
                 opacity: root.revealed ? 1 : 0
                 scale: root.revealed ? 1 : 0.97
                 transformOrigin: Item.Center
-                Behavior on opacity { NumberAnimation { duration: 110 } }
-                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                Behavior on width { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
+                Behavior on scale { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
                 MouseArea { anchors.fill: parent; onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1) }
 
                 ListView {
@@ -236,7 +238,7 @@ Scope {
                         width: panel.cardW
                         height: list.height
                         opacity: arrived ? (1) : 0
-                        Behavior on opacity { NumberAnimation { duration: 110 } }
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
 
                         // Thumbnail, or the app icon until there is one.
                         ClippingRectangle {
@@ -249,7 +251,7 @@ Scope {
                                 icon: root.iconFor(card.modelData.app_id ?? "")
                                 iconSize: 72
                                 opacity: shot.status === Image.Ready ? 0 : 0.9
-                                Behavior on opacity { NumberAnimation { duration: 140 } }
+                                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
                             }
                             Image {
                                 id: shot
@@ -261,7 +263,7 @@ Scope {
                                 asynchronous: true
                                 cache: false
                                 opacity: status === Image.Ready ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(150) } }
                             }
                         }
                         // The app and the window's name, centred under the thumbnail.
@@ -275,7 +277,7 @@ Scope {
                                 width: Math.min(implicitWidth, card.width - 20 - 27 - 6)
                                 elide: Text.ElideRight
                                 text: card.modelData.title || card.modelData.app_id || "Window"
-                                font.pixelSize: 13
+                                font.pixelSize: BarStyle.px(13)
                                 color: card.picked ? BarStyle.onAccent : BarStyle.text
                             }
                         }

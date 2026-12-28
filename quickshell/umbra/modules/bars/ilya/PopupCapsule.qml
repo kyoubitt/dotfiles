@@ -6,19 +6,20 @@ Item {
     id: root
     property string icon: ""
     property string value: ""
+    property int number: -1                   // rolls, with % after it, instead of `value`
     property string caption: ""
     property real level: 0                    // 0..1
     property color tone: ThemeBackend.blue
     property bool lit: hover.containsMouse
     property bool interactive: false          // press and drag up or down to set the level, wheel steps it
     signal moved(real fraction)
-    signal stepped(int direction)
+    signal stepped(real by)                   // notches; a touchpad gives fractions
 
     implicitWidth: 112
     implicitHeight: 160
 
     property real shown: 0
-    Behavior on shown { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+    Behavior on shown { NumberAnimation { duration: BarStyle.ms(500); easing.type: Easing.OutCubic } }
     onLevelChanged: shown = Math.max(0, Math.min(1, level))
     Component.onCompleted: shown = Math.max(0, Math.min(1, level))
 
@@ -27,7 +28,8 @@ Item {
         property bool strong: false
         width: root.width; height: root.height
         BarIcon { x: 14; y: 14; name: root.icon; size: 24; fill: 1; color: parent.ink }
-        BarText { x: 14; y: root.height - 56; text: root.value; font.pixelSize: 18; font.weight: Font.Bold; color: parent.ink }
+        RollingNumber { visible: root.number >= 0; x: 14; y: root.height - 56; value: Math.max(0, root.number); suffix: "%"; pixelSize: 18; weight: Font.DemiBold; color: parent.ink }
+        BarText { visible: root.number < 0; x: 14; y: root.height - 56; text: root.value; font.pixelSize: 18; font.weight: Font.Bold; color: parent.ink }
         BarText { x: 14; y: root.height - 30; text: root.caption; font.pixelSize: 12; color: parent.ink; opacity: 0.7 }
     }
 
@@ -53,6 +55,6 @@ Item {
         cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
         onPressed: m => { if (root.interactive) root.moved(Math.max(0, Math.min(1, 1 - m.y / height))) }
         onPositionChanged: m => { if (root.interactive && pressed) root.moved(Math.max(0, Math.min(1, 1 - m.y / height))) }
-        onWheel: w => { if (root.interactive) root.stepped(w.angleDelta.y > 0 ? 1 : -1) }
+        onWheel: w => { if (root.interactive) root.stepped(w.angleDelta.y / 120) }
     }
 }

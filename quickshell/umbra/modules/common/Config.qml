@@ -268,8 +268,43 @@ Singleton {
             // Floating bars (modules/bars), off by default. `reserve` makes
             // windows stop at the bar; otherwise it floats over them.
             property JsonObject bars: JsonObject {
-                // Notification banners: "rice" is the shell's own, "waffle" the old Waffle ones. `rules` are "app|silent" or "app|mute".
-                property bool liquidGlass: false
+                // Settings > Look. The theme is "wallpaper" or a file in themes/.
+                property string theme: "wallpaper"
+                property string motion: "liquid"           // liquid, quick, off
+                property JsonObject glass: JsonObject {
+                    property string tint: "theme"          // theme, clear, black, white, accent
+                    property bool blur: true
+                    property int rim: 100                  // light on the edge, %
+                    property int bend: 100                 // how far the lock screen and power menu bend the picture, %
+                }
+                property JsonObject shape: JsonObject {
+                    property int corners: 100              // %
+                    property int text: 100                 // %
+                    property string font: ""               // empty: the terminal's
+                }
+                property JsonObject song: JsonObject {     // the song in the left pill
+                    property bool cover: true
+                    property bool bars: true
+                    property bool title: true
+                }
+                property JsonObject lock: JsonObject {
+                    property string clock: "glass"         // glass, plain
+                    property bool music: true
+                }
+                property JsonObject power: JsonObject {
+                    property int hold: 650                 // ms a button is held before it acts
+                    property list<string> hidden: []
+                }
+                property JsonObject shots: JsonObject {
+                    property string action: "copy"         // what Space and Enter do: copy, save
+                    property string folder: ""             // empty: Pictures/Screenshots
+                }
+                property JsonObject today: JsonObject {
+                    property list<string> order: ["calendar", "ring", "weather"]
+                    property list<string> facts: ["feels", "wind", "humidity", "rain"]
+                }
+                // how dark the clear glass of the panels is, in percent; 100 is solid
+                property int glassTint: 65
                 property JsonObject notifications: JsonObject {
                     property string engine: "bar"          // bar (opens the middle tab), corner, waffle
                     property string position: "top"
@@ -301,6 +336,7 @@ Singleton {
                 }
                 property JsonObject sidebars: JsonObject {
                     property bool edgeHover: true
+                    property bool touchEdges: true          // swipe in from the sides and the bottom (only with a touchscreen)
                     property string edgeSide: "both"
                     property list<string> expanded: ["notifications"]
                     // set once after the sections were collapsed by default (the saved list from before is dropped one time)

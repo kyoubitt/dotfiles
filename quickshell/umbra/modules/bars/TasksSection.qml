@@ -8,7 +8,7 @@ Column {
     spacing: 4
     readonly property var items: { Todo.list; return Todo.list }
 
-    BarText { visible: root.items.length === 0; text: "Nothing to do"; color: BarStyle.subtext; font.pixelSize: 12 }
+    BarText { visible: root.items.length === 0; text: "Nothing to do"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
     Repeater {
         model: root.items
         delegate: Item {
@@ -33,12 +33,12 @@ Column {
         width: root.width; height: 32; radius: BarStyle.radiusSmall
         color: BarStyle.cardHigh
         border.width: 1; border.color: addInput.activeFocus ? BarStyle.accent : BarStyle.edge
-        BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addInput.text.length === 0; text: "Add a task"; color: BarStyle.subtext; font.pixelSize: 12 }
+        BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addInput.text.length === 0; text: "Add a task"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
         TextInput {
             id: addInput
             x: 14; width: parent.width - 28; height: parent.height
             verticalAlignment: TextInput.AlignVCenter
-            color: BarStyle.text; font.pixelSize: 12; clip: true
+            color: BarStyle.text; font.pixelSize: BarStyle.px(12); clip: true
             onAccepted: { if (text.trim().length > 0) Todo.addTask(text.trim()); text = "" }
         }
     }

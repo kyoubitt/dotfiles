@@ -13,8 +13,8 @@ Item {
     Column {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 0
-        BarText { text: DateTime.time; font.family: BarStyle.displayFont; font.pixelSize: 36; font.weight: BarStyle.displayWeight }
-        BarText { text: Qt.formatDate(DateTime.clock.date, "dddd, d MMMM"); color: BarStyle.subtext; font.pixelSize: 12 }
+        BarText { text: DateTime.time; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(36); font.weight: BarStyle.displayWeight }
+        BarText { text: Qt.formatDate(DateTime.clock.date, "dddd, d MMMM"); color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
     }
 
     Row {

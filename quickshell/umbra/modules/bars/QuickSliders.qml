@@ -21,8 +21,8 @@ BarCard {
             spacing: 2
             Item {
                 width: parent.width; height: 16
-                BarText { width: parent.width - 44; elide: Text.ElideRight; text: Audio.friendlyDeviceName(Audio.sink); font.pixelSize: 11; color: BarStyle.subtext }
-                BarText { anchors.right: parent.right; text: Math.round(root.volume * 100) + "%"; font.pixelSize: 11; font.weight: Font.DemiBold; color: BarStyle.subtext }
+                BarText { width: parent.width - 44; elide: Text.ElideRight; text: Audio.friendlyDeviceName(Audio.sink); font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
+                BarText { anchors.right: parent.right; text: Math.round(root.volume * 100) + "%"; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: BarStyle.subtext }
             }
             QuickSlider {
                 width: parent.width
@@ -36,8 +36,8 @@ BarCard {
             spacing: 2
             Item {
                 width: parent.width; height: 16
-                BarText { width: parent.width - 44; elide: Text.ElideRight; text: root.mon?.model ?? "Screen"; font.pixelSize: 11; color: BarStyle.subtext }
-                BarText { anchors.right: parent.right; text: Math.round((root.mon?.brightness ?? 0) * 100) + "%"; font.pixelSize: 11; font.weight: Font.DemiBold; color: BarStyle.subtext }
+                BarText { width: parent.width - 44; elide: Text.ElideRight; text: root.mon?.model ?? "Screen"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
+                BarText { anchors.right: parent.right; text: Math.round((root.mon?.brightness ?? 0) * 100) + "%"; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: BarStyle.subtext }
             }
             QuickSlider {
                 width: parent.width

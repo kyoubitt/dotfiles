@@ -26,8 +26,8 @@ Column {
                 readonly property bool on: root.tab === modelData.id
                 width: (root.width - 12) / 3; height: 30; radius: BarStyle.radiusSmall
                 color: on ? BarStyle.accent : BarStyle.cardHigh
-                Behavior on color { ColorAnimation { duration: 100 } }
-                BarText { anchors.centerIn: parent; text: modelData.label; font.pixelSize: 12; color: parent.on ? BarStyle.onAccent : BarStyle.text }
+                Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
+                BarText { anchors.centerIn: parent; text: modelData.label; font.pixelSize: BarStyle.px(12); color: parent.on ? BarStyle.onAccent : BarStyle.text }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = modelData.id }
             }
         }
@@ -40,7 +40,7 @@ Column {
         signal tapped()
         width: primary ? 56 : 40; height: primary ? 56 : 40; radius: width / 2
         color: primary ? BarStyle.accent : (m.pressed ? BarStyle.border : BarStyle.cardHigh)
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
         BarIcon { anchors.centerIn: parent; name: b.icon; size: primary ? 26 : 20; fill: 1; color: primary ? BarStyle.onAccent : BarStyle.text }
         MouseArea { id: m; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: b.tapped() }
     }
@@ -50,7 +50,7 @@ Column {
         visible: root.tab === "countdown"
         width: parent.width
         spacing: 10
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.countdownSecondsLeft); font.pixelSize: 40; font.weight: Font.DemiBold }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.countdownSecondsLeft); font.pixelSize: BarStyle.px(40); font.weight: Font.DemiBold }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
@@ -66,7 +66,7 @@ Column {
         visible: root.tab === "stopwatch"
         width: parent.width
         spacing: 10
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.stopwatchText(TimerService.stopwatchTime); font.pixelSize: 36; font.weight: Font.DemiBold }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.stopwatchText(TimerService.stopwatchTime); font.pixelSize: BarStyle.px(36); font.weight: Font.DemiBold }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
@@ -76,7 +76,7 @@ Column {
         }
         Repeater {
             model: (TimerService.stopwatchLaps ?? []).slice(-4).reverse()
-            delegate: BarText { required property var modelData; required property int index; anchors.horizontalCenter: parent.horizontalCenter; text: "Lap " + ((TimerService.stopwatchLaps?.length ?? 0) - index) + "   " + root.stopwatchText(modelData); font.pixelSize: 12; color: BarStyle.subtext }
+            delegate: BarText { required property var modelData; required property int index; anchors.horizontalCenter: parent.horizontalCenter; text: "Lap " + ((TimerService.stopwatchLaps?.length ?? 0) - index) + "   " + root.stopwatchText(modelData); font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
         }
     }
 
@@ -89,9 +89,9 @@ Column {
             anchors.horizontalCenter: parent.horizontalCenter
             text: !TimerService.pomodoroRunning ? "Ready" : (TimerService.pomodoroBreak ? (TimerService.pomodoroLongBreak ? "Long break" : "Break") : "Focus") + (TimerService.pomodoroPaused ? "  ·  paused" : "")
             color: TimerService.pomodoroRunning && !TimerService.pomodoroBreak ? BarStyle.accent : BarStyle.subtext
-            font.pixelSize: 12
+            font.pixelSize: BarStyle.px(12)
         }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.pomodoroSecondsLeft); font.pixelSize: 40; font.weight: Font.DemiBold }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.pomodoroSecondsLeft); font.pixelSize: BarStyle.px(40); font.weight: Font.DemiBold }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 6
@@ -110,6 +110,6 @@ Column {
             Btn { icon: TimerService.pomodoroRunning && !TimerService.pomodoroPaused ? "pause" : "play_arrow"; primary: true; onTapped: TimerService.togglePomodoro() }
             Btn { icon: "restart_alt"; onTapped: TimerService.stopPomodoro() }
         }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(TimerService.focusTime / 60) + " min focus  ·  " + Math.round(TimerService.breakTime / 60) + " min break"; font.pixelSize: 11; color: BarStyle.subtext }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(TimerService.focusTime / 60) + " min focus  ·  " + Math.round(TimerService.breakTime / 60) + " min break"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
     }
 }

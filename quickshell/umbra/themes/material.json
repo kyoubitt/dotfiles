@@ -1,0 +1,48 @@
+{
+  "name": "Material",
+  "folder": "Material",
+  "accent": "#82aaff",
+  "terminal": [
+    "#424242",
+    "#f07178",
+    "#c3e88d",
+    "#ffcb6b",
+    "#82aaff",
+    "#c792ea",
+    "#89ddff",
+    "#eeffff",
+    "#616161",
+    "#f07178",
+    "#c3e88d",
+    "#ffcb6b",
+    "#82aaff",
+    "#c792ea",
+    "#89ddff",
+    "#ffffff"
+  ],
+  "wallpaper": "",
+  "alpha": "100",
+  "special": {
+    "background": "#212121",
+    "foreground": "#eeffff",
+    "cursor": "#eeffff"
+  },
+  "colors": {
+    "color0": "#424242",
+    "color1": "#f07178",
+    "color2": "#c3e88d",
+    "color3": "#ffcb6b",
+    "color4": "#82aaff",
+    "color5": "#c792ea",
+    "color6": "#89ddff",
+    "color7": "#eeffff",
+    "color8": "#616161",
+    "color9": "#f07178",
+    "color10": "#c3e88d",
+    "color11": "#ffcb6b",
+    "color12": "#82aaff",
+    "color13": "#c792ea",
+    "color14": "#89ddff",
+    "color15": "#ffffff"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Everforest",
+  "folder": "Everforest",
+  "accent": "#a7c080",
+  "terminal": [
+    "#475258",
+    "#e67e80",
+    "#a7c080",
+    "#dbbc7f",
+    "#7fbbb3",
+    "#d699b6",
+    "#83c092",
+    "#d3c6aa",
+    "#7a8478",
+    "#e67e80",
+    "#a7c080",
+    "#dbbc7f",
+    "#7fbbb3",
+    "#d699b6",
+    "#83c092",
+    "#d3c6aa"
+  ],
+  "wallpaper": "",
+  "alpha": "100",
+  "special": {
+    "background": "#2d353b",
+    "foreground": "#d3c6aa",
+    "cursor": "#d3c6aa"
+  },
+  "colors": {
+    "color0": "#475258",
+    "color1": "#e67e80",
+    "color2": "#a7c080",
+    "color3": "#dbbc7f",
+    "color4": "#a7c080",
+    "color5": "#d699b6",
+    "color6": "#83c092",
+    "color7": "#d3c6aa",
+    "color8": "#7a8478",
+    "color9": "#e67e80",
+    "color10": "#a7c080",
+    "color11": "#dbbc7f",
+    "color12": "#a7c080",
+    "color13": "#d699b6",
+    "color14": "#83c092",
+    "color15": "#d3c6aa"
+  }
+}

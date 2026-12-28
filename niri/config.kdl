@@ -75,7 +75,8 @@ binds {
     Mod+V hotkey-overlay-title="Clipboard History" { spawn-sh "~/.config/scripts/umbra ipc clipboard toggle"; }
     Mod+W hotkey-overlay-title="Wallpapers" repeat=false { spawn-sh "~/.config/scripts/umbra wallpaper"; }
     Mod+D hotkey-overlay-title="Left panel: quick settings" repeat=false { spawn-sh "~/.config/scripts/umbra left"; }
-    Mod+N hotkey-overlay-title="Right panel: notifications, tools" repeat=false { spawn-sh "~/.config/scripts/umbra right"; }
+    Mod+N hotkey-overlay-title="Notifications" repeat=false { spawn-sh "~/.config/scripts/umbra notifications"; }
+    Mod+Shift+N hotkey-overlay-title="Tools: timer, calculator, translator" repeat=false { spawn-sh "~/.config/scripts/umbra right"; }
     Mod+Shift+W hotkey-overlay-title="Toggle Desktop Widgets" { spawn-sh "~/.config/scripts/umbra ipc widgets toggleAll"; }
 
     // Media Keys
@@ -174,7 +175,7 @@ binds {
     Shift+Print hotkey-overlay-title="Screenshot: whole screen" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh screen"; }
     Alt+Print hotkey-overlay-title="Screenshot: a window" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh window"; }
     Mod+Alt+S hotkey-overlay-title="Screenshot (niri)" { screenshot; }
-    Mod+Shift+S hotkey-overlay-title="Open in Satty" { spawn-sh "satty --filename \"$(find ~/Pictures/Screenshots -name '*.png' -printf '%T@ %p\\n' | sort -n | tail -1 | cut -d' ' -f2-)\""; }
+    Mod+Shift+S hotkey-overlay-title="Draw on the last screenshot" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh last"; }
     Mod+Ctrl+S { screenshot-window write-to-disk=true; }
     Mod+P hotkey-overlay-title="Pick Color" { spawn-sh "hyprpicker -a -n"; }
 }
@@ -381,6 +382,18 @@ environment {
     _JAVA_AWT_WM_NONREPARENTING "1"
     XCURSOR_THEME "Adwaita"
     XCURSOR_SIZE "24"
+}
+
+// Umbra's panels are clear glass: show the windows behind them, not only the wallpaper.
+layer-rule {
+    match namespace="^quickshell:umbra-"
+    match namespace="^qs-applauncher$"
+    match namespace="^quickshell:toast-manager$"
+    background-effect {
+        xray false
+        noise 0.02
+        saturation 1.3
+    }
 }
 
 layer-rule {

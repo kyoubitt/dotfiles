@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
-import qs.modules.waffle.looks
 import qs.services
 import qs.modules.bars
 
@@ -77,7 +76,8 @@ Item {
         radius: BarStyle.radiusMedium
         antialiasing: true
         readonly property color tone: root.isError ? BarStyle.danger : BarStyle.accent
-        color: BarStyle.surface
+        color: "transparent"
+        GlassPane { anchors.fill: parent; radius: card.radius }
 
         MouseArea {
             id: mouseArea

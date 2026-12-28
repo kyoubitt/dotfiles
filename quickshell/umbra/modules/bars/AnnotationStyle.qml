@@ -18,7 +18,7 @@ Row {
             border.width: picked ? 3 : 1
             border.color: picked ? BarStyle.text : Qt.rgba(1, 1, 1, 0.12)
             scale: swArea.containsMouse ? 1.1 : 1
-            Behavior on scale { NumberAnimation { duration: 80; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: BarStyle.ms(80); easing.type: Easing.OutCubic } }
             MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.ann.ink = parent.modelData }
         }
     }

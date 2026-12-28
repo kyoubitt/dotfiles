@@ -44,8 +44,8 @@ Item {
         x: 64; width: parent.width - x; spacing: 2
         Item {
             width: parent.width; height: title.height
-            BarText { id: title; width: Math.min(implicitWidth, parent.width - side.width - 12); elide: Text.ElideRight; textFormat: Text.PlainText; text: String(root.notif?.summary || root.notif?.appName || "").replace(/\n/g, " "); font.pixelSize: 14; font.weight: Font.Bold; color: root.urgent ? BarStyle.danger : BarStyle.text }
-            BarText { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.more > 0 ? "+" + root.more : root.aside !== null ? root.aside : String(root.notif?.appName ?? "").slice(0, 18); font.pixelSize: 11; color: root.more > 0 ? BarStyle.accent : BarStyle.faint }
+            BarText { id: title; width: Math.min(implicitWidth, parent.width - side.width - 12); elide: Text.ElideRight; textFormat: Text.PlainText; text: String(root.notif?.summary || root.notif?.appName || "").replace(/\n/g, " "); font.pixelSize: BarStyle.px(14); font.weight: Font.Bold; color: root.urgent ? BarStyle.danger : BarStyle.text }
+            BarText { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.more > 0 ? "+" + root.more : root.aside !== null ? root.aside : String(root.notif?.appName ?? "").slice(0, 18); font.pixelSize: BarStyle.px(11); color: root.more > 0 ? BarStyle.accent : BarStyle.faint }
         }
         BarText {
             visible: root.body !== ""; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideRight; maximumLineCount: root.bodyLines

@@ -27,7 +27,7 @@ Column {
         width: parent.width; height: 70; radius: BarStyle.radiusMedium
         color: BarStyle.cardHigh
         BarText { x: 14; y: 8; width: parent.width - 28; text: root.expr.length > 0 ? root.expr : " "; horizontalAlignment: Text.AlignRight; color: BarStyle.subtext; elide: Text.ElideLeft }
-        BarText { x: 14; y: 30; width: parent.width - 28; text: root.preview.length > 0 ? root.preview : "0"; horizontalAlignment: Text.AlignRight; font.pixelSize: 24; font.weight: Font.DemiBold; elide: Text.ElideLeft; color: root.preview.length > 0 ? BarStyle.text : BarStyle.subtext }
+        BarText { x: 14; y: 30; width: parent.width - 28; text: root.preview.length > 0 ? root.preview : "0"; horizontalAlignment: Text.AlignRight; font.pixelSize: BarStyle.px(24); font.weight: Font.DemiBold; elide: Text.ElideLeft; color: root.preview.length > 0 ? BarStyle.text : BarStyle.subtext }
     }
     Grid {
         columns: 4; spacing: 6
@@ -40,8 +40,8 @@ Column {
                 width: parent.cell; height: 38; radius: BarStyle.radiusSmall
                 color: modelData === "=" ? BarStyle.accent : (ma.pressed ? BarStyle.border : (op || modelData === "C" ? BarStyle.cardHigh : "transparent"))
                 border.width: modelData === "=" || op || modelData === "C" ? 0 : 1; border.color: BarStyle.edge
-                Behavior on color { ColorAnimation { duration: 90 } }
-                BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: 15; font.weight: Font.DemiBold; color: modelData === "=" ? BarStyle.onAccent : (op ? BarStyle.accent : BarStyle.text) }
+                Behavior on color { ColorAnimation { duration: BarStyle.ms(90) } }
+                BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: modelData === "=" ? BarStyle.onAccent : (op ? BarStyle.accent : BarStyle.text) }
                 MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.press(modelData) }
             }
         }

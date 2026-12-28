@@ -11,7 +11,8 @@ Item {
     property real weight: 1                           // heavier actions take longer to confirm
     property bool selected: false                     // chosen with the keyboard
     property bool keyHeld: false                      // a key is down
-    property real fillSeconds: 0.55 + 0.5 * weight    // seconds to go from half to full
+    property real base: 0.55                          // seconds; Settings > Lock and power
+    property real fillSeconds: base + (base - 0.05) * weight    // seconds to go from half to full
 
     readonly property bool hovered: ma.containsMouse
     readonly property bool holding: ma.pressed || keyHeld

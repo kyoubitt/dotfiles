@@ -37,7 +37,7 @@ Singleton {
     function enroll(f: string): void {
         if (root.busy || root.reader !== "ready") return
         root.finger = f; root.passed = 0; root.warn = false; root.stopping = false
-        root.message = "Touch the reader with your " + f.replace(/-/g, " ")
+        root.message = "Touch the reader with the finger you want to use"
         root.phase = "touch"
         enroller.command = ["fprintd-enroll", "-f", f, root.user]
         enroller.running = true

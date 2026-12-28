@@ -155,11 +155,11 @@ Item {
         running: false
         NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutExpo }
         SequentialAnimation {
-            PauseAnimation { duration: 100 }
+            PauseAnimation { duration: BarStyle.ms(100) }
             NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 250 }
+            PauseAnimation { duration: BarStyle.ms(250) }
             NumberAnimation { target: window; property: "introContent"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutExpo }
         }
     }
@@ -168,14 +168,14 @@ Item {
         id: exitAnim
         running: false
         ParallelAnimation {
-            NumberAnimation { target: window; property: "introContent"; to: 0.0; duration: 150; easing.type: Easing.InCubic }
+            NumberAnimation { target: window; property: "introContent"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InCubic }
             SequentialAnimation {
-                PauseAnimation { duration: 30 }
-                NumberAnimation { target: window; property: "introHeader"; to: 0.0; duration: 160; easing.type: Easing.InBack }
+                PauseAnimation { duration: BarStyle.ms(30) }
+                NumberAnimation { target: window; property: "introHeader"; to: 0.0; duration: BarStyle.ms(160); easing.type: Easing.InBack }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 50 }
-                NumberAnimation { target: window; property: "introMain"; to: 0.0; duration: 150; easing.type: Easing.InQuart }
+                PauseAnimation { duration: BarStyle.ms(50) }
+                NumberAnimation { target: window; property: "introMain"; to: 0.0; duration: BarStyle.ms(150); easing.type: Easing.InQuart }
             }
         }
         ScriptAction {
@@ -220,6 +220,7 @@ Item {
                         interactive: true
                         icon: window.activeMute || window.activeVol === 0 ? "volume_off" : (window.activeVol > 50 ? "volume_up" : "volume_down")
                         value: window.activeMute ? I18n.t("volumepopup.mute") : window.activeVol + "%"
+                        number: window.activeMute ? -1 : window.activeVol
                         caption: "Volume"
                         level: window.activeMute ? 0 : window.activeVol / 100
                         tone: window.activeMute ? ThemeBackend.red : window.tabColor
@@ -229,9 +230,14 @@ Item {
                             if (pct > 0 && window.activeMute) Audio.toggleMute(window.activeNode);
                             Audio.setVolume(window.activeNode, pct);
                         }
-                        onStepped: d => {
+                        property real owed: 0      // what a touchpad has not yet moved by a whole percent
+                        onStepped: by => {
                             if (!window.activeNode) return;
-                            const v = Math.max(0, Math.min(100, window.activeVol + d * 5));
+                            owed += by * 4;
+                            const n = Math.trunc(owed);
+                            if (n === 0) return;
+                            owed -= n;
+                            const v = Math.max(0, Math.min(100, window.activeVol + n));
                             if (v > 0 && window.activeMute) Audio.toggleMute(window.activeNode);
                             Audio.setVolume(window.activeNode, v);
                         }
@@ -260,7 +266,7 @@ Item {
                             Layout.preferredHeight: window.s(36); Layout.preferredWidth: muteRow.implicitWidth + window.s(28)
                             radius: height / 2
                             color: window.activeMute ? Qt.alpha(ThemeBackend.red, 0.20) : Qt.alpha(ThemeBackend.text, muteMa.containsMouse ? 0.12 : 0.07)
-                            Behavior on color { ColorAnimation { duration: 120 } }
+                            Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
                             Row {
                                 id: muteRow
                                 anchors.centerIn: parent; spacing: window.s(7)
@@ -310,8 +316,28 @@ Item {
                     opacity: introContent
                     transform: Translate { y: window.s(15) * (1.0 - introContent) }
 
+                    // more above or below: the list fades out there instead of being cut
+                    component Soft: Rectangle {
+                        required property bool shown
+                        property bool up: false
+                        z: 2; width: parent.width; height: 22; opacity: shown ? 1 : 0; visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
+                        gradient: Gradient {
+                            GradientStop { position: up ? 0 : 1; color: BarStyle.glass }
+                            GradientStop { position: up ? 1 : 0; color: Qt.alpha(BarStyle.surface, 0) }
+                        }
+                    }
+                    Soft { up: true; anchors.top: contentList.top; shown: contentList.contentY > 2 }
+                    Soft { anchors.bottom: contentList.bottom; shown: contentList.contentY < contentList.contentHeight - contentList.height - 2 }
                     ListView {
                         id: contentList
+                        // the wheel glides instead of jumping
+                        property real goal: 0
+                        NumberAnimation { id: glide; target: contentList; property: "contentY"; to: contentList.goal; duration: BarStyle.ms(260); easing.type: Easing.OutCubic }
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse
+                            onWheel: e => { const l = contentList; l.goal = Math.max(0, Math.min(Math.max(0, l.contentHeight - l.height), (glide.running ? l.goal : l.contentY) - e.angleDelta.y / 120 * 98)); glide.restart() }
+                        }
                         readonly property string tab: window.activeTab
                         readonly property string outputName: window.activeOutputName
                         readonly property string inputName: window.activeInputName
@@ -325,8 +351,8 @@ Item {
                         boundsBehavior: Flickable.StopAtBounds
 
                         add: Transition {
-                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 400; easing.type: Easing.OutQuint }
-                            NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: 400; easing.type: Easing.OutBack }
+                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: BarStyle.ms(400); easing.type: Easing.OutQuint }
+                            NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: BarStyle.ms(400); easing.type: Easing.OutBack }
                         }
                         displaced: Transition {
                             SpringAnimation { property: "y"; spring: 3; damping: 0.2; mass: 0.2 }
@@ -382,19 +408,19 @@ Item {
                             }
 
                             height: isActiveNode ? window.s(52) : window.s(88)
-                            Behavior on height { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                            Behavior on height { NumberAnimation { duration: BarStyle.ms(400); easing.type: Easing.OutQuint } }
 
                             opacity: isLoaded ? 1.0 : 0.0
                             transform: Translate { y: isLoaded ? 0 : window.s(12) }
-                            Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
-                            Behavior on transform { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
+                            Behavior on opacity { NumberAnimation { duration: BarStyle.ms(500); easing.type: Easing.OutQuint } }
+                            Behavior on transform { NumberAnimation { duration: BarStyle.ms(500); easing.type: Easing.OutQuint } }
 
                             radius: ThemeBackend.borderRadius
 
                             property bool isHovered: cardMa.containsMouse && !isActiveNode
 
                             color: delegateGlass.active ? "transparent" : (isActiveNode ? window.tabColor : (isHovered ? ThemeBackend.surface1 : ThemeBackend.surface0))
-                            Behavior on color { ColorAnimation { duration: 250 } }
+                            Behavior on color { ColorAnimation { duration: BarStyle.ms(250) } }
 
                             GlassFill {
                                 id: delegateGlass
@@ -403,8 +429,8 @@ Item {
                                 tintColor: delegateRoot.isActiveNode ? window.tabColor : ThemeBackend.surface0
                                 tintAmount: delegateRoot.isActiveNode ? 0.55 : 0.3
                                 press: delegateRoot.isHovered ? 0.25 : 0
-                                Behavior on press { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-                                Behavior on tintAmount { NumberAnimation { duration: 250 } }
+                                Behavior on press { NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutCubic } }
+                                Behavior on tintAmount { NumberAnimation { duration: BarStyle.ms(250) } }
                             }
 
                             MouseArea {
@@ -436,7 +462,7 @@ Item {
                                         renderType: Text.NativeRendering
                                         font.family: ThemeBackend.iconFont; font.pixelSize: window.s(18)
                                         color: isActiveNode && !delegateGlass.active ? ThemeBackend.crust : ThemeBackend.text
-                                        Behavior on color { ColorAnimation { duration: 250 } }
+                                        Behavior on color { ColorAnimation { duration: BarStyle.ms(250) } }
                                         text: {
                                             if (window.activeTab === "inputs") return "󰍬";
                                             if (window.activeTab === "apps") return "󰎆";
@@ -471,7 +497,7 @@ Item {
                                     spacing: window.s(10)
                                     visible: !isActiveNode
                                     opacity: isActiveNode ? 0.0 : 1.0
-                                    Behavior on opacity { NumberAnimation { duration: 250 } }
+                                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(250) } }
 
                                     IconButton {
                                         Layout.alignment: Qt.AlignVCenter
@@ -504,6 +530,7 @@ Item {
                                         font.family: ThemeBackend.fontFamily; font.weight: Font.Bold; font.pixelSize: window.s(11)
                                         color: ThemeBackend.subtext0
                                         text: delegateRoot.nodeVol + "%"
+                                        font.features: { "tnum": 1 }
                                         horizontalAlignment: Text.AlignRight
                                     }
                                 }

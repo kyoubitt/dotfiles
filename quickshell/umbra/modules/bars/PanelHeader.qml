@@ -63,7 +63,7 @@ Item {
             anchors.centerIn: parent
             visible: root.avatar && !root.hasPicture
             text: root.title.length > 0 ? root.title[0].toUpperCase() : "?"
-            font.pixelSize: 19; font.weight: Font.DemiBold; color: BarStyle.accent
+            font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold; color: BarStyle.accent
         }
         BarIcon { anchors.centerIn: parent; visible: !root.avatar; name: root.icon; size: 22; fill: 1; color: BarStyle.onAccent }
     }
@@ -73,8 +73,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 0
         width: Math.max(40, root.width - tile.width - 12 - btnRow.width - 12)
-        BarText { width: parent.width; elide: Text.ElideRight; text: root.title; font.family: BarStyle.displayFont; font.pixelSize: 16; font.weight: BarStyle.displayWeight }
-        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: 12; color: BarStyle.subtext
+        BarText { width: parent.width; elide: Text.ElideRight; text: root.title; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(16); font.weight: BarStyle.displayWeight }
+        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext
             text: root.subtitle.length > 0 ? root.subtitle : (root.avatar && root.uptime.length > 0 ? "up " + root.uptime : "") }
     }
 

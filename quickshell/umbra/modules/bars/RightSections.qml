@@ -14,7 +14,6 @@ Column {
     // the search text of the panel: sections whose name or keywords do not match are left out
     property string query: ""
     readonly property var keywords: ({
-        notifications: "notifications alerts messages clear mute",
         timer: "timer stopwatch focus pomodoro countdown",
         calculator: "calculator math numbers",
         converter: "converter units length mass temperature speed data volume",
@@ -27,21 +26,12 @@ Column {
     }
     readonly property var firstMatch: root.order.filter(n => !root.hidden.includes(n) && root.matches(n))[0] ?? ""
 
-    readonly property var defaults: ["notifications", "timer", "calculator", "converter", "notes"]
+    readonly property var defaults: ["timer", "calculator", "converter", "notes"]
     readonly property var stored: Config.options?.bars?.sidebars?.rightOrder ?? []
     readonly property var order: root.stored.filter(n => root.defaults.includes(n)).concat(root.defaults.filter(n => !root.stored.includes(n)))
     readonly property var hidden: Config.options?.bars?.sidebars?.rightHidden ?? []
 
     // ---- Sections
-    Component {
-        id: cNotifications
-        AccordionSection {
-            width: root.width
-            name: "notifications"; icon: "notifications"; title: "Notifications"
-            summary: Notifications.count > 0 ? Notifications.count + " new" : "All caught up"
-            NotificationsPopup { width: parent.width; compact: true }
-        }
-    }
     Component {
         id: cTimer
         AccordionSection {
@@ -79,7 +69,7 @@ Column {
         }
     }
     readonly property var comps: ({
-        notifications: cNotifications, timer: cTimer, calculator: cCalculator, converter: cConverter, notes: cNotes
+        timer: cTimer, calculator: cCalculator, converter: cConverter, notes: cNotes
     })
 
     SectionStack {

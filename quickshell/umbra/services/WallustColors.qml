@@ -7,7 +7,7 @@ import qs.modules.common
 
 // Live wallust palette (~/.cache/wallust/colors.json, regenerated on every
 // wallpaper switch by applycolor.sh) - the actual 16-color ANSI palette
-// wallust produces, as opposed to SMColors' separate material-colors
+// wallust produces, as opposed to ScreenColors' separate material-colors
 // pipeline. For anything meant to read as "terminal/code themed" (like the
 // clipboard panel's code previews), this is the palette that should drive
 // it so those colors track the current wallpaper the same way a themed

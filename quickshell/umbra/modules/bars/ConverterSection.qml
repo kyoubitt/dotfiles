@@ -35,8 +35,8 @@ Column {
         signal tapped()
         width: chipText.implicitWidth + 18; height: 26; radius: BarStyle.radiusSmall
         color: on ? BarStyle.accent : (chipArea.pressed ? BarStyle.border : BarStyle.cardHigh)
-        Behavior on color { ColorAnimation { duration: 100 } }
-        BarText { id: chipText; anchors.centerIn: parent; text: chip.label; font.pixelSize: 12; color: chip.on ? BarStyle.onAccent : BarStyle.text }
+        Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
+        BarText { id: chipText; anchors.centerIn: parent; text: chip.label; font.pixelSize: BarStyle.px(12); color: chip.on ? BarStyle.onAccent : BarStyle.text }
         MouseArea { id: chipArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: chip.tapped() }
     }
 
@@ -62,7 +62,7 @@ Column {
             x: 16; width: parent.width - 32; height: parent.height
             verticalAlignment: TextInput.AlignVCenter
             color: BarStyle.text
-            font.pixelSize: 16
+            font.pixelSize: BarStyle.px(16)
             text: "1"
             clip: true
             selectByMouse: true
@@ -80,7 +80,7 @@ Column {
     Row {
         spacing: 8
         BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "arrow_downward"; size: 16; color: BarStyle.subtext }
-        BarText { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: BarStyle.subtext; font.pixelSize: 12 }
+        BarText { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
     }
     Flow {
         width: parent.width; spacing: 6
@@ -93,13 +93,13 @@ Column {
     Rectangle {
         width: parent.width; height: 48; radius: BarStyle.radiusMedium
         color: resultArea.pressed ? BarStyle.border : BarStyle.cardHigh
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
         BarText {
             anchors.verticalCenter: parent.verticalCenter
             x: 18; width: parent.width - 36
             elide: Text.ElideRight
             text: root.result + "  " + root.units[Math.min(root.to, root.units.length - 1)].n
-            font.pixelSize: 20; font.weight: Font.DemiBold
+            font.pixelSize: BarStyle.px(20); font.weight: Font.DemiBold
         }
         MouseArea { id: resultArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["wl-copy", root.result]) }
     }

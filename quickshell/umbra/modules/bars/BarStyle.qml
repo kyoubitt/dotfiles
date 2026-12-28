@@ -12,37 +12,58 @@ Singleton {
     // The shell's one set of colours: iNiR's Material 3 layers and text (Appearance.colors, from the wallpaper), with the
     // accent from the wallpaper's palette or the one picked in Settings. Everything else reads these.
     readonly property var c: Appearance.colors
-    // One typeface for the whole shell: the terminal's. Clocks and titles are the same face, heavier.
+    // One typeface for the whole shell. Clocks and titles are the same face, heavier.
     readonly property string displayFont: Appearance.font.family.expressive
+    readonly property var axes: displayFont === "Google Sans Flex" ? ({ "ROND": 100 }) : ({})
     readonly property int displayWeight: Font.Bold
-    // The bar tabs' height, and the flare where a sheet meets the screen edge.
+    // The bar's tabs hang from the screen's edge and flare into it; `gutter` is the gap round the few things that float.
+    readonly property bool strip: Config.options?.bars?.top?.look === "strip"
+    readonly property int flare: Math.round(18 * Math.min(1, corners))
+    readonly property int gutter: 8
+    readonly property int underBar: barHeight + gutter
     readonly property int barHeight: Math.max(28, Config.options?.bars?.top?.height ?? 36)
-    readonly property int flare: 14
-    readonly property int radiusSheet: 18
-    // The umbra: the wallpaper's own darkest colour, taken most of the way to black. Every panel is this.
-    readonly property color shade: {
-        const k = WallustTheme.rawBackground, m = Math.max(k.r, k.g, k.b, 0.001), q = Math.min(1, 0.062 / m)
+    readonly property real corners: Math.max(0, Math.min(150, look?.shape?.corners ?? 100)) / 100
+    readonly property int radiusSheet: Math.round(22 * corners)
+    readonly property int radiusPane: Math.round(26 * corners)
+    // The umbra: the wallpaper's own darkest colour, taken most of the way to black. Windows are this; panels are clear
+    // glass with a little of it in them (Settings > Panels > Glass darkness).
+    readonly property var look: Config.options?.bars
+    // A theme picked in Settings > Look keeps its own ground, a little deeper so text reads on the glass.
+    readonly property bool themed: (look?.theme ?? "wallpaper") !== "wallpaper"
+    readonly property string tint: look?.glass?.tint ?? "theme"
+    readonly property bool pale: tint === "white"                  // milk glass: the text turns dark
+    function deep(k: color, top: real): color {
+        const m = Math.max(k.r, k.g, k.b, 0.001), q = Math.min(1, top / m)
         return Qt.rgba(k.r * q, k.g * q, k.b * q, 1)
     }
-    readonly property color ice: Qt.tint("#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
+    readonly property color shade: tint === "black" ? "#000000" : tint === "clear" ? "#0b0b0d" : pale ? "#f4f4f7"
+        : tint === "accent" ? deep(accent, 0.2) : deep(WallustTheme.rawBackground, themed ? 0.17 : 0.062)
+    readonly property real glassTint: Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1)
+    readonly property bool blur: look?.glass?.blur ?? true
+    readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100
+    readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100
+    readonly property color glass: Qt.alpha(surface, glassTint)                       // panes with text in them
+    readonly property color glassClear: Qt.alpha(surface, Math.min(1, glassTint * 0.86))           // the bar, the volume pill: a word or two
+    // a tab is as clear as the bar and gets the popup's tint as it grows into one
+    function pouring(p: real): color { return Qt.alpha(surface, glassTint * (0.86 + 0.14 * Math.max(0, Math.min(1, p)))) }
+    readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
     // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
     readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
     readonly property color plate: surface
     readonly property color pillPlate: card
-    // the bar plates: the surface with a little text and accent in it, a touch see-through
-    readonly property color plateTint: surface
-        ? Qt.alpha(Qt.tint(Qt.tint(IrisStyle.surfaceOpaque, Qt.rgba(text.r, text.g, text.b, 0.07)), Qt.rgba(accent.r, accent.g, accent.b, 0.08)), 0.9)
-        : Qt.alpha(Qt.tint(Qt.tint(WallustTheme.rawBackground, Qt.rgba(WallustTheme.textPrimary.r, WallustTheme.textPrimary.g, WallustTheme.textPrimary.b, 0.07)), Qt.rgba(accent.r, accent.g, accent.b, 0.08)), 0.88)
     readonly property color surface: schemed ? IrisStyle.surfaceOpaque : shade
-    readonly property color card: schemed ? IrisStyle.surfaceHighOpaque : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, 0.055))
-    readonly property color cardHigh: schemed ? IrisStyle.surfaceHighestOpaque : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, 0.11))
+    readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
+    readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
+    // the same two without glass, for what floats on its own
+    readonly property color cardSolid: Qt.tint(surface, card)
+    readonly property color cardHighSolid: Qt.tint(surface, cardHigh)
     readonly property color text: schemed ? IrisStyle.text : ice
-    readonly property color subtext: schemed ? IrisStyle.subtext : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, 0.62))
+    readonly property color subtext: schemed ? IrisStyle.subtext : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, 0.86))
     readonly property color border: Qt.tint(surface, Qt.rgba(text.r, text.g, text.b, 0.14))
-    readonly property color faint: Qt.tint(surface, Qt.rgba(text.r, text.g, text.b, 0.34))        // off, empty, not yet
-    readonly property color accent: schemed ? IrisStyle.accent : WallustTheme.accent
-    readonly property color onAccent: schemed ? IrisStyle.inkOnAccent : WallustTheme.textOnAccent
+    readonly property color faint: Qt.alpha(text, 0.55)        // off, empty, not yet
+    readonly property color accent: schemed ? IrisStyle.accent : pale ? deep(WallustTheme.accent, 0.5) : WallustTheme.accent
+    readonly property color onAccent: schemed ? IrisStyle.inkOnAccent : pale ? "#ffffff" : WallustTheme.textOnAccent
     // tonal accent: the accent faintly over the surface, for selected chips, tonal buttons, icon tiles
     readonly property color accentContainer: Qt.tint(card, Qt.rgba(accent.r, accent.g, accent.b, 0.26))
     readonly property color onAccentContainer: Qt.tint(text, Qt.rgba(accent.r, accent.g, accent.b, 0.35))
@@ -58,21 +79,31 @@ Singleton {
     readonly property color focusRing: Qt.rgba(accent.r, accent.g, accent.b, 0.9)
     readonly property int focusRingWidth: 2
 
-    readonly property int fontSize: 13
+    readonly property real textScale: Math.max(80, Math.min(125, look?.shape?.text ?? 100)) / 100
+    function px(n: real): int { return Math.round(n * textScale) }
+    readonly property int fontSize: px(13)
     readonly property int iconSize: 18
     readonly property int gap: 6
     readonly property int padding: 10
 
     // One look for every card, panel and chip: the same corners, the same hairline edge, the same shadow and motion.
-    readonly property int radiusSmall: 8      // buttons, fields
-    readonly property int radiusMedium: 12     // cards
-    readonly property int radiusLarge: 18      // panels, banners
-    readonly property int radiusXL: 24         // big surfaces
+    readonly property int radiusSmall: Math.round(8 * corners)      // buttons, fields
+    readonly property int radiusMedium: Math.round(12 * corners)     // cards
+    readonly property int radiusLarge: Math.round(18 * corners)      // panels, banners
+    readonly property int radiusXL: Math.round(24 * corners)         // big surfaces
     readonly property color edge: "transparent"                 // panels and cards have no outline
     readonly property real shadowOpacity: 0.3
-    readonly property int motionFast: 120      // iNiR elementMoveFast
-    readonly property int motionNormal: 190    // iNiR elementResize
-    readonly property int motionSlow: 320      // iNiR elementMove (expressive)
+    // Motion (Settings > Look): every length goes through ms(). Liquid overshoots a little and settles, Quick is short
+    // and flat, Off is at once.
+    readonly property string motion: look?.motion ?? "liquid"
+    readonly property bool liquid: motion === "liquid"
+    readonly property real pace: motion === "off" ? 0 : motion === "quick" ? 0.55 : 1
+    function ms(n: real): int { return Math.round(n * pace) }
+    readonly property int motionFast: ms(120)
+    readonly property int motionNormal: ms(240)
+    readonly property int motionSlow: ms(420)
+    readonly property int settle: liquid ? Easing.OutBack : Easing.OutCubic      // things that move to a place
+    readonly property real give: 0.9                                             // how far past it they go
     readonly property var easeExpressive: [0.38, 1.21, 0.22, 1.0, 1, 1]
     readonly property var easeEmphasized: [0.05, 0.7, 0.1, 1.0, 1, 1]
 
@@ -101,10 +132,10 @@ Singleton {
     }
     // Warnings and "critical" stay red whatever the wallpaper is: one place to change it.
     // state colours that stay legible on the Light scheme's pale surfaces
-    readonly property bool lightScheme: schemed && IrisStyle.light
+    readonly property bool lightScheme: (schemed && IrisStyle.light) || (!schemed && pale)
     readonly property color success: lightScheme ? "#1f7a43" : "#7bd88f"
     readonly property color warning: lightScheme ? "#a85f00" : "#f5b85a"
-    readonly property color danger: c.colError
+    readonly property color danger: pale && !schemed ? "#b3261e" : c.colError
     readonly property color warm: "#e8a77c"
     readonly property color cool: "#7fb6e6"
     function weatherText(code: var): string {

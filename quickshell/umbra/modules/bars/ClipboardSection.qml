@@ -102,13 +102,13 @@ Column {
         color: BarStyle.cardHigh
         border.width: 1; border.color: input.activeFocus ? BarStyle.accent : BarStyle.edge
         BarIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: BarStyle.subtext }
-        BarText { x: 36; anchors.verticalCenter: parent.verticalCenter; visible: input.text.length === 0; text: "Search clipboard"; color: BarStyle.subtext; font.pixelSize: 12 }
+        BarText { x: 36; anchors.verticalCenter: parent.verticalCenter; visible: input.text.length === 0; text: "Search clipboard"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
         TextInput {
             id: input
             x: 36; width: parent.width - 50; height: parent.height
             verticalAlignment: TextInput.AlignVCenter
             color: BarStyle.text
-            font.pixelSize: 12
+            font.pixelSize: BarStyle.px(12)
             clip: true
             onTextChanged: { root.query = text; root.sel = 0; list.positionViewAtBeginning() }
             Keys.onPressed: event => {
@@ -134,8 +134,8 @@ Column {
                     readonly property bool on: root.tab === modelData.id
                     width: chipLabel.implicitWidth + 22; height: 26; radius: BarStyle.radiusSmall
                     color: on ? BarStyle.accent : (chipArea.pressed ? BarStyle.border : BarStyle.cardHigh)
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                    BarText { id: chipLabel; anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: 12; color: parent.on ? BarStyle.onAccent : BarStyle.text }
+                    Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
+                    BarText { id: chipLabel; anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: BarStyle.px(12); color: parent.on ? BarStyle.onAccent : BarStyle.text }
                     MouseArea { id: chipArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = parent.modelData.id }
                 }
             }
@@ -143,7 +143,7 @@ Column {
         BarText {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             text: root.copied.length > 0 ? root.copied : root.rows.length + (root.rows.length === 1 ? " item" : " items")
-            color: root.copied.length > 0 ? BarStyle.accent : BarStyle.subtext; font.pixelSize: 11
+            color: root.copied.length > 0 ? BarStyle.accent : BarStyle.subtext; font.pixelSize: BarStyle.px(11)
         }
     }
 
@@ -172,7 +172,7 @@ Column {
             height: isImage ? 76 : 36
             radius: 12
             color: picked || rowHover.hovered ? BarStyle.cardHigh : "transparent"
-            Behavior on color { ColorAnimation { duration: 90 } }
+            Behavior on color { ColorAnimation { duration: BarStyle.ms(90) } }
             Component.onCompleted: if (isImage) Cliphist.requestContent(modelData.entry)
 
             BarIcon {
@@ -188,7 +188,7 @@ Column {
                 width: parent.width - 34 - (rowHover.hovered ? 70 : 8)
                 elide: Text.ElideRight
                 text: row.preview
-                font.pixelSize: 12
+                font.pixelSize: BarStyle.px(12)
             }
             Rectangle {
                 visible: row.isImage
@@ -234,18 +234,18 @@ Column {
     BarText {
         visible: root.rows.length === 0
         text: root.query.length > 0 ? "No match" : "Nothing copied yet"
-        color: BarStyle.subtext; font.pixelSize: 12
+        color: BarStyle.subtext; font.pixelSize: BarStyle.px(12)
     }
     Item {
         visible: root.rows.length > 0
         width: parent.width; height: 24
-        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Enter copy  ·  Shift+Enter paste  ·  Ctrl+P pin"; color: BarStyle.subtext; font.pixelSize: 10 }
+        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Enter copy  ·  Shift+Enter paste  ·  Ctrl+P pin"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(10) }
         Rectangle {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             width: wipeLabel.implicitWidth + 18; height: 22; radius: 11
             color: root.confirmWipe ? BarStyle.danger : (wipeArea.pressed ? BarStyle.border : BarStyle.cardHigh)
-            Behavior on color { ColorAnimation { duration: 100 } }
-            BarText { id: wipeLabel; anchors.centerIn: parent; text: root.confirmWipe ? "Really clear?" : "Clear all"; font.pixelSize: 10; color: root.confirmWipe ? "white" : BarStyle.text }
+            Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
+            BarText { id: wipeLabel; anchors.centerIn: parent; text: root.confirmWipe ? "Really clear?" : "Clear all"; font.pixelSize: BarStyle.px(10); color: root.confirmWipe ? "white" : BarStyle.text }
             MouseArea {
                 id: wipeArea
                 anchors.fill: parent

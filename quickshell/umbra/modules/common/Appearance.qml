@@ -268,15 +268,16 @@ Singleton {
 
     font: QtObject {
         property QtObject family: QtObject {
-            // one typeface everywhere, the terminal's; a font picked in Settings still wins for the parts it names
-            readonly property string shell: ["Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "JetBrainsMono Nerd Font"].find(f => Qt.fontFamilies().includes(f)) ?? "monospace"
+            // one typeface everywhere: Google Sans Flex, with its corners rounded (BarText). Settings > Look can change it.
+            readonly property string shell: Config.options?.bars?.shape?.font || ["Google Sans Flex", "Rubik", "Cantarell", "Noto Sans"].find(f => Qt.fontFamilies().includes(f)) || "sans-serif"
+            readonly property string terminal: ["Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "JetBrainsMono Nerd Font"].find(f => Qt.fontFamilies().includes(f)) || "monospace"
             function pick(name: string, old: string): string { return !name || name === old ? shell : name }
             property string main: pick(Config.options?.appearance?.typography?.mainFont, "Roboto Flex")
             property string numbers: shell
             property string title: pick(Config.options?.appearance?.typography?.titleFont, "Gabarito")
             property string iconMaterial: "Material Symbols Rounded"
             property string iconNerd: "JetBrains Mono NF"
-            property string monospace: pick(Config.options?.appearance?.typography?.monospaceFont, "JetBrainsMono Nerd Font")
+            property string monospace: { const f = Config.options?.appearance?.typography?.monospaceFont; return !f || f === "JetBrainsMono Nerd Font" ? terminal : f }
             property string reading: shell
             property string expressive: shell
         }

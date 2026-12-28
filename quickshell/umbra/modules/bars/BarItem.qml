@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -47,13 +48,14 @@ Item {
         id: st
         property string icon: ""
         property string label: ""
+        property int number: -1            // shown instead of the label, rolling
         property bool dim: false
         property real fill: 0
         property string tip: ""
         property color tone: root.ink
         signal tapped()
         signal alternate()
-        signal wheeled(int dir)
+        signal wheeled(real by)             // notches; a touchpad or a finger gives fractions
         implicitWidth: line.width + 16; height: root.barHeight
         Chip { width: parent.width; on: root.lit; hot: ma.containsMouse }
         Row {
@@ -61,13 +63,22 @@ Item {
             anchors.centerIn: parent; spacing: 6
             BarIcon { anchors.verticalCenter: parent.verticalCenter; name: st.icon; size: 18; fill: st.fill; color: root.lit ? root.ink : st.dim ? BarStyle.faint : st.tone }
             BarText { visible: st.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: st.label; color: root.lit ? root.ink : st.dim ? BarStyle.faint : root.ink }
+            RollingNumber { visible: st.number >= 0; anchors.verticalCenter: parent.verticalCenter; value: Math.max(0, st.number); color: root.lit ? root.ink : st.dim ? BarStyle.faint : root.ink }
         }
         MouseArea {
             id: ma
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onClicked: m => { if (m.button === Qt.LeftButton) st.tapped(); else st.alternate() }
-            onWheel: w => st.wheeled(w.angleDelta.y > 0 ? 1 : -1)
+            onWheel: w => st.wheeled(w.angleDelta.y / 120)
+            onPressAndHold: m => { if (BarState.touch) st.alternate() }
+        }
+        // a finger slides along it
+        DragHandler {
+            property real at: 0
+            target: null; acceptedDevices: PointerDevice.TouchScreen; yAxis.enabled: false; enabled: !root.preview
+            onActiveChanged: { at = 0; BarState.touched() }
+            onActiveTranslationChanged: if (active) { st.wheeled((activeTranslation.x - at) / 14); at = activeTranslation.x }
         }
         BarTip { text: st.tip; external: ma.containsMouse }
     }
@@ -129,31 +140,83 @@ Item {
         }
     }
 
+    // the song: its cover, a few bars that move with it, and the title, which makes room for the controls under a pointer
     Component {
         id: cMedia
         Item {
             id: med
             readonly property var p: NowPlaying.player
             readonly property bool has: root.preview || (p?.trackTitle ?? "") !== ""
-            implicitWidth: has ? song.width + 40 : 0; height: root.barHeight
+            readonly property var opts: Config.options?.bars?.song ?? ({})
+            readonly property bool open: (mma.containsMouse || keys.hovered) && !root.preview && !BarState.touch
+            readonly property color tone: root.lit ? root.ink : BarStyle.accent
+            // nothing chosen would leave nothing to click
+            readonly property bool bare: !(opts.cover ?? true) && !(opts.bars ?? true) && !(opts.title ?? true)
+            implicitWidth: has ? line.width + 18 : 0; height: root.barHeight
             visible: has
             Chip { width: parent.width; on: root.lit; hot: mma.containsMouse }
-            BarIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: NowPlaying.isPlaying ? "graphic_eq" : "music_note"; size: 18; color: root.lit ? root.ink : NowPlaying.isPlaying ? BarStyle.accent : BarStyle.subtext }
-            BarText {
-                id: song
-                x: 32; anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth + 1, 210); elide: Text.ElideRight
-                text: root.preview ? "Song title" : (med.p?.trackTitle ?? "")
-                color: root.ink
-            }
             MouseArea {
                 id: mma
+                property real travelled: 0
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 onClicked: m => { if (m.button === Qt.LeftButton) root.open("media"); else med.p?.togglePlaying() }
-                onWheel: w => { if (w.angleDelta.y > 0) med.p?.previous(); else med.p?.next() }
+                onPressAndHold: if (BarState.touch) med.p?.togglePlaying()
+                onWheel: w => { travelled += w.angleDelta.y; if (Math.abs(travelled) < 120) return; if (travelled > 0) med.p?.previous(); else med.p?.next(); travelled = 0 }
             }
-            BarTip { text: med.p?.trackArtist ?? ""; external: mma.containsMouse }
+            DragHandler {
+                target: null; acceptedDevices: PointerDevice.TouchScreen; yAxis.enabled: false; enabled: !root.preview
+                property real gone: 0
+                onActiveTranslationChanged: if (active) gone = activeTranslation.x
+                onActiveChanged: { BarState.touched(); if (active) gone = 0; else if (gone > 40) med.p?.previous(); else if (gone < -40) med.p?.next() }
+            }
+            Row {
+                id: line
+                x: 9; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                ClippingRectangle {
+                    visible: med.opts.cover ?? true
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22; height: 22; radius: Math.min(11, Math.round(7 * BarStyle.corners)); color: BarStyle.cardHigh
+                    Image { id: art; anchors.fill: parent; source: root.preview ? "" : String(med.p?.trackArtUrl ?? ""); sourceSize: Qt.size(44, 44); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                    BarIcon { visible: art.status !== Image.Ready; anchors.centerIn: parent; name: "music_note"; size: 14; color: med.tone }
+                }
+                BarIcon { visible: med.bare; anchors.verticalCenter: parent.verticalCenter; name: "music_note"; size: 18; color: med.tone }
+                BarCava { visible: med.opts.bars ?? true; anchors.verticalCenter: parent.verticalCenter; live: visible && NowPlaying.isPlaying && !root.preview; color: med.tone; opacity: NowPlaying.isPlaying || root.preview ? 1 : 0.5 }
+                Item {
+                    id: words
+                    visible: width > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property real full: med.opts.title ?? true ? Math.min(song.implicitWidth + 1, 190) : 0
+                    width: Math.max(full, med.open ? controls.width : 0); height: 26
+                    Behavior on width { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
+                    BarText {
+                        id: song
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, med.open ? words.width - controls.width - 8 : words.full); elide: Text.ElideRight
+                        visible: words.full > 0 && width > 14
+                        text: root.preview ? "Song title" : (med.p?.trackTitle ?? "")
+                        color: root.ink
+                    }
+                    Row {
+                        id: controls
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        opacity: med.open ? 1 : 0; visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
+                        HoverHandler { id: keys }
+                        Repeater {
+                            model: [{ i: "skip_previous", f: () => med.p?.previous() }, { i: NowPlaying.isPlaying ? "pause" : "play_arrow", f: () => med.p?.togglePlaying() }, { i: "skip_next", f: () => med.p?.next() }]
+                            delegate: Item {
+                                id: key
+                                required property var modelData
+                                width: 24; height: 26
+                                BarIcon { anchors.centerIn: parent; name: key.modelData.i; size: 18; fill: 1; color: kma.containsMouse && !root.lit ? BarStyle.accent : root.ink }
+                                MouseArea { id: kma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: key.modelData.f() }
+                            }
+                        }
+                    }
+                }
+            }
+            BarTip { text: med.p?.trackArtist ?? ""; external: mma.containsMouse && !keys.hovered }
         }
     }
 
@@ -168,7 +231,7 @@ Item {
                 id: clockRow
                 anchors.centerIn: parent; spacing: 12
                 BarText { visible: parent.parent.opts.clockShowDate ?? true; anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDate(DateTime.clock.date, "ddd d"); color: root.inkSoft }
-                BarText { anchors.verticalCenter: parent.verticalCenter; text: DateTime.time; font.pixelSize: 15; font.weight: Font.Bold; color: root.ink }
+                BarText { anchors.verticalCenter: parent.verticalCenter; text: DateTime.time; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: root.ink }
                 BarText { visible: (parent.parent.opts.showWeather ?? true) && text !== "" && !text.startsWith("--"); anchors.verticalCenter: parent.verticalCenter; text: String(Weather.data?.temp ?? "").replace(/[CF]$/, ""); color: root.inkSoft }
             }
             MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview; onClicked: root.open("today") }
@@ -182,7 +245,7 @@ Item {
             label: Notifications.unread > 0 && !Notifications.silent ? String(Math.min(99, Notifications.unread)) : ""
             dim: Notifications.silent
             tip: Notifications.silent ? "Do not disturb is on" : "Notifications"
-            onTapped: BarState.toggleSidebar("right")
+            onTapped: root.open("notifications")
             onAlternate: Notifications.toggleSilent()
         }
     }
@@ -213,11 +276,13 @@ Item {
             readonly property real v: a?.volume ?? 0
             readonly property bool off: (a?.muted ?? false) || v <= 0
             icon: off ? "volume_off" : v < 0.5 ? "volume_down" : "volume_up"
-            label: String(Math.round(v * 100))
+            number: Math.round(v * 100)
             dim: off
             onTapped: root.open("volume")
             onAlternate: if (a) a.muted = !a.muted
-            onWheeled: dir => { if (a) a.volume = Math.max(0, Math.min(1, v + dir * 0.02)) }
+            // 4 % a notch; small touchpad movements add up in `owed` until they make a whole percent
+            property real owed: 0
+            onWheeled: by => { if (!a) return; owed += by * 4; const n = Math.trunc(owed); if (n === 0) return; owed -= n; a.volume = Math.max(0, Math.min(1, Math.round(v * 100 + n) / 100)) }
         }
     }
     Component {

@@ -1,6 +1,5 @@
 import QtQuick
 import qs.modules.common
-import qs.modules.waffle.startMenu
 
 // Material Symbols glyph for the lock screen at a whole-pixel size, same recipe as BarIcon: default (light)
 // hinting snaps the horizontal strokes to the grid; the weight is picked per size so the stroke is about 2 px.
@@ -11,7 +10,7 @@ Item {
     property string text: ""
     property real iconSize: 20
     property real fill: 0
-    property color color: SMColors.fg
+    property color color: ScreenColors.fg
 
     implicitWidth: Math.round(iconSize)
     implicitHeight: Math.round(iconSize)

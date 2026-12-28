@@ -11,7 +11,7 @@ import qs.services
 import qs.modules.notificationPopup as INiRNotif
 import "ilya/popouts"
 
-// The bar: three tabs hanging from the top edge. Tools, workspaces and the song on the left; date, time and
+// The bar: three tabs of clear glass that hang from the top edge and flare into it. A popup is its tab grown down. Tools, workspaces and the song on the left; date, time and
 // temperature in the middle; status on the right. Only the tabs take input.
 //
 // Autohide (default on): the bar slides away once the pointer has been off it
@@ -64,7 +64,7 @@ Scope {
 
             readonly property var options: Config.options?.bars?.top ?? ({})
             readonly property int barHeight: BarStyle.barHeight
-            // tabs: three tabs hanging from the top edge. strip: the same three on one full-width bar.
+            // tabs: three floating pills. strip: the same three on one full-width bar.
             readonly property bool strip: options.look === "strip"
             // `autoHide` is the user's switch (always slide away). `smartHide` only does it in the odd layout where a
             // fullscreen window and an ordinary one share the workspace, so the bar would sit across the fullscreen one.
@@ -116,24 +116,30 @@ Scope {
             }
 
             // One tab. While its popup is open it widens to the popup's width and the popup carries on below it, so the
-            // two read as one sheet growing out of the edge (BarPopupHost draws the lower half).
+            // two read as one sheet growing out of the edge (BarPopupHost draws the lower part).
             component Tab: Item {
                 id: tab
                 required property string side
                 readonly property var sheet: BarState.sheet(side)
-                readonly property bool filled: row.width > 0
                 readonly property bool primary: win.modelData.name === (GlobalStates.focusedScreen?.name ?? win.modelData.name)
-                readonly property real own: filled ? row.width + 12 : 0
+                readonly property real own: row.width > 0 ? row.width + 12 : 0
+                // popups grow out of this width
                 Binding { target: tab.sheet; property: "rest"; value: tab.own; when: tab.primary }
-                readonly property bool hosts: tab.primary && tab.side === "middle"
-                Binding { target: BarState.island; property: "rest"; value: tab.own; when: tab.hosts }
+                Binding { target: BarState.island; property: "rest"; value: tab.own; when: tab.primary && tab.side === "middle" }
+                readonly property bool hosts: primary && side === "middle"
+                readonly property var grown: hosts && BarState.island.p > sheet.p ? BarState.island : sheet
                 height: win.barHeight
-                width: primary ? Math.max(own, sheet.width, hosts ? BarState.island.width : 0) : own
+                width: primary ? Math.max(own, grown.width) : own
                 visible: width > 0
-                EdgeSheet {
-                    anchors.fill: parent
+                property alias glass: glass
+                GlassSheet {
+                    id: glass
+                    anchors.fill: parent; visible: !win.strip && !(tab.primary && (BarState.popupTaken && tab.sheet.p > 0 || tab.hosts && BarState.islandTaken))
+                    radius: Math.min(BarStyle.radiusSheet, height / 2)
+                    readonly property real p: tab.primary ? tab.grown.p : 0
+                    color: BarStyle.pouring(p)
+                    after: tab.primary && p > 0.001 ? tab.grown.drop : 0
                     cornerStart: tab.side === "left"; cornerEnd: tab.side === "right"
-                    open: tab.primary && (tab.sheet.p > 0 || (tab.hosts && BarState.island.p > 0.001))
                 }
                 Row {
                     id: row
@@ -144,6 +150,19 @@ Scope {
                     }
                 }
                 HoverHandler { onHoveredChanged: hovered ? win.enter() : win.leave() }
+                TouchSense {}
+                // pull a tab down with a finger: the quick panel, today, or the notifications
+                DragHandler {
+                    property bool done: false
+                    target: null; acceptedDevices: PointerDevice.TouchScreen; xAxis.enabled: false
+                    onActiveChanged: { BarState.touched(); if (active) done = false }
+                    onActiveTranslationChanged: {
+                        if (!active || done || activeTranslation.y < 24) return
+                        done = true
+                        if (tab.side === "left") BarState.toggleSidebar("left")
+                        else { BarState.sidebar = ""; GlobalStates.barPopup = { kind: tab.side === "middle" ? "today" : "notifications", x: 0, side: tab.side, tab: "" } }
+                    }
+                }
             }
 
             screen: modelData
@@ -159,7 +178,15 @@ Scope {
             exclusionMode: reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
             exclusiveZone: reserve ? barHeight : 0
             WlrLayershell.namespace: "quickshell:umbra-bar-top"
-            WlrLayershell.layer: WlrLayer.Top
+            // what the compositor softens behind the glass
+            BackgroundEffect.blurRegion: Region {
+                Region { item: BarStyle.blur && (win.onScreen && win.strip && !BarState.editingBar) ? stripPane : null }
+                component TabBlur: SheetBlur { required property Item tab; sheet: tab.glass; on: win.onScreen && tab.glass.visible && !BarState.editingBar; at: Qt.point(tab.x, 0) }
+                TabBlur { tab: left }
+                TabBlur { tab: centre }
+                TabBlur { tab: right }
+            }
+            WlrLayershell.layer: !BarState.covered && (BarState.popupTaken || BarState.islandTaken) ? WlrLayer.Overlay : WlrLayer.Top
 
             // Hidden: only a thin strip along the top edge listens, to bring the bar back.
             mask: Region {
@@ -195,20 +222,20 @@ Scope {
                 height: parent.height
                 y: win.shown ? 0 : -(win.barHeight + BarStyle.flare + 4)
                 opacity: win.shown && !BarState.editingBar ? 1 : 0
-                Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: 110 } }
+                Behavior on y { NumberAnimation { duration: BarStyle.ms(140); easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
 
                 // right-click anywhere on the bar that a block does not take itself: the same menu as on the desktop
                 TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped: point => { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "desktopmenu", x: Math.round(point.scenePosition.x - 20), y: win.barHeight + 8, tab: "" } }
+                    acceptedButtons: Qt.RightButton; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onTapped: point => { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "desktopmenu", x: Math.round(point.scenePosition.x - 20), y: BarStyle.underBar, tab: "" } }
                 }
 
-                Rectangle { visible: win.strip; width: parent.width; height: win.barHeight; color: BarStyle.surface }
+                GlassPane { id: stripPane; visible: win.strip; width: parent.width; height: win.barHeight; radius: 0; color: BarStyle.glassClear }
                 Tab { id: left; side: "left" }
                 Tab { id: right; side: "right"; x: parent.width - width }
                 // in the middle, unless a long song title needs the room
-                Tab { id: centre; side: "middle"; x: sheet.p > 0 ? Math.round((parent.width - width) / 2) : Math.max(left.own + 2 * BarStyle.flare + 4, Math.min(Math.round((parent.width - width) / 2), parent.width - right.own - width - 2 * BarStyle.flare - 4)) }
+                Tab { id: centre; side: "middle"; x: grown.p > 0.001 ? Math.round((parent.width - width) / 2) : Math.max(left.own + 2 * BarStyle.flare + 4, Math.min(Math.round((parent.width - width) / 2), parent.width - right.own - width - 2 * BarStyle.flare - 4)) }
             }
         }
     }
