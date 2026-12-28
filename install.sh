@@ -52,7 +52,7 @@ readonly AUR_PACKAGES=(
   ttf-nerd-fonts-symbols
   pavucontrol
   minizip
-  awww-git
+  awww
   quickshell-git
   sddm-astronaut-theme
 )
