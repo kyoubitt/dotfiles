@@ -17,7 +17,11 @@ Item {
     property var registry: null              // where rows list themselves so the search can find them
     property string highlightId: ""
     default property alias control: slot.data
+    property bool picked: false              // the keyboard is on it
+    property bool changed: false             // not as it came: shows a way back
+    readonly property bool usable: visible && title.length > 0
     signal tapped()
+    signal undo()
 
     readonly property real pad: 16
     readonly property real lead: icon.length > 0 ? 34 : 0
@@ -31,6 +35,7 @@ Item {
     height: stacked ? Math.round(14 + headH + (headH > 0 ? 12 : 0) + slotH + 14) : Math.round(Math.max(48, headH + 18, slotH + 14))
 
     BarHoverFill { anchors { fill: parent; margins: 4 } hovered: row.clickable && hover.hovered; pressed: row.clickable && tap.pressed }
+    Rectangle { visible: row.picked; anchors { fill: parent; margins: 3 } radius: BarStyle.radiusMedium; color: BarStyle.hoverFill; border.width: 2; border.color: BarStyle.focusRing }
     Rectangle {
         id: flash
         anchors { fill: parent; margins: 4 }
@@ -65,6 +70,12 @@ Item {
             font.pixelSize: BarStyle.px(12); color: BarStyle.subtext
             text: row.hint
         }
+    }
+    PanelButton {
+        visible: row.changed && row.title.length > 0
+        x: texts.x + Math.min(titleText.implicitWidth, row.textW - 26) + 4; y: texts.y + Math.round((titleText.height - height) / 2)
+        tone: "plain"; size: 24; iconSize: 15; icon: "undo"; tip: "Put it back"
+        onTapped: row.undo()
     }
     Item {
         id: slot

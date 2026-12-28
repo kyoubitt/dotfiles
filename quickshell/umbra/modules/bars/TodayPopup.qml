@@ -3,15 +3,17 @@ import Quickshell.Io
 import qs.modules.common
 import qs.services
 
-// Today: the month with its events, the clock with the day's hours going round it, and the weather. Scroll over the ring or
-// the weather to go through the days, drag the ring round to look at another hour, and hold a part (or one of the four small
-// boxes) to move it somewhere else. It opens from the middle tab and is the only calendar and the only weather in the shell.
+// Today: the clock with the day's hours going round it, and the weather in depth beside it. Scroll to go through the days,
+// drag the ring round to look at another hour, and hold a part (or one of the four small boxes) to move it somewhere else.
+// Keys: left and right turn the ring, up and down change the day, Home is now, Tab picks a part and Shift+arrows move it.
+// The month with its events can be put beside them (Settings, bars.today.calendar).
 // The ring's motion (orbit, spin, depth) is after ilyamiro's serpantinum calendar (AGPL-3.0).
 Item {
     id: root
 
-    readonly property real contentHeight: 436
-    implicitWidth: 1040; implicitHeight: contentHeight
+    readonly property real contentHeight: 520
+    readonly property real contentWidth: 32 + order.reduce((sum, k) => sum + blocks[k] + 16, 0)
+    implicitWidth: contentWidth; implicitHeight: contentHeight
 
     property date shown: new Date()
     property date selected: new Date()
@@ -27,9 +29,11 @@ Item {
     function pad(n: int): string { return (n < 10 ? "0" : "") + n }
 
     // ---- the order of the three parts and of the four small boxes; hold one to pick it up (bars.today)
-    readonly property var blocks: ({ calendar: 266, ring: 428, weather: 266 })
+    readonly property var blocks: ({ calendar: 266, ring: 630, weather: 300 })
+    readonly property var parts: (Config.options?.bars?.today?.calendar ?? false) ? ["calendar", "ring", "weather"] : ["ring", "weather"]
+    onPartsChanged: order = tidy(Config.options?.bars?.today?.order, parts)
     function tidy(list: var, known: var): var { const l = [...(list ?? [])].filter((k, i, a) => known.includes(k) && a.indexOf(k) === i); return l.concat(known.filter(k => !l.includes(k))) }
-    property var order: tidy(Config.options?.bars?.today?.order, ["calendar", "ring", "weather"])
+    property var order: tidy(Config.options?.bars?.today?.order, parts)
     property var factOrder: tidy(Config.options?.bars?.today?.facts, ["feels", "wind", "humidity", "rain"])
     property string lifted: ""
     // letting a block go is not a click on what was under it
@@ -40,14 +44,14 @@ Item {
     function moved(list: var, key: string, to: int): var { const l = list.filter(k => k !== key); l.splice(to, 0, key); return l }
     Connections {
         target: Config.options?.bars?.today ?? null
-        function onOrderChanged() { root.order = root.tidy(Config.options.bars.today.order, ["calendar", "ring", "weather"]) }
+        function onOrderChanged() { root.order = root.tidy(Config.options.bars.today.order, root.parts) }
         function onFactsChanged() { root.factOrder = root.tidy(Config.options.bars.today.facts, ["feels", "wind", "humidity", "rain"]) }
     }
     // press and hold, then drag; a press that moves first belongs to whatever is underneath
     component Hold: PointHandler {
         id: hold
         required property string key
-        property int wait: 480
+        property int wait: 250
         readonly property bool up: root.lifted === key
         readonly property real dx: up ? point.scenePosition.x - point.scenePressPosition.x : 0
         readonly property real dy: up ? point.scenePosition.y - point.scenePressPosition.y : 0
@@ -66,10 +70,11 @@ Item {
         required property string key
         default property alias inside: content.data
         width: root.blocks[key]; height: root.contentHeight
+        visible: root.parts.includes(key)
         property real grabbedX: 0
         z: grip.up ? 5 : 0
         x: grip.up ? grabbedX + grip.dx : root.slotX(key)
-        Behavior on x { enabled: !grip.up; NumberAnimation { duration: BarStyle.motionSlow; easing.type: BarStyle.settle; easing.overshoot: BarStyle.give } }
+        Behavior on x { enabled: !grip.up; NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: BarStyle.give } }
         scale: grip.up ? 1.02 : 1
         Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } }
         onXChanged: {
@@ -81,7 +86,8 @@ Item {
         }
         Rectangle {
             anchors { fill: parent; leftMargin: -8; rightMargin: -8; topMargin: 2; bottomMargin: 10 }
-            radius: BarStyle.radiusLarge; color: BarStyle.cardHighSolid; opacity: grip.up ? 0.9 : 0
+            radius: BarStyle.radiusLarge; color: grip.up ? BarStyle.cardHighSolid : "transparent"; opacity: grip.up ? 0.9 : root.chosen === block.key ? 1 : 0
+            border.width: 2; border.color: root.chosen === block.key ? BarStyle.focusRing : "transparent"
             Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
         }
         Item { id: content; anchors.fill: parent }
@@ -130,7 +136,7 @@ Item {
         by -= Math.round(by / 360) * 360
         glide.to = root.turned + by; glide.restart()
     }
-    NumberAnimation { id: glide; target: root; property: "turned"; duration: BarStyle.ms(460); easing.type: BarStyle.settle; easing.overshoot: BarStyle.give }
+    NumberAnimation { id: glide; target: root; property: "turned"; duration: BarStyle.ms(240); easing.type: BarStyle.settle; easing.overshoot: BarStyle.give }
     FrameAnimation {
         id: roll
         property real speed: 0          // degrees a second
@@ -142,7 +148,7 @@ Item {
     }
     readonly property real wanted: looking ? Number(looking.temp) : view === 0 ? parseInt(w?.temp) || 0 : Number(day?.high ?? 0)
     property real counted: wanted
-    Behavior on counted { NumberAnimation { duration: BarStyle.ms(420); easing.type: Easing.OutCubic } }
+    Behavior on counted { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
     // clear skies after dark are a moon, not a sun
     function hourOf(t: string, other: real): real {
         const m = /(\d+):(\d+)\s*(AM|PM)?/i.exec(t ?? "")
@@ -167,13 +173,13 @@ Item {
     SequentialAnimation {
         id: turn
         ParallelAnimation {
-            NumberAnimation { target: root; property: "spin"; to: -70 * root.heading; duration: BarStyle.ms(170); easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "shade"; to: 0; duration: BarStyle.ms(170); easing.type: Easing.InQuad }
+            NumberAnimation { target: root; property: "spin"; to: -70 * root.heading; duration: BarStyle.ms(80); easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "shade"; to: 0; duration: BarStyle.ms(80); easing.type: Easing.InQuad }
         }
         ScriptAction { script: { root.view = root.goal; roll.stop(); glide.stop(); root.turned = 0; root.spin = 80 * root.heading } }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "spin"; to: 0; duration: BarStyle.ms(520); easing.type: Easing.OutQuint }
-            NumberAnimation { target: root; property: "shade"; to: 1; duration: BarStyle.ms(260) }
+            NumberAnimation { target: root; property: "spin"; to: 0; duration: BarStyle.ms(260); easing.type: Easing.OutQuint }
+            NumberAnimation { target: root; property: "shade"; to: 1; duration: BarStyle.ms(140) }
         }
     }
     // `ipc call today day <0-6>`
@@ -189,6 +195,48 @@ Item {
             notch(travelled > 0 ? -1 : 1)
             travelled = 0
         }
+    }
+
+    // ---- keys
+    property string chosen: ""             // the part Tab has picked
+    property double stepped: 0
+    focus: true
+    onVisibleChanged: if (visible) { chosen = ""; forceActiveFocus() }
+    Component.onCompleted: forceActiveFocus()
+    // one hour on from wherever the ring is heading, so a held key rolls evenly
+    function nudge(by: int): void {
+        const at = glide.running ? glide.to : root.turned
+        roll.stop(); glide.to = (Math.round(at / root.gap) + by) * root.gap; glide.restart()
+    }
+    function shift(dx: int, dy: int): void {
+        if (chosen === "") chosen = "ring"
+        if (root.parts.includes(chosen)) {
+            const to = root.order.indexOf(chosen) + dx
+            if (dx === 0 || to < 0 || to >= root.order.length) return
+            root.order = root.moved(root.order, chosen, to)
+            Config.setNestedValue("bars.today.order", root.order)
+        } else {
+            const at = root.factOrder.indexOf(chosen), col = at % 2 + dx, row = Math.floor(at / 2) + dy
+            if (col < 0 || col > 1 || row < 0 || row > 1) return
+            const l = root.factOrder.slice(), to = row * 2 + col
+            l[at] = l[to]; l[to] = chosen
+            root.factOrder = l
+            Config.setNestedValue("bars.today.facts", l)
+        }
+    }
+    Keys.onPressed: e => {
+        const dx = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : 0, dy = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0
+        if (dx !== 0 || dy !== 0) {
+            if (e.modifiers & Qt.ShiftModifier) root.shift(dx, dy)
+            else if (dx !== 0) root.nudge(dx)
+            // a held key waits for the day it is on to show
+            else if (!e.isAutoRepeat || Date.now() - root.stepped > 130) { root.stepped = Date.now(); root.toDay(root.goal + dy) }
+        } else if (e.key === Qt.Key_Home) { root.chosen = ""; root.toDay(0); root.bring(0) }
+        else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
+            const all = [""].concat(root.order, root.factOrder), by = e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier) ? -1 : 1
+            root.chosen = all[(all.indexOf(root.chosen) + by + all.length) % all.length]
+        } else return
+        e.accepted = true
     }
 
     Block {
@@ -303,9 +351,9 @@ Item {
         key: "ring"
     Item {
         id: ring
-        x: 0; y: 0; width: 428; height: parent.height - 10
-        readonly property real rx: 184
-        readonly property real ry: 150
+        x: 0; y: 0; width: 630; height: parent.height - 14
+        readonly property real rx: 272
+        readonly property real ry: 194
         readonly property bool alive: visible && root.hasWeather
         Notches { onNotch: by => root.toDay(root.goal + by) }
 
@@ -334,10 +382,10 @@ Item {
             }
         }
         TapHandler { onDoubleTapped: if (!root.quiet) { root.toDay(0); root.bring(0) } }
-        HoverHandler { cursorShape: dial.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+        HoverHandler { id: over; cursorShape: dial.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
         property real sway: 0
-        NumberAnimation on sway { from: 0; to: Math.PI * 2; duration: 9000; loops: Animation.Infinite; running: ring.alive && !dial.active }
+        NumberAnimation on sway { from: 0; to: Math.PI * 2; duration: 9000; loops: Animation.Infinite; running: ring.alive; paused: running && (!over.hovered || dial.active) }
 
         ShaderEffect {
             anchors.centerIn: parent
@@ -354,11 +402,11 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 2
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: DateTime.time.replace(/\s*[ap]m$/i, ""); font.pixelSize: BarStyle.px(72); font.weight: Font.DemiBold; font.letterSpacing: -2 }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: DateTime.time.replace(/\s*[ap]m$/i, ""); font.pixelSize: BarStyle.px(104); font.weight: Font.DemiBold; font.letterSpacing: -2 }
             BarText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: root.shade
-                text: root.looking ? root.pad(root.looking.hour) + ":00, " + BarStyle.weatherText(root.looking.code).toLowerCase() : Qt.formatDate(root.day && root.view > 0 ? new Date(root.day.date + "T12:00:00") : DateTime.clock.date, "dddd d MMMM"); color: BarStyle.subtext
+                text: root.looking ? root.pad(root.looking.hour) + ":00, " + BarStyle.weatherText(root.looking.code).toLowerCase() : Qt.formatDate(root.day && root.view > 0 ? new Date(root.day.date + "T12:00:00") : DateTime.clock.date, "dddd d MMMM"); color: BarStyle.subtext; font.pixelSize: BarStyle.px(16)
             }
         }
 
@@ -373,7 +421,7 @@ Item {
                 // the first hour starts in front and the rest follow round
                 readonly property real rad: (90 - index * 360 / Math.max(1, root.hours.length) + Math.sin(ring.sway + index) * 2 + root.turned + root.spin) * Math.PI / 180
                 readonly property real near: (Math.sin(rad) + 1) / 2
-                width: 52; height: 80
+                width: 68; height: 102
                 x: ring.width / 2 + Math.cos(rad) * ring.rx - width / 2
                 y: ring.height / 2 + Math.sin(rad) * ring.ry - height / 2
                 z: near
@@ -384,13 +432,13 @@ Item {
                     Behavior on color { ColorAnimation { duration: BarStyle.motionFast } } }
                 TapHandler { onTapped: if (!root.quiet) root.bring(hr.index) }
                 // drawn as shapes, not on the pixel grid: these move and scale all the time
-                BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 8; renderType: Text.QtRendering; text: hr.now ? "now" : root.pad(hr.modelData.hour); font.pixelSize: BarStyle.px(12); color: hr.lit ? BarStyle.onAccent : BarStyle.subtext }
+                BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 9; renderType: Text.QtRendering; text: hr.now ? "now" : root.pad(hr.modelData.hour); font.pixelSize: BarStyle.px(14); color: hr.lit ? BarStyle.onAccent : BarStyle.subtext }
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 28
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 34
                     text: root.skyIcon(hr.modelData.code, hr.now ? DateTime.clock.hours : hr.modelData.hour); color: hr.lit ? BarStyle.onAccent : BarStyle.text
-                    font.family: Appearance.font.family.iconMaterial; font.pixelSize: BarStyle.px(22); font.variableAxes: ({ "FILL": 0, "wght": 500, "opsz": 24 })
+                    font.family: Appearance.font.family.iconMaterial; font.pixelSize: BarStyle.px(30); font.variableAxes: ({ "FILL": 0, "wght": 500, "opsz": 24 })
                 }
-                BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 55; renderType: Text.QtRendering; text: hr.modelData.temp + "°"; font.weight: Font.Bold; color: hr.lit ? BarStyle.onAccent : BarStyle.text }
+                BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 70; renderType: Text.QtRendering; text: hr.modelData.temp + "°"; font.pixelSize: BarStyle.px(18); font.weight: Font.Bold; color: hr.lit ? BarStyle.onAccent : BarStyle.text }
             }
         }
     }
@@ -402,7 +450,7 @@ Item {
         key: "weather"
     Item {
         id: sky
-        x: 0; y: 10; width: 266; height: parent.height - 30
+        x: 0; y: 10; width: 300; height: parent.height - 30
         visible: root.hasWeather
         Notches { onNotch: by => root.toDay(root.goal + by) }
 
@@ -450,10 +498,11 @@ Item {
                     onYChanged: place()
                     Hold {
                         id: pin
-                        key: fact.modelData; wait: 340
+                        key: fact.modelData
                         onUpChanged: if (up) fact.from = Qt.point(fact.slotX, fact.slotY)
                         onDropped: Config.setNestedValue("bars.today.facts", root.factOrder)
                     }
+                    border.width: root.chosen === modelData ? 2 : 0; border.color: BarStyle.focusRing
                     BarIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: fact.f[0]; size: 18; color: BarStyle.subtext }
                     BarText { x: 38; y: 5; text: fact.f[2]; opacity: root.shade; font.weight: Font.DemiBold }
                     BarText { x: 38; y: 24; text: fact.f[1]; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
@@ -474,7 +523,7 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool on: index === root.goal
-                    width: sky.width; height: 28
+                    width: sky.width; height: 38
                     Rectangle { anchors.fill: parent; anchors.leftMargin: -10; anchors.rightMargin: -10; radius: BarStyle.radiusSmall; color: dr.on ? BarStyle.cardHigh : dayMa.containsMouse ? BarStyle.card : "transparent" }
                     BarText { anchors.verticalCenter: parent.verticalCenter; text: dr.index === 0 ? "today" : Qt.formatDate(new Date(dr.modelData.date + "T12:00:00"), "ddd").toLowerCase(); color: dr.on ? BarStyle.text : BarStyle.subtext }
                     BarIcon { x: 54; anchors.verticalCenter: parent.verticalCenter; name: BarStyle.weatherIcon(dr.modelData.code); size: 18; fill: 1; color: dr.on ? BarStyle.text : BarStyle.subtext }

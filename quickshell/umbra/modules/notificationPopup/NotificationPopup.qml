@@ -93,7 +93,7 @@ Scope {
                     edge: notificationPopup.isLeft ? "left" : "right"
                     id: pane
                     property real out: Notifications.popupList.length > 0 && listview.contentHeight > 0 ? 1 : 0
-                    Behavior on out { NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutQuint } }
+                    Behavior on out { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
                     width: parent.width * out
                     height: listview.height + 16
                     x: notificationPopup.isLeft ? 0 : parent.width - width

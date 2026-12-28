@@ -87,5 +87,7 @@ Flow {
     }
     Tile { icon: "bedtime"; title: "Night light"; sub: BarTools.nightLight ? "On" : "Off"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
     Tile { icon: "self_improvement"; title: "Focus"; sub: BarTools.focusMode ? "On" : "Off"; on: BarTools.focusMode; onTapped: BarTools.toggleFocusMode() }
-    Tile { wide: BluetoothStatus.available; icon: "coffee"; title: "Caffeine"; sub: BarTools.caffeine ? "Staying awake" : "Off"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
+    // steps through the three looks; a right-click opens the page
+    Tile { menu: true; readonly property var now: BarStyle.looks.find(k => k.v === BarStyle.glassStyle); icon: now.i; title: "Glass"; sub: now.l; on: true; onTapped: BarStyle.nextLook(); onSecondary: { BarState.closeAll(); BarState.settingsPage("look") } }
+    Tile { wide: !BluetoothStatus.available; icon: "coffee"; title: "Caffeine"; sub: BarTools.caffeine ? "Staying awake" : "Off"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
 }

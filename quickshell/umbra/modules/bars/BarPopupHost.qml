@@ -35,7 +35,7 @@ Scope {
     // Every popup is one of the bar's tabs grown down: file, size, and which tab it belongs to when nothing was clicked.
     // h 0 takes the content's own height.
     readonly property var kinds: ({
-        today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 1040, h: 0, at: "middle" },
+        today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 1000, h: 0, at: "middle" },
         media: { src: Qt.resolvedUrl("ilya/media/MusicPopup.qml"), w: 625, h: 565, at: "left" },
         volume: { src: Qt.resolvedUrl("ilya/volume/VolumePopup.qml"), w: 410, h: 0, at: "right" },
         network: { src: Qt.resolvedUrl("ilya/network/NetworkPopup.qml"), w: 600, h: 460, at: "right" },
@@ -65,7 +65,8 @@ Scope {
             WlrLayershell.namespace: "quickshell:umbra-bar-popup"
             WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
             onVisibleChanged: if (!visible) { BarState.popupTaken = false; handover.seen = 0 }
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // today is steered with the arrow keys, so it takes them as it opens
+            WlrLayershell.keyboardFocus: root.kind === "today" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
             // The bar strip stays clickable, so another bar item can be pressed while a popup is open.
             mask: Region { item: backdrop }
@@ -121,7 +122,7 @@ Scope {
                 y: root.top; width: sheet.width; height: sheet.drop
                 x: root.place(root.lastSide, width, win.width)
                 visible: pl.active
-                readonly property real enter: Math.max(0, Math.min(1, (sheet.p - 0.35) / 0.5))
+                readonly property real enter: Math.max(0, Math.min(1, sheet.p * 4))
                 opacity: enter
                 MouseArea { anchors.fill: parent }
                 TouchSense {}
@@ -136,7 +137,7 @@ Scope {
                 Loader {
                     id: pl
                     active: false
-                    width: root.lastSpec?.w ?? 0
+                    width: item?.contentWidth ?? root.lastSpec?.w ?? 0
                     height: root.lastSpec ? (root.lastSpec.h > 0 ? root.lastSpec.h : Math.min(win.height - root.top - 24, item?.contentHeight ?? 420)) : 0
                     x: root.lastSide === "left" ? 0 : root.lastSide === "right" ? parent.width - width : Math.round((parent.width - width) / 2)
                     y: Math.round((1 - stage.enter) * 14)

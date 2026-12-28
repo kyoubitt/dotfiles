@@ -172,7 +172,7 @@ Scope {
     }
 
     Variants {
-        model: Quickshell.screens
+        model: BarState.board ? Quickshell.screens : []
 
         PanelWindow {
             id: win

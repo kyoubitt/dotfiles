@@ -340,6 +340,8 @@ Singleton {
             // Popup
             if (!root.popupInhibited) {
                 newNotifObject.popup = true;
+                // on screen at once; the grouping for the lists can wait for the timer
+                root.popupList = [...root.popupList.filter(n => n && n.popup), newNotifObject];
 
                 const timeout = _timeoutForNotification(notification);
                 if (timeout !== 0) {

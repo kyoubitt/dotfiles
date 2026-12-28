@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -102,8 +103,8 @@ Scope {
             visible: win.mine && (root.shown || pill.out > 0.01)
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
-            implicitWidth: 420
-            implicitHeight: 72
+            implicitWidth: 380
+            implicitHeight: 76
             anchors { top: root.position === "top"; bottom: root.position !== "top" }
             WlrLayershell.namespace: "quickshell:umbra-osd"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -116,49 +117,56 @@ Scope {
                 id: pill
                 readonly property bool bar: root.value >= 0
                 property real out: root.shown ? 1 : 0
-                Behavior on out { NumberAnimation { duration: root.shown ? 260 : 180; easing.type: root.shown ? Easing.OutQuint : Easing.InCubic } }
+                Behavior on out { NumberAnimation { duration: BarStyle.ms(root.shown ? 140 : 120); easing.type: root.shown ? Easing.OutCubic : Easing.InCubic } }
                 readonly property bool atTop: root.position === "top"
                 edge: atTop ? "top" : "bottom"
-                width: bar ? 300 : Math.max(180, line.implicitWidth + 56)
-                height: 54 * out
+                width: bar ? 264 : Math.max(150, line.implicitWidth + 66)
+                height: 50 * out
                 x: Math.round((parent.width - width) / 2)
                 y: atTop ? 0 : parent.height - height
                 visible: out > 0.01
                 Behavior on width { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
 
                 Item {
-                id: inside
-                width: parent.width; height: 54
-                y: pill.atTop ? pill.height - height : 0
-                opacity: pill.out
-                BarIcon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 22; fill: 1; color: BarStyle.accent }
+                    id: inside
+                    width: parent.width; height: 50
+                    y: pill.atTop ? pill.height - height : 0
 
-                // Name and value on one line, the bar under them (the layout of his OsdValueIndicator).
-                Item {
-                    visible: pill.bar
-                    x: 58; anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 58 - 22; height: 34
-                    BarText { anchors { left: parent.left; top: parent.top } text: root.label; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
-                    RollingNumber { visible: /^\d+%$/.test(root.text); anchors { right: parent.right; top: parent.top } value: parseInt(root.text) || 0; suffix: "%"; pixelSize: BarStyle.px(12); weight: Font.DemiBold }
-                    BarText { visible: !/^\d+%$/.test(root.text); anchors { right: parent.right; top: parent.top } text: root.text; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold }
-                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; }
-                        height: 6; radius: 3; color: BarStyle.cardHigh }
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: Math.max(6, parent.width * Math.max(0, Math.min(1, root.value))); height: 6; radius: 3
-                        color: BarStyle.accent
-                        Behavior on width { NumberAnimation { duration: BarStyle.ms(90); easing.type: Easing.OutCubic } }
+                    // the level is the pill: it fills up behind the icon and the number, which turn dark as it passes them
+                    ClippingRectangle {
+                        id: track
+                        visible: pill.bar
+                        anchors { fill: parent; margins: 7 }
+                        radius: Math.min(height / 2, Math.max(6, BarStyle.radiusSheet - 7)); color: BarStyle.card
+                        property real level: Math.max(0, Math.min(1, root.value))
+                        Behavior on level { NumberAnimation { duration: BarStyle.ms(70); easing.type: Easing.OutCubic } }
+                        readonly property bool full: root.value >= 0.995
+                        component Face: Item {
+                            property color ink
+                            width: track.width; height: track.height
+                            BarIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 20; fill: 1; color: parent.ink }
+                            RollingNumber { visible: /^\d+%$/.test(root.text); anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } value: parseInt(root.text) || 0; pixelSize: BarStyle.px(14); weight: Font.DemiBold; color: parent.ink }
+                            BarText { visible: !/^\d+%$/.test(root.text); anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: root.text; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold; color: parent.ink }
+                        }
+                        Face { ink: BarStyle.text }
+                        Item {
+                            width: Math.round(track.width * track.level); height: track.height; clip: true
+                            Rectangle { anchors.fill: parent; color: BarStyle.accent }
+                            Face { ink: BarStyle.onAccent }
+                        }
+                        // full: one glint along it, so you know there is no more
+                        Rectangle {
+                            id: glint
+                            width: 60; height: track.height; x: -width; visible: x > -width && x < track.width
+                            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#00ffffff" } GradientStop { position: 0.5; color: "#55ffffff" } GradientStop { position: 1; color: "#00ffffff" } }
+                            NumberAnimation { id: sweep; target: glint; property: "x"; from: -glint.width; to: track.width; duration: BarStyle.ms(420); easing.type: Easing.InOutQuad }
+                        }
+                        onFullChanged: if (full && root.shown) sweep.restart()
                     }
-                }
 
-                // Text only.
-                BarText {
-                    id: line
-                    visible: !pill.bar
-                    x: 58; anchors.verticalCenter: parent.verticalCenter
-                    text: root.text
-                    font.weight: Font.DemiBold
-                }
+                    // Text only.
+                    BarIcon { visible: !pill.bar; x: 20; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 20; fill: 1 }
+                    BarText { id: line; visible: !pill.bar; x: 48; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.weight: Font.DemiBold }
                 }
             }
         }

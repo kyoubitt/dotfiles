@@ -11,6 +11,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.iris.components
 import qs.modules.iris.style
+import qs.modules.bars
 
 Item {
     id: root
@@ -36,7 +37,8 @@ Item {
     // behind windows each tick redraws the whole desktop window for nobody (rules/background.md).
     readonly property bool moving: root.live && root.widget.motionActive
 
-    readonly property string material: root.widget.irisMaterial
+    // The cards are the same glass as the panels: clear, frosted or dark (Settings > Look). A bare one stays bare.
+    readonly property string material: root.widget.irisMaterial === "clear" ? "clear" : BarStyle.blur ? "glass" : "solid"
     readonly property bool glass: root.material === "glass"
     readonly property bool clear: root.material === "clear"
     readonly property bool opaque: !root.glass && !root.clear
@@ -52,8 +54,8 @@ Item {
     // A paper scheme's face is the shell's paper with the shell's own ink and accents, as the quick-controls sheet is;
     // the light-backdrop path (white frost, accents deepened to 0.3-0.4 lightness) turned orange brown there.
     readonly property bool paper: IrisStyle.light && !root.clear
-    readonly property real textShadow: root.clear ? 1
-        : root.glass && !root.widget.legibleAlways ? Math.min(1, (1 - root.strength) * 1.4) : 0
+    readonly property real textShadow: root.clear || BarStyle.clear ? 1
+        : 0
     readonly property real veil: root.opaque ? root.strength
         : root.clear && !root.widget.legibleAlways ? 0
         : (root.paper ? IrisStyle.legibleVeil(root.readMaterial, root.frostLevel, root.readSpread, 1)
@@ -103,9 +105,8 @@ Item {
         && (IrisStyle.glassEdgeLight > 0 || IrisStyle.glassEdgeLine > 0)
     readonly property bool flatRim: root.rimShown && !root.glassEdge
         && !(root.glass && !root.lightBackdrop && root.widget.irisOutline === "auto" && !GlobalStates.widgetEditMode)
-    readonly property color plateColor: ColorUtils.applyAlpha(root.opaque ? root.widget.irisPlate
-        : root.lightBackdrop && !root.paper ? IrisStyle.frost : IrisStyle.surface, root.veil)
-    readonly property color knockout: root.opaque ? root.plateColor : root.lightBackdrop && !root.paper ? IrisStyle.frost : IrisStyle.surface
+    readonly property color plateColor: root.clear ? "transparent" : BarStyle.glass
+    readonly property color knockout: BarStyle.surface
 
     // In a stack the plate stays and the pages' contents slide over it (DesktopWidgetStacks).
     readonly property bool stacked: root.widget.stacked
@@ -118,7 +119,7 @@ Item {
     // A shadow under glass shows through it: the body darkens toward its middle and its top edge reads as a glow.
     RectangularShadow {
         anchors.fill: parent
-        visible: root.opaque && root.plated
+        visible: BarStyle.solid && !root.clear && root.plated
         radius: root.radius
         blur: root.dp(28)
         spread: -root.dp(4)
@@ -191,22 +192,14 @@ Item {
         }
     }
 
-    Rectangle {
+    GlassPane {
         anchors.fill: parent
-        visible: root.plated
+        visible: root.plated && !root.clear
         radius: root.radius
         color: root.plateColor
-        border.width: root.flatRim ? 1 : 0
-        border.color: root.lightBackdrop ? root.hairline : root.clear || IrisStyle.rim.a === 0 ? IrisStyle.clearRim : IrisStyle.rim
-        Behavior on color { ColorAnimation { duration: IrisStyle.revealDuration; easing.type: IrisStyle.feedbackEasing } }
-        Behavior on border.width { NumberAnimation { duration: IrisStyle.revealDuration; easing.type: IrisStyle.feedbackEasing } }
     }
-
-    IrisGlassEdge {
-        anchors.fill: parent
-        visible: root.glassEdge && root.rimShown && root.plated
-        radius: root.radius
-    }
+    // while arranging, a bare card shows where it ends
+    Rectangle { anchors.fill: parent; visible: root.clear && root.plated && root.rimShown; radius: root.radius; color: "transparent"; border.width: 1; border.color: IrisStyle.clearRim }
 
     Rectangle {
         anchors.fill: parent

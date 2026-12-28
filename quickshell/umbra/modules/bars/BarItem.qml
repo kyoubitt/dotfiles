@@ -7,8 +7,8 @@ import qs.services
 import qs.modules.common
 import "ilya" as Ilya
 
-// One item in a bar tab: an icon, a number where the number says something, nothing else. The item whose popup is open
-// turns into a solid accent chip; that is the only colour in the bar.
+// One item in a bar tab: an icon, a number where the number says something, nothing else, and no box round it. One light
+// per tab (BarGlow) slides to the item under the pointer and rests on the open one. Colour means something wants you.
 Item {
     id: root
 
@@ -17,8 +17,9 @@ Item {
     property bool preview: false
 
     readonly property bool lit: !preview && BarState.litItem === kind
-    readonly property color ink: lit ? BarStyle.onAccent : BarStyle.text
-    readonly property color inkSoft: lit ? BarStyle.onAccent : BarStyle.subtext
+    readonly property color ink: BarStyle.text
+    readonly property color inkSoft: BarStyle.subtext
+    property var glow: null                    // the tab's light
     property string icon: ""
     property string label: ""
     property bool dim: false
@@ -34,13 +35,15 @@ Item {
     function press(): void {}
     function open(what: string): void { Ilya.Popups.toggle(what, root) }
 
-    component Chip: Rectangle {
+    // the place the light goes to
+    component Chip: Item {
+        id: chip
         property bool on: false
         property bool hot: false
-        height: root.barHeight - 10; radius: BarStyle.radiusSmall
-        anchors.verticalCenter: parent?.verticalCenter
-        color: on ? BarStyle.accent : hot ? BarStyle.hoverFill : "transparent"
-        Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+        height: root.barHeight
+        onOnChanged: root.glow?.mark(chip, on)
+        onHotChanged: root.glow?.hover(chip, hot)
+        Component.onDestruction: { root.glow?.mark(chip, false); root.glow?.hover(chip, false) }
     }
 
     // icon and optional number: every status item is this
@@ -53,17 +56,20 @@ Item {
         property real fill: 0
         property string tip: ""
         property color tone: root.ink
+        property bool news: false           // something new: the number is coloured
+        property Component art: null         // drawn instead of the icon
         signal tapped()
         signal alternate()
         signal wheeled(real by)             // notches; a touchpad or a finger gives fractions
-        implicitWidth: line.width + 16; height: root.barHeight
+        implicitWidth: line.width + 18; height: root.barHeight
         Chip { width: parent.width; on: root.lit; hot: ma.containsMouse }
         Row {
             id: line
             anchors.centerIn: parent; spacing: 6
-            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: st.icon; size: 18; fill: st.fill; color: root.lit ? root.ink : st.dim ? BarStyle.faint : st.tone }
-            BarText { visible: st.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: st.label; color: root.lit ? root.ink : st.dim ? BarStyle.faint : root.ink }
-            RollingNumber { visible: st.number >= 0; anchors.verticalCenter: parent.verticalCenter; value: Math.max(0, st.number); color: root.lit ? root.ink : st.dim ? BarStyle.faint : root.ink }
+            BarIcon { visible: !st.art; anchors.verticalCenter: parent.verticalCenter; name: st.icon; size: 18; fill: st.fill; color: st.dim ? BarStyle.faint : st.tone }
+            Loader { visible: !!st.art; anchors.verticalCenter: parent.verticalCenter; sourceComponent: st.art }
+            BarText { visible: st.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: st.label; font.weight: st.news ? Font.DemiBold : Font.Normal; color: st.news ? BarStyle.accent : st.dim ? BarStyle.faint : root.ink }
+            RollingNumber { visible: st.number >= 0; anchors.verticalCenter: parent.verticalCenter; value: Math.max(0, st.number); color: st.dim ? BarStyle.faint : root.ink }
         }
         MouseArea {
             id: ma
@@ -129,7 +135,7 @@ Item {
                             id: pip
                             anchors.centerIn: parent
                             width: dot.w?.is_active ? 22 : 8; height: 8; radius: 4
-                            color: dot.w?.is_active ? BarStyle.accent : dot.used ? BarStyle.subtext : BarStyle.cardHigh
+                            color: dot.w?.is_active ? BarStyle.text : dot.used ? BarStyle.faint : BarStyle.cardHigh
                             Behavior on width { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
                         }
@@ -149,7 +155,7 @@ Item {
             readonly property bool has: root.preview || (p?.trackTitle ?? "") !== ""
             readonly property var opts: Config.options?.bars?.song ?? ({})
             readonly property bool open: (mma.containsMouse || keys.hovered) && !root.preview && !BarState.touch
-            readonly property color tone: root.lit ? root.ink : BarStyle.accent
+            readonly property color tone: root.ink
             // nothing chosen would leave nothing to click
             readonly property bool bare: !(opts.cover ?? true) && !(opts.bars ?? true) && !(opts.title ?? true)
             implicitWidth: has ? line.width + 18 : 0; height: root.barHeight
@@ -209,7 +215,7 @@ Item {
                                 id: key
                                 required property var modelData
                                 width: 24; height: 26
-                                BarIcon { anchors.centerIn: parent; name: key.modelData.i; size: 18; fill: 1; color: kma.containsMouse && !root.lit ? BarStyle.accent : root.ink }
+                                BarIcon { anchors.centerIn: parent; name: key.modelData.i; size: 18; fill: 1; color: root.ink; opacity: kma.containsMouse ? 1 : 0.7 }
                                 MouseArea { id: kma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: key.modelData.f() }
                             }
                         }
@@ -244,6 +250,9 @@ Item {
             icon: Notifications.silent ? "notifications_off" : "notifications"
             label: Notifications.unread > 0 && !Notifications.silent ? String(Math.min(99, Notifications.unread)) : ""
             dim: Notifications.silent
+            news: label !== ""
+            tone: news ? BarStyle.accent : root.ink
+            fill: news ? 1 : 0
             tip: Notifications.silent ? "Do not disturb is on" : "Notifications"
             onTapped: root.open("notifications")
             onAlternate: Notifications.toggleSilent()
@@ -289,10 +298,8 @@ Item {
         id: cBat
         Status {
             readonly property int pct: Math.round(Battery.percentage * 100)
-            icon: Battery.isPluggedIn ? "battery_charging_full" : pct > 90 ? "battery_full" : "battery_" + Math.max(0, Math.min(6, Math.round(pct / 100 * 7))) + "_bar"
-            fill: 1
             label: String(pct)
-            tone: Battery.isPluggedIn ? BarStyle.success : pct <= 15 ? BarStyle.danger : pct <= 30 ? BarStyle.warning : root.ink
+            art: Component { BarBattery { level: Battery.percentage; charging: Battery.isPluggedIn; color: root.ink; tone: Battery.isPluggedIn ? BarStyle.success : Battery.percentage <= 0.15 ? BarStyle.danger : Battery.percentage <= 0.3 ? BarStyle.warning : root.ink } }
             onTapped: root.open("battery")
         }
     }

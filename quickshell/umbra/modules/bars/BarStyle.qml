@@ -30,29 +30,36 @@ Singleton {
     readonly property var look: Config.options?.bars
     // A theme picked in Settings > Look keeps its own ground, a little deeper so text reads on the glass.
     readonly property bool themed: (look?.theme ?? "wallpaper") !== "wallpaper"
+    // The three looks (Settings > Look, or the button in the quick panel). Everything made of glass follows.
+    readonly property var looks: [{ v: "clear", l: "Clear", i: "water_drop" }, { v: "frosted", l: "Frosted", i: "blur_on" }, { v: "dark", l: "Dark", i: "dark_mode" }]
+    readonly property string glassStyle: ["clear", "dark"].includes(look?.glass?.style) ? look.glass.style : "frosted"
+    function nextLook(): void { Config.setNestedValue("bars.glass.style", looks[(looks.findIndex(k => k.v === glassStyle) + 1) % 3].v) }
+    readonly property bool clear: glassStyle === "clear"
+    readonly property bool solid: glassStyle === "dark"
     readonly property string tint: look?.glass?.tint ?? "theme"
-    readonly property bool pale: tint === "white"                  // milk glass: the text turns dark
+    readonly property bool pale: tint === "white" && !solid                  // milk glass: the text turns dark
     function deep(k: color, top: real): color {
         const m = Math.max(k.r, k.g, k.b, 0.001), q = Math.min(1, top / m)
         return Qt.rgba(k.r * q, k.g * q, k.b * q, 1)
     }
     readonly property color shade: tint === "black" ? "#000000" : tint === "clear" ? "#0b0b0d" : pale ? "#f4f4f7"
         : tint === "accent" ? deep(accent, 0.2) : deep(WallustTheme.rawBackground, themed ? 0.17 : 0.062)
-    readonly property real glassTint: Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1)
-    readonly property bool blur: look?.glass?.blur ?? true
-    readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100
+    readonly property real glassTint: solid ? 1 : Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.6 : 0.95)
+    readonly property bool blur: glassStyle === "frosted" && (look?.glass?.blur ?? true)
+    readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100 * (clear ? 1.25 : solid ? 0.45 : 1)
     readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100
+    readonly property real thin: solid ? 1 : clear ? 0.86 : 0.96           // the bar is a little clearer than what opens from it
     readonly property color glass: Qt.alpha(surface, glassTint)                       // panes with text in them
-    readonly property color glassClear: Qt.alpha(surface, Math.min(1, glassTint * 0.86))           // the bar, the volume pill: a word or two
+    readonly property color glassClear: Qt.alpha(surface, glassTint * thin)           // the bar, the volume pill: a word or two
     // a tab is as clear as the bar and gets the popup's tint as it grows into one
-    function pouring(p: real): color { return Qt.alpha(surface, glassTint * (0.86 + 0.14 * Math.max(0, Math.min(1, p)))) }
+    function pouring(p: real): color { return Qt.alpha(surface, glassTint * (thin + (1 - thin) * Math.max(0, Math.min(1, p)))) }
     readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
     // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
     readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
     readonly property color plate: surface
     readonly property color pillPlate: card
-    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : shade
+    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : blur && !pale ? Qt.tint(shade, Qt.alpha(ice, 0.055)) : shade
     readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
     readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
     // the same two without glass, for what floats on its own
@@ -100,8 +107,8 @@ Singleton {
     readonly property real pace: motion === "off" ? 0 : motion === "quick" ? 0.55 : 1
     function ms(n: real): int { return Math.round(n * pace) }
     readonly property int motionFast: ms(120)
-    readonly property int motionNormal: ms(240)
-    readonly property int motionSlow: ms(420)
+    readonly property int motionNormal: ms(180)
+    readonly property int motionSlow: ms(280)
     readonly property int settle: liquid ? Easing.OutBack : Easing.OutCubic      // things that move to a place
     readonly property real give: 0.9                                             // how far past it they go
     readonly property var easeExpressive: [0.38, 1.21, 0.22, 1.0, 1, 1]

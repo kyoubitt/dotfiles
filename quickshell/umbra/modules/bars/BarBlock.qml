@@ -18,8 +18,9 @@ Item {
     height: barHeight
     visible: own ? mine.width > 0 : mod.moduleActive && mod.effectiveVisible && mod.width > 0
     property bool preview: false
+    property var glow: null
 
-    BarItem { id: mine; visible: root.own; kind: root.own ? root.blockId : ""; barHeight: root.barHeight; preview: root.preview }
+    BarItem { id: mine; visible: root.own; kind: root.own ? root.blockId : ""; barHeight: root.barHeight; preview: root.preview; glow: root.glow }
 
     QtObject {
         id: host

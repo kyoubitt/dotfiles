@@ -151,6 +151,8 @@ Variants {
             anchors.fill: parent
         }
 
+        ScreenEdges { anchors.fill: parent; screen: panelRoot.modelData }
+
         // The music spectrum as a soft hill along the bottom of the screen, part of the wallpaper layer so apps cover it
         // (Settings > Dock > Spectrum).
         Loader {

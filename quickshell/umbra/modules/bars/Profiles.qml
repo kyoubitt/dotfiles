@@ -14,7 +14,7 @@ Singleton {
     readonly property var keys: ["iris.appearance.scheme", "iris.wallust", "bars.top.autoHide", "bars.top.smartHide", "bars.top.showFocus",
         "bars.top.showTools", "bars.top.workspaceStyle", "bars.top.height", "bars.top.trayMax", "iris.dock.autoHide", "iris.dock.edge",
         "iris.dock.iconSize", "iris.dock.magnification", "bars.sidebars.edgeHover", "bars.sidebars.edgeSide", "bars.osd.enable", "bars.osd.position",
-        "bars.theme", "colours.accent", "bars.glassTint", "bars.glass.tint", "bars.glass.blur", "bars.glass.rim", "bars.glass.bend", "bars.shape.corners", "bars.shape.text", "bars.shape.font",
+        "bars.theme", "colours.accent", "bars.glassTint", "bars.glass.style", "bars.glass.tint", "bars.glass.blur", "bars.glass.rim", "bars.glass.bend", "bars.shape.corners", "bars.shape.text", "bars.shape.font",
         "bars.motion", "bars.top.look", "bars.song.cover", "bars.song.bars", "bars.song.title"]
 
     property var list: []

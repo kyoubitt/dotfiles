@@ -48,9 +48,8 @@ Variants {
             fillMode: Image.PreserveAspectCrop
             cache: true
             asynchronous: true
-            sourceSize.width: width
-            sourceSize.height: height
-            visible: panelRoot.visible
+            sourceSize.height: 270           // it is blurred anyway
+            visible: panelRoot.visible; smooth: true
 
             layer.enabled: Appearance.effectsEnabled
             layer.effect: MultiEffect {

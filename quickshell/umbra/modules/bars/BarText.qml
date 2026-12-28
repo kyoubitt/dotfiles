@@ -12,6 +12,9 @@ Text {
     readonly property int px: font.pixelSize
     color: BarStyle.text
     renderType: Text.NativeRendering
+    // nothing softens what is behind clear glass, so the words carry a little shade of their own
+    style: BarStyle.clear ? Text.Raised : Text.Normal
+    styleColor: BarStyle.pale ? "#66ffffff" : "#99000000"
     font.family: Appearance.font.family.expressive
     font.pixelSize: BarStyle.fontSize
     font.variableAxes: BarStyle.axes

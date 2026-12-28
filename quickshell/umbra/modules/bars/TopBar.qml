@@ -141,12 +141,13 @@ Scope {
                     after: tab.primary && p > 0.001 ? tab.grown.drop : 0
                     cornerStart: tab.side === "left"; cornerEnd: tab.side === "right"
                 }
+                BarGlow { id: glow; height: win.barHeight }
                 Row {
                     id: row
                     x: tab.side === "left" ? 6 : tab.side === "right" ? tab.width - width - 6 : Math.round((tab.width - width) / 2)
                     Repeater {
                         model: win.layout[tab.side]
-                        delegate: BarBlock { required property string modelData; blockId: modelData; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown }
+                        delegate: BarBlock { required property string modelData; blockId: modelData; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow }
                     }
                 }
                 HoverHandler { onHoveredChanged: hovered ? win.enter() : win.leave() }

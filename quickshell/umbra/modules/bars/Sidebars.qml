@@ -23,23 +23,12 @@ Scope {
         const saved = Config.options?.bars?.sidebars?.leftOrder ?? []
         return saved.filter(n => root.leftNames.includes(n)).concat(root.leftNames.filter(n => !saved.includes(n)))
     }
-    readonly property bool edgeHover: options.edgeHover ?? true
-    readonly property string edgeSide: options.edgeSide ?? "both"
 
     // Everything tucks away when the overview opens or the screen locks.
     readonly property bool overview: NiriService.inOverview
     readonly property bool locked: GlobalStates.screenLocked
     onOverviewChanged: if (overview) BarState.closeAll()
     onLockedChanged: if (locked) BarState.closeAll()
-
-    // After a panel closes, the edge strips stay quiet for a moment, so a pointer still resting
-    // on the edge does not reopen it straight away.
-    property bool cooling: false
-    Connections {
-        target: BarState
-        function onSidebarChanged(): void { if (BarState.sidebar === "") { root.cooling = true; cool.restart() } }
-    }
-    Timer { id: cool; interval: 600; onTriggered: root.cooling = false }
 
     IpcHandler {
         target: "sidebars"
@@ -51,95 +40,6 @@ Scope {
         function toggle(): void { BarState.toggleClipboard() }
         function open(): void { BarState.openClipboard() }
         function close(): void { BarState.closeAll() }
-    }
-
-    // ---- Screen-edge triggers: a thin strip that opens the panel once the pointer rests on it.
-    Variants {
-        model: Quickshell.screens
-
-        Scope {
-            id: edges
-            required property var modelData
-            // Only a window as big as the whole output (a game, a fullscreen video) switches the edges off; a
-            // maximised or wide tiled window does not.
-            readonly property bool trulyFull: {
-                const w = NiriService.activeWindow?.layout?.window_size
-                return !!w && w[0] >= modelData.width - 2 && w[1] >= modelData.height - 2
-            }
-            readonly property bool usable: root.edgeHover && BarState.sidebar === "" && !root.cooling && !NiriService.inOverview
-                && !GlobalStates.screenLocked && !edges.trulyFull
-
-            // The left edge opens the panel only when no window is there to cover it (an empty workspace, or only
-            // floating windows): niri does not say where tiles are, and with a window open the pointer lives at that
-            // edge. The right edge always works, as in iNiR. The bar button, Mod+V and IPC open either panel anyway.
-            function free(side: string): bool {
-                if (side === "right") return true
-                const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === modelData.name && w.is_active)
-                return !(NiriService.windows ?? []).some(w => w.workspace_id === ws?.id && !w.is_floating)
-            }
-
-            // An invisible zone on the middle of the edge (not the corners or a browser's scrollbar), as in iNiR:
-            // nothing is drawn, the panel growing out of the edge is the feedback.
-            component Strip: PanelWindow {
-                id: strip
-                required property string side
-                screen: edges.modelData
-                visible: edges.usable && edges.free(side) && (root.edgeSide === "both" || root.edgeSide === side)
-                color: "transparent"
-                exclusionMode: ExclusionMode.Ignore
-                implicitWidth: 2
-                implicitHeight: Math.round((screen?.height ?? 1080) * 0.6)
-                anchors { top: true; left: side === "left"; right: side === "right" }
-                margins.top: Math.round(((screen?.height ?? 1080) - implicitHeight) / 2)
-                WlrLayershell.namespace: "quickshell:umbra-sidebar-edge"
-                WlrLayershell.layer: WlrLayer.Top
-                // Opens only for a pointer that moved onto the edge. A window sliding or closing under a
-                // pointer that is just sitting there also "enters" the strip, and must not open the panel.
-                property bool moved: false
-                readonly property bool active: edgeArea.containsMouse && strip.moved
-                MouseArea {
-                    id: edgeArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                    onPositionChanged: strip.moved = true
-                    onExited: strip.moved = false
-                }
-                Timer { interval: 90; running: strip.active && strip.visible; onTriggered: BarState.peek(strip.side) }
-            }
-            // A finger cannot rest on an edge: on a touchscreen a short strip in the middle of each side is swiped in from,
-            // and one at the bottom brings up the apps. They are no wider than the gap round the windows.
-            component Swipe: PanelWindow {
-                id: swipe
-                required property string from
-                readonly property bool side: from !== "bottom"
-                screen: edges.modelData
-                visible: BarState.hasTouch && (root.options.touchEdges ?? true) && BarState.sidebar === "" && !NiriService.inOverview && !GlobalStates.screenLocked && !edges.trulyFull
-                color: "transparent"
-                exclusionMode: ExclusionMode.Ignore
-                implicitWidth: side ? 8 : 360
-                implicitHeight: side ? 320 : 8
-                anchors { left: from === "left"; right: from === "right"; bottom: from === "bottom" }
-                WlrLayershell.namespace: "quickshell:umbra-touch-edge"
-                WlrLayershell.layer: WlrLayer.Top
-                DragHandler {
-                    target: null; acceptedDevices: PointerDevice.TouchScreen; dragThreshold: 14
-                    property bool done: false
-                    onActiveChanged: if (active) { done = false; BarState.touched() }
-                    onActiveTranslationChanged: {
-                        const t = activeTranslation
-                        if (!active || done || (swipe.from === "left" ? t.x : swipe.from === "right" ? -t.x : -t.y) < 36) return
-                        done = true
-                        if (swipe.side) BarState.toggleSidebar(swipe.from); else GlobalStates.searchOpen = true
-                    }
-                }
-            }
-            Swipe { from: "left" }
-            Swipe { from: "right" }
-            Swipe { from: "bottom" }
-            Strip { side: "left" }
-            Strip { side: "right" }
-        }
     }
 
     Variants {

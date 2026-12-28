@@ -75,3 +75,9 @@ TodayPopup 1.0 TodayPopup.qml
 FingerprintPage 1.0 FingerprintPage.qml
 NotificationCard 1.0 NotificationCard.qml
 NotificationIsland 1.0 NotificationIsland.qml
+ScreenEdges 1.0 ScreenEdges.qml
+BarGlow 1.0 BarGlow.qml
+BarBattery 1.0 BarBattery.qml
+SettingsPages 1.0 SettingsPages.qml
+SettingsItem 1.0 SettingsItem.qml
+ShotCard 1.0 ShotCard.qml

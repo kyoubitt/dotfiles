@@ -21,7 +21,7 @@ function buildIndex(pages, binds) {
         }
     }
     for (const b of (binds ?? []))
-        out.push({ id: "bind:" + b.key, page: pages.findIndex(x => x.name === "Controls"), pageName: "Controls", group: "Keyboard shortcuts",
+        out.push({ id: "bind:" + b.key, page: pages.findIndex(x => x.name === "You"), pageName: "You", group: "Keyboard shortcuts",
             label: b.name, hint: b.key.replace("Mod", "Super"), words: b.key })
     return out
 }

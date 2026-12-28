@@ -43,16 +43,17 @@ Singleton {
     component Sheet: QtObject {
         id: sh
         property bool open: false
+        property bool hurry: false      // messages: readable first, pretty second
         property real w: 0
         property real h: 0
         property real rest: 0            // the closed tab's own width
         // width runs a little ahead of the drop, like something poured: both pass the mark slightly and settle
         property real p: open ? 1 : 0
         property real q: open ? 1 : 0
-        Behavior on p { NumberAnimation { duration: sh.open ? BarStyle.ms(BarStyle.liquid ? 460 : 280) : BarStyle.ms(190); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.7 } }
-        Behavior on q { NumberAnimation { duration: sh.open ? BarStyle.ms(BarStyle.liquid ? 380 : 280) : BarStyle.ms(210); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.5 } }
-        Behavior on w { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(300); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
-        Behavior on h { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(300); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
+        Behavior on p { NumberAnimation { duration: sh.open ? BarStyle.ms(sh.hurry ? 150 : BarStyle.liquid ? 210 : 170) : BarStyle.ms(120); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.7 } }
+        Behavior on q { NumberAnimation { duration: sh.open ? BarStyle.ms(sh.hurry ? 130 : BarStyle.liquid ? 180 : 170) : BarStyle.ms(130); easing.type: sh.open ? (BarStyle.liquid ? Easing.OutBack : Easing.OutQuint) : Easing.InOutCubic; easing.overshoot: 0.5 } }
+        Behavior on w { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(180); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
+        Behavior on h { enabled: sh.p > 0.5; NumberAnimation { duration: BarStyle.ms(180); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
         readonly property real width: rest + Math.max(0, w - rest) * Math.max(0, q)
         readonly property real drop: h * Math.max(0, p)
     }
@@ -60,7 +61,7 @@ Singleton {
     readonly property Sheet middle: Sheet {}
     readonly property Sheet right: Sheet {}
     // a message opening the middle tab (NotificationIsland)
-    readonly property Sheet island: Sheet {}
+    readonly property Sheet island: Sheet { hurry: true }
     function sheet(side: string): Sheet { return side === "left" ? left : side === "right" ? right : middle }
     // which bar item the open popup belongs to
     readonly property string litItem: {
@@ -97,6 +98,7 @@ Singleton {
     // Asked of every full-screen overlay (wallpaper picker, switcher, ...) that holds the keyboard, by whatever
     // is about to take the screen over (the screenshot tool).
     signal closeOverlays()
+    signal settingsPage(name: string)
     function closeAll(): void {
         sidebar = ""
         GlobalStates.barPopup = null

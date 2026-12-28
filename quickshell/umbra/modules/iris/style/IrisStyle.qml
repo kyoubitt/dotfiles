@@ -191,7 +191,7 @@ QtObject {
         const configured = String(value ?? "")
         return configured.length > 0 ? configured : (root.defaultFaces[path] ?? root.faceText)
     }
-    readonly property string fontMain: root.face("iris.appearance.fontFamily", root.appearance?.fontFamily)
+    readonly property string fontMain: Appearance.font.family.expressive
     readonly property string fontTitle: root.face("iris.appearance.titleFontFamily", root.appearance?.titleFontFamily)
     // 220 font.weight bindings hang off this one. Read straight through `theme`, it is recomputed
     // every time Config is reloaded — which is every write of any key — and drags all 220 with it,
@@ -205,7 +205,7 @@ QtObject {
         return steps[Math.max(0, Math.min(steps.length - 1, at + root.weightShift))]
     }
     readonly property int figureWeight: ({ light: Font.Light, regular: Font.Normal })[root.appearance?.figureWeight ?? "bold"] ?? Font.Bold
-    readonly property string fontNumbers: root.face("iris.appearance.numbersFontFamily", root.appearance?.numbersFontFamily)
+    readonly property string fontNumbers: Appearance.font.family.expressive
 
     readonly property color canvas: Appearance.colors.colLayer0Base
     // iRiS is dark by construction. The light scheme turns its material and ink over; Ink sits between them, washi

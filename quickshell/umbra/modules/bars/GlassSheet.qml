@@ -8,6 +8,7 @@ Item {
 
     property string edge: "top"            // top, bottom, left or right
     property color color: BarStyle.glass
+    property bool bare: false              // draws nothing, for a sheet that floats for a moment
     property real radius: BarStyle.radiusSheet
     property real flare: BarStyle.flare
     // the sheet starts (left, or top on a side edge) or ends in a screen corner: it then flares down that side as well
@@ -27,7 +28,7 @@ Item {
     ShaderEffect {
         readonly property real a0: root.cornerStart ? 0 : root.f
         readonly property real a1: root.cornerEnd ? 0 : root.f
-        visible: root.width >= 1 && root.height >= 1
+        visible: !root.bare && root.width >= 1 && root.height >= 1
         x: root.sideways ? (root.edge === "right" ? -root.tail : 0) : -a0
         y: root.sideways ? -a0 : (root.edge === "bottom" ? -root.tail : 0)
         width: root.width + (root.sideways ? root.tail : a0 + a1)

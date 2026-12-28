@@ -13,9 +13,9 @@ Scope {
     readonly property var queue: Notifications.popupList
     property var current: null            // stays while the sheet closes over it
     readonly property bool calm: !GlobalStates.screenLocked && !(GameMode.active && GameMode.suppressNotifications)
-    // today opens from the same tab: messages wait until it is closed
-    readonly property bool free: BarState.middle.p < 0.01 && !BarState.middle.open
-    readonly property bool open: queue.length > 0 && calm && free
+    // today opens from the same tab: a message then floats just under it
+    readonly property bool under: BarState.middle.open || BarState.middle.p > 0.01
+    readonly property bool open: queue.length > 0 && calm
     readonly property int at: queue.indexOf(current)
     property bool held: false
 
@@ -32,7 +32,7 @@ Scope {
         lastNewest = newest
     }
     property var lastNewest: null
-    function show(n: var): void { if (n === root.current) return; root.current = n; arrive.restart(); arm() }
+    function show(n: var): void { if (n === root.current) return; root.current = n; if (win.sheet.p > 0.5) arrive.restart(); else { arrive.stop(); enter = 1 } arm() }
     function flip(by: int): void { if (queue.length > 1) show(queue[(Math.max(0, at) + by + queue.length) % queue.length]) }
     function throwAway(): void { if (at >= 0) Notifications.discardNotification(current.notificationId) }
 
@@ -56,7 +56,7 @@ Scope {
     }
 
     property real enter: 1
-    NumberAnimation { id: arrive; target: root; property: "enter"; from: 0; to: 1; duration: BarStyle.ms(260); easing.type: Easing.OutCubic }
+    NumberAnimation { id: arrive; target: root; property: "enter"; from: 0; to: 1; duration: BarStyle.ms(120); easing.type: Easing.OutCubic }
 
     PanelWindow {
         id: win
@@ -67,7 +67,7 @@ Scope {
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true }
-        implicitWidth: sheet.w + 120; implicitHeight: 420
+        implicitWidth: sheet.w + 120; implicitHeight: root.under ? 1000 : 420
         WlrLayershell.namespace: "quickshell:umbra-notification"
         WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
         onVisibleChanged: if (!visible) { BarState.islandTaken = false; handover.seen = 0 }
@@ -76,20 +76,24 @@ Scope {
                 id: handover
                 property int seen: 0
                 running: win.visible && seen < 3
-                onTriggered: if (++seen > 2) BarState.islandTaken = true
+                onTriggered: if (++seen > 2) BarState.islandTaken = !root.under
             }
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region { item: message }
 
-        BackgroundEffect.blurRegion: SheetBlur { sheet: body }
+        BackgroundEffect.blurRegion: root.under ? floating : hanging
+        SheetBlur { id: hanging; sheet: body }
+        Region { id: floating; item: BarStyle.blur && body.visible ? body : null; radius: BarStyle.radiusSheet }
         GlassSheet {
             id: body
             // the bar's middle tab grown down, or out of the bare edge when the bar is away
-            readonly property real head: BarState.barShown && !BarState.covered ? BarStyle.barHeight : 0     // the tab's part
-            y: BarStyle.strip ? head : 0
+            readonly property real head: !root.under && BarState.barShown && !BarState.covered ? BarStyle.barHeight : 0     // the tab's part
+            y: root.under ? BarStyle.barHeight + BarState.middle.drop + BarStyle.gutter : BarStyle.strip ? head : 0
+            bare: root.under
             color: BarStyle.pouring(win.sheet.p)
+            GlassPane { visible: root.under; anchors.fill: parent; radius: BarStyle.radiusSheet }
             visible: win.sheet.p > 0.001
-            width: win.sheet.width; height: (BarStyle.strip ? 0 : head) + win.sheet.drop
+            width: root.under ? win.sheet.w : win.sheet.width; height: (BarStyle.strip ? 0 : head) + win.sheet.drop
             x: Math.round((win.width - width) / 2)
 
             HoverHandler { id: over; onHoveredChanged: root.held = hovered }
@@ -121,7 +125,7 @@ Scope {
             Item {
                 id: message
                 anchors { fill: parent; topMargin: BarStyle.strip ? 0 : body.head } clip: true
-                opacity: Math.max(0, Math.min(1, (win.sheet.p - 0.35) / 0.5))
+                opacity: Math.min(1, win.sheet.p * 6)
                 NotificationCard {
                     id: card
                     property real pull: 0

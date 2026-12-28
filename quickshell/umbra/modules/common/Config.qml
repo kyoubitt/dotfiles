@@ -272,6 +272,7 @@ Singleton {
                 property string theme: "wallpaper"
                 property string motion: "liquid"           // liquid, quick, off
                 property JsonObject glass: JsonObject {
+                    property string style: "frosted"       // clear, frosted, dark
                     property string tint: "theme"          // theme, clear, black, white, accent
                     property bool blur: true
                     property int rim: 100                  // light on the edge, %
@@ -300,6 +301,7 @@ Singleton {
                     property string folder: ""             // empty: Pictures/Screenshots
                 }
                 property JsonObject today: JsonObject {
+                    property bool calendar: false          // the month and its events, beside the weather
                     property list<string> order: ["calendar", "ring", "weather"]
                     property list<string> facts: ["feels", "wind", "humidity", "rain"]
                 }
