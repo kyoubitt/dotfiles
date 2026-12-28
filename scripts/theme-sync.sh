@@ -381,7 +381,7 @@ set_ini_value() {
       sed -i "/^\\[$section\\]/a $key=$value" "$file"
     fi
   else
-    printf '\\n[%s]\\n%s=%s\\n' "$section" "$key" "$value" >> "$file"
+    printf '\n[%s]\n%s=%s\n' "$section" "$key" "$value" >> "$file"
   fi
 }
 
@@ -615,10 +615,16 @@ update_sddm_theme() {
   local -r sddm_bg_cache="/var/cache/sddm-wallust/background.jpg"
   local -r wallust_colors_file="$HOME/.cache/wallust/colors.json"
 
-  # the astronaut theme's wallust config and the zerd-login theme's config take the same colours
+  # login.followWallpaper = false: the login screen keeps its own picture and colours
+  if [[ "$(jq -r '.login.followWallpaper' "$HOME/.config/umbra-shell/config.json" 2> /dev/null)" == "false" ]]; then
+    log_info "login.followWallpaper is off, leaving the login screen alone"
+    return
+  fi
+
+  # the astronaut theme's wallust config and the umbra-login theme's config take the same colours
   local sddm_confs=()
   local candidate
-  for candidate in "$sddm_conf" "/usr/share/sddm/themes/zerd-login/theme.conf"; do
+  for candidate in "$sddm_conf" "/usr/share/sddm/themes/umbra-login/theme.conf"; do
     [[ -f "$candidate" && -w "$candidate" ]] && sddm_confs+=("$candidate")
   done
   if [[ ${#sddm_confs[@]} -eq 0 ]]; then
@@ -656,7 +662,7 @@ update_sddm_theme() {
   fi
   # the shell's accent (a colour picked in Settings wins over the wallpaper's), so the login screen matches the lock screen
   local accent_pick
-  accent_pick=$(jq -r '.colours.accent // ""' "$HOME/.config/zerda-shell/config.json" 2> /dev/null)
+  accent_pick=$(jq -r '.colours.accent // ""' "$HOME/.config/umbra-shell/config.json" 2> /dev/null)
   [[ "$accent_pick" =~ ^#[0-9A-Fa-f]{6}$ ]] && color4="$accent_pick"
 
   cp "$wallpaper_path" "$sddm_bg_cache"

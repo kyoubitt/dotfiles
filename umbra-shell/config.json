@@ -1,0 +1,112 @@
+{
+  "enabledPanels": [
+    "wBackground",
+    "wStartMenu",
+    "wPolkit",
+    "wNotificationPopup",
+    "wSessionScreen"
+  ],
+  "appearance": {
+    "theme": "auto",
+    "palette": {
+      "type": "auto",
+      "prefer": "less-saturation"
+    },
+    "wallpaperTheming": {
+      "enableAppsAndShell": true,
+      "enableQtApps": true,
+      "enableTerminal": true,
+      "enableVesktop": true,
+      "terminalGenerationProps": {
+        "harmony": 0.6,
+        "harmonizeThreshold": 100,
+        "termFgBoost": 0.35,
+        "forceDarkMode": false
+      }
+    }
+  },
+  "bar": {
+    "weather": {
+      "enable": true,
+      "useUSCS": true,
+      "city": ""
+    }
+  },
+  "bars": {
+    "top": {
+      "enable": true,
+      "height": 36,
+      "margin": 8,
+      "look": "tabs",
+      "statusStyle": "pills",
+      "clockStyle": "classic",
+      "clockShowDate": true,
+      "autoHide": false,
+      "reserve": true,
+      "layoutLeft": [
+        "left",
+        "workspaces",
+        "media"
+      ],
+      "layoutMiddle": [
+        "timedate"
+      ],
+      "layoutRight": [
+        "tray",
+        "weather",
+        "info",
+        "dnd",
+        "wifi",
+        "bt",
+        "vol",
+        "bat"
+      ],
+      "layoutHidden": [
+        "sysmon",
+        "cpuram",
+        "focus",
+        "vis"
+      ],
+      "wifiName": false
+    },
+    "sidebars": {
+      "edgeHover": true,
+      "edgeSide": "both",
+      "expanded": [
+        "notifications"
+      ]
+    }
+  },
+  "dock": {
+    "kind": "iris"
+  },
+  "iris": {
+    "dock": {
+      "enable": true,
+      "edge": "bottom",
+      "iconSize": 44,
+      "launcher": false
+    }
+  },
+  "desktopWidgets": {
+    "lyrics": {
+      "enable": true,
+      "anchor": "topLeft",
+      "mx": 770,
+      "my": 40
+    }
+  },
+  "waffles": {
+    "sideDock": {
+      "enable": false
+    },
+    "background": {
+      "backdrop": {
+        "enable": true
+      }
+    }
+  },
+  "login": {
+    "followWallpaper": true
+  }
+}

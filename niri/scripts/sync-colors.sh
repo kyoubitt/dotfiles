@@ -1,16 +1,22 @@
 #!/bin/bash
-COLOR=$(python3 -c "
-import json
-c=json.load(open('$HOME/.cache/wallust/colors.json'))
-# brighten color4 a bit
-r,g,b=int(c['colors']['color4'][1:3],16),int(c['colors']['color4'][3:5],16),int(c['colors']['color4'][5:7],16)
-r=min(255,int(r*1.3));g=min(255,int(g*1.3));b=min(255,int(b*1.3))
-print(f'#{r:02X}{g:02X}{b:02X}')
-")
-python3 -c "
-f=open('$HOME/.config/niri/config.kdl');c=f.read();f.close()
-import re
-c=re.sub(r'active-color \"#[0-9a-fA-F]+\"',f'active-color \"${COLOR}bb\"',c)
-open('$HOME/.config/niri/config.kdl','w').write(c)
-"
-niri msg action reload-config 2>/dev/null || true
+# Paints niri's focus line with the wallpaper's accent (wallust color4, a bit brighter).
+# Without a valid palette it leaves the config alone: an empty colour makes niri reject the whole file.
+python3 - "$HOME/.cache/wallust/colors.json" "$HOME/.config/niri/config.kdl" << 'EOF' || exit 0
+import json, re, sys
+
+palette, config = sys.argv[1:]
+try:
+    accent = json.load(open(palette))["colors"]["color4"]
+except (OSError, ValueError, KeyError) as e:
+    sys.exit(f"[sync-colors] no usable wallust palette, niri config left alone: {e}")
+if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+    sys.exit(f"[sync-colors] not a colour: {accent!r}, niri config left alone")
+
+rgb = [min(255, int(int(accent[i:i + 2], 16) * 1.3)) for i in (1, 3, 5)]
+colour = "#" + "".join(f"{v:02X}" for v in rgb) + "bb"
+text = open(config).read()
+new = re.sub(r'(?<!in)(active-color) "[^"]*"', rf'\1 "{colour}"', text)
+if new != text:
+    open(config, "w").write(new)
+EOF
+niri msg action load-config-file > /dev/null 2>&1 || true

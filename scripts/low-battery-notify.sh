@@ -1,11 +1,14 @@
 #!/bin/bash
+# BAT0 on most laptops, BAT1 on some
+bat="$(ls -d /sys/class/power_supply/BAT* 2> /dev/null | head -n 1)"
+[[ -n "$bat" ]] || exit 0
 notified_20=0
 notified_10=0
 notified_5=0
 
 while true; do
-  battery_status=$(cat /sys/class/power_supply/BAT1/status 2>/dev/null)
-  battery_level=$(cat /sys/class/power_supply/BAT1/capacity 2>/dev/null)
+  battery_status=$(cat "$bat/status" 2>/dev/null)
+  battery_level=$(cat "$bat/capacity" 2>/dev/null)
 
   if [ "$battery_status" = "Discharging" ]; then
     if [ "$battery_level" -eq 20 ] && [ "$notified_20" -eq 0 ]; then

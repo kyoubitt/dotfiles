@@ -338,13 +338,13 @@ set_ini_value "$GTK3_INI" "gtk-icon-theme-name" "$icon_theme_name"
 set_ini_value "$GTK4_INI" "gtk-theme-name" "$theme_name"
 set_ini_value "$GTK4_INI" "gtk-icon-theme-name" "$icon_theme_name"
 
-# zerda-shell's IconThemeService restores appearance.iconTheme from
+# umbra-shell's IconThemeService restores appearance.iconTheme from
 # config.json into gsettings on every shell config reload (its own
 # "persist across restarts" feature) - if that field is stale, it silently
 # stomps the icon-theme gsettings value straight back over whatever this
 # script just set. Keep it in lockstep so the shell's own restore logic
 # never fights this one.
-SHELL_CONFIG="$HOME/.config/zerda-shell/config.json"
+SHELL_CONFIG="$HOME/.config/umbra-shell/config.json"
 if [[ -f "$SHELL_CONFIG" ]]; then
     jq --arg theme "$icon_theme_name" '.appearance.iconTheme = $theme' "$SHELL_CONFIG" > "$SHELL_CONFIG.tmp" \
         && mv "$SHELL_CONFIG.tmp" "$SHELL_CONFIG"

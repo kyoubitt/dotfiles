@@ -1,5 +1,6 @@
 background-opacity = 0.85
 background-blur = true
-font-family = "Maple Mono Nerd Font"
+font-family = "Maple Mono NF CN"
+font-family = "JetBrainsMono Nerd Font"
 command = /usr/bin/zsh
-config-file = "colors"
+config-file = ?colors

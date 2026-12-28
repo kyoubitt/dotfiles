@@ -1,0 +1,4 @@
+#%PAM-1.0
+# The lock screen's fingerprint check (FingerprintAuth.qml). Only the reader: the password has its own, separate check.
+auth     required  pam_fprintd.so  max-tries=1  timeout=-1
+account  required  pam_permit.so

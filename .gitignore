@@ -44,3 +44,12 @@ temp.md
 *.bak
 *.bak[0-9]*
 *.bak-*
+
+# Generated from the wallpaper (scripts/colors/applycolor.sh)
+ghostty/colors
+
+# Local tooling, caches
+.enola/
+__pycache__/
+*.pyc
+.qmlls.ini

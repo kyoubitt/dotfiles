@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# umbra: talk to Umbra from a terminal or a keybind.
+set -u
+
+usage() {
+  cat << 'EOF'
+umbra <command>
+
+  lock                 lock the screen
+  power                power menu
+  left | right         side panels
+  menu                 app launcher
+  settings             settings window
+  fingerprint          set up the fingerprint reader
+  popup <name>         today, media, volume, network, battery, sysmon, system
+  wallpaper [file]     pick a wallpaper, or set this one (colours follow everywhere)
+  random               a random wallpaper
+  restart              restart the shell
+  log                  the shell's log
+  doctor               check that everything the shell needs is there
+  ipc <target> <fn>    anything else (umbra ipc show lists it all)
+EOF
+}
+
+# The shell of this session: a second one (a nested test session) has another WAYLAND_DISPLAY.
+shell_pid() {
+  local pid
+  for pid in $(pgrep -u "$(id -u)" -f '^(/usr/bin/)?(qs|quickshell) (.* )?-c (umbra|carthic|zerd)( |$)'); do
+    if [[ -z "${WAYLAND_DISPLAY:-}" ]] || tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; then
+      echo "$pid"
+      return 0
+    fi
+  done
+  return 1
+}
+
+call() {
+  local pid
+  if ! pid="$(shell_pid)"; then
+    echo "Umbra is not running. Start it with: umbra restart" >&2
+    return 1
+  fi
+  qs ipc --pid "$pid" call "$@"
+}
+
+doctor() {
+  local bad=0 item conf="${XDG_CONFIG_HOME:-$HOME/.config}" state="${XDG_STATE_HOME:-$HOME/.local/state}"
+  ok() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+  no() { printf '  \033[31m✗\033[0m %s\n      %s\n' "$1" "$2"; bad=1; }
+
+  echo "Shell"
+  if [[ "$(pacman -Qq 2> /dev/null | grep -xE 'quickshell|noctalia-qs')" == quickshell ]]; then ok "quickshell is the real package"
+  else no "quickshell is missing or replaced by noctalia-qs" "run install.sh --update"; fi
+  if shell_pid > /dev/null; then ok "running"; else no "not running" "umbra restart"; fi
+  if item="$(shell_pid)"; then
+    # without /usr/share the launcher is empty and icons are missing
+    if tr '\0' '\n' < "/proc/$item/environ" 2> /dev/null | grep -E '^XDG_DATA_DIRS=.*(=|:)/usr/share/?(:|$)' > /dev/null ||
+      ! tr '\0' '\n' < "/proc/$item/environ" 2> /dev/null | grep -q '^XDG_DATA_DIRS='; then ok "finds your apps"
+    else no "can't find your apps (XDG_DATA_DIRS lacks /usr/share)" "umbra restart"; fi
+  fi
+  if jq -e . "$conf/umbra-shell/config.json" > /dev/null 2>&1; then ok "settings file"; else no "settings file missing or broken" "run install.sh --update"; fi
+
+  echo "Programs"
+  for item in niri awww wallust matugen jq swayidle wlsunset cliphist wl-copy cava playerctl brightnessctl notify-send; do
+    if command -v "$item" > /dev/null; then ok "$item"; else no "$item" "run install.sh --update"; fi
+  done
+  if python3 -c 'import materialyoucolor, PIL, numpy' 2> /dev/null; then ok "python colour libraries"; else no "python colour libraries" "run install.sh --update"; fi
+
+  echo "Colours"
+  for item in "$HOME/.cache/wallust/colors.json" "$state/quickshell/user/generated/colors.json" "$conf/ghostty/colors"; do
+    if [[ -s "$item" ]]; then ok "${item/#$HOME/\~}"; else no "${item/#$HOME/\~}" "pick a wallpaper: umbra wallpaper"; fi
+  done
+
+  echo "Session"
+  if niri validate > /dev/null 2>&1; then ok "niri config is valid"; else no "niri config has errors" "niri validate"; fi
+  if grep -qsx 'Current=umbra-login' /etc/sddm.conf.d/theme.conf; then ok "login screen"; else no "login screen is another theme" "run install.sh --update"; fi
+  if [[ -w /var/cache/sddm-wallust ]]; then ok "login screen can follow the wallpaper"; else no "login screen can't follow the wallpaper" "run install.sh --update"; fi
+  return "$bad"
+}
+
+fingerprint() {
+  local user finger="${1:-right-index-finger}"
+  user="$(id -un)"
+  if ! command -v fprintd-enroll > /dev/null; then
+    echo "fprintd is not installed. Run install.sh --update, or: sudo pacman -S fprintd" >&2
+    return 1
+  fi
+  if ! fprintd-list "$user" > /dev/null 2>&1; then
+    echo "No fingerprint reader found (or it is busy)." >&2
+    return 1
+  fi
+  echo "Touch the reader again and again with your ${finger//-/ } until it says it is done."
+  fprintd-enroll -f "$finger" "$user" || { echo "That did not work. Try again: umbra fingerprint" >&2; return 1; }
+  echo
+  echo "Now one touch to test it."
+  if fprintd-verify -f "$finger" "$user" | tee /dev/stderr | grep -q verify-match; then
+    echo "It works. The lock screen takes your finger from the next lock on, and your password still works too."
+  else
+    echo "It was saved, but this touch did not match. Test again with: fprintd-verify" >&2
+    return 1
+  fi
+}
+
+case "${1:-help}" in
+  lock) call lockScreen lock ;;
+  power) call sessionScreen toggle ;;
+  left | right) call sidebars toggle "$1" ;;
+  menu) call search toggle ;;
+  settings) call settings open ;;
+  fingerprint)
+    # the page in Settings; in the terminal when the shell is not running or a finger is named
+    if [[ -z "${2:-}" ]] && shell_pid > /dev/null; then call settings page Fingerprint; else fingerprint "${2:-}"; fi ;;
+  popup) call barpopup open "${2:?which popup? today, media, volume, network, battery, sysmon, system}" ;;
+  wallpaper)
+    if [[ -n "${2:-}" ]]; then
+      exec bash "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/umbra/scripts/colors/switchwall.sh" --image "$(realpath -- "$2")"
+    fi
+    call wallpaper toggle ;;
+  random) call wallpaper random ;;
+  restart) exec "${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/shell.sh" restart ;;
+  log) exec "${PAGER:-less}" "$HOME/.cache/quickshell-umbra.log" ;;
+  doctor) doctor ;;
+  ipc)
+    shift
+    if [[ "${1:-show}" == show ]]; then qs ipc --pid "$(shell_pid)" show; else call "$@"; fi ;;
+  help | -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

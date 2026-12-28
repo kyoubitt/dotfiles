@@ -199,6 +199,7 @@ fish_add_path $GOPATH/bin $CARGO_HOME/bin ~/.npm-global/bin
 if status is-interactive
     fastfetch
 end
+set -q XDG_DATA_DIRS; or set -gx XDG_DATA_DIRS /usr/local/share /usr/share
 set -gx XDG_DATA_DIRS $XDG_DATA_DIRS /var/lib/flatpak/exports/share $HOME/.local/share/flatpak/exports/share
 alias lowy "java -Djava.awt.headless=false -Dsun.java2d.xrender=true -jar ~/LowYSwampHut/build/libs/LowYSwampHutForFixedSeedGUI-1.3.2.jar"
 alias witch "xwayland-satellite & sleep 2 && DISPLAY=:2 _JAVA_AWT_WM_NONREPARENTING=1 java -Djava.awt.headless=false -Dsun.java2d.xrender=true -jar ~/LowYSwampHut/build/libs/LowYSwampHutForFixedSeedGUI-1.3.2.jar"
@@ -208,4 +209,4 @@ alias carpetserver='tmux attach -t carpetserver; or tmux new -s carpetserver -c 
 
 
 # Added by Antigravity CLI installer
-set -gx PATH "/home/zerda/.local/bin" $PATH
+set -gx PATH "$HOME/.local/bin" $PATH

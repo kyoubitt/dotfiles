@@ -4,4 +4,4 @@ color_space = "lab"
 palette = "dark"
 check_contrast = true
 [templates]
-firefox = { src = "ff-colors.css", dst = "/home/zerda/.dotfiles-zerda/firefox/chrome/colors-ff.css" }
+firefox = { src = "ff-colors.css", dst = "~/.config/firefox/chrome/colors-ff.css" }

@@ -208,7 +208,7 @@ for p in "$GOPATH/bin" "$CARGO_HOME/bin" "$HOME/.npm-global/bin"; do
         export PATH="$PATH:$p"
     fi
 done
-export XDG_DATA_DIRS="$XDG_DATA_DIRS:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
 
 # Auto-run fastfetch on terminal start
 if [[ -o interactive ]]; then

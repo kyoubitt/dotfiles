@@ -1,5 +1,5 @@
 format = """\
-[](fg:#629082)[ $username ](bg:#629082 fg:#000205)[ $directory ](bg:#BE8588 fg:#000205)[  ](bg:#C7CCD6 fg:#629082)[ $time ](bg:#999B9E fg:#EBEDF1)[](fg:#999B9E)
+[PLEFT](fg:#CA8B4F)[ $username ](bg:#CA8B4F fg:#000000)[ $directory ](bg:#999F8C fg:#000000)[ ARCH ](bg:#E5CCA8 fg:#CA8B4F)[ $time ](bg:#A39B8E fg:#F6EDE1)[PRIGHT](fg:#A39B8E)
 $line_break\
 $character
 """
@@ -8,7 +8,7 @@ add_newline = false
 
 [directory]
 format = "[$path]($style)[$read_only]($read_only_style)"
-style = "bg:#BE8588 fg:#000205"
+style = "bg:#999F8C fg:#000000"
 read_only = "󰌾 "
 truncation_length = 1
 fish_style_pwd_dir_length = 1
@@ -21,22 +21,22 @@ vimcmd_symbol = "[](bold white)"
 
 [username]
 format = "[$user]($style)"
-style_user = "bg:#629082 fg:#000205"
-style_root = "bg:#629082 fg:#000205"
+style_user = "bg:#CA8B4F fg:#000000"
+style_root = "bg:#CA8B4F fg:#000000"
 disabled = false
 show_always = true
 
 [hostname]
 ssh_only = true
 format = "[$hostname ]($style)"
-style = "bg:#557882 fg:#000205"
+style = "bg:#827171 fg:#000000"
 disabled = false
 
 [time]
 disabled = false
 time_format = "%R"
 format = "[$time]($style)"
-style = "bg:#999B9E fg:#EBEDF1"
+style = "bg:#A39B8E fg:#F6EDE1"
 use_12hr = true
 
 [aws]

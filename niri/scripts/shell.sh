@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Start or restart Umbra in this session. Usage: shell.sh [start|restart]
+set -u
+log="$HOME/.cache/quickshell-umbra.log"
+
+pids() { # the shell's processes in this Wayland session, under this name or an old one
+  local pid
+  for pid in $(pgrep -u "$(id -u)" -f '^(/usr/bin/)?(qs|quickshell) (.* )?-c (umbra|carthic|zerd)( |$)'); do
+    tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -qx "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" && echo "$pid"
+  done
+}
+
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+  echo "No Wayland session here. The shell starts by itself when you log in to niri." >&2
+  exit 1
+fi
+
+if [[ "${1:-start}" == restart ]]; then
+  for pid in $(pids); do kill "$pid" 2> /dev/null; done
+  for _ in {1..30}; do [[ -z "$(pids)" ]] && break; sleep 0.1; done
+  for pid in $(pids); do kill -9 "$pid" 2> /dev/null; done
+elif [[ -n "$(pids)" ]]; then
+  exit 0
+fi
+
+# Without /usr/share in here the shell finds no apps and no icons. A terminal can carry a broken value for days, so the
+# list is put right at every start: the system's folders always, empty and repeated entries never.
+data_dirs() {
+  local dir out=""
+  local IFS=:
+  for dir in ${XDG_DATA_DIRS:-} /usr/local/share /usr/share; do
+    [[ -n "$dir" && ":$out:" != *":$dir:"* ]] && out+="${out:+:}$dir"
+  done
+  printf '%s' "$out"
+}
+XDG_DATA_DIRS="$(data_dirs)"
+export XDG_DATA_DIRS
+
+mkdir -p "$HOME/.cache"
+# MALLOC_*: fewer allocator arenas and earlier trimming, about 50 MB less memory.
+# QML_DISABLE_DISK_CACHE: the compiled-QML cache can serve old code after an edit.
+# ulimit -c: allow core dumps (coredumpctl), and log how the shell exited, to find random crashes.
+export MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 QML_DISABLE_DISK_CACHE=1
+[[ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json __GLX_VENDOR_LIBRARY_NAME=mesa
+setsid bash -c 'ulimit -c unlimited
+  qs -c umbra > "$1" 2>&1
+  echo "$(date "+%F %T") qs exited with status $? (128+N = signal N)" >> "$HOME/.cache/quickshell-exit.log"' _ "$log" < /dev/null > /dev/null 2>&1 &
