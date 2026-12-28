@@ -8,7 +8,7 @@ readonly CONFIG_DIR="$HOME/.config"
 readonly STAMP="$(date +%Y%m%d_%H%M%S)"
 readonly BACKUP_DIR="$HOME/.config_backup_$STAMP"
 readonly LOG_FILE="$HOME/.cache/umbra-install-$STAMP.log"
-readonly DEFAULT_WALLPAPER="$HOME/Pictures/Wallpapers/Colours/Pink/wallhaven-k8k3km.jpg"
+readonly DEFAULT_WALLPAPER="$HOME/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg"
 
 # Work from the checkout this script is in. Without one (curl | bash) the repo is cloned here:
 DOTDIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2> /dev/null && pwd || true)"
@@ -28,11 +28,11 @@ readonly EXTRA=(
   fastfetch ghostty kitty starship fish thunar zathura zathura-pdf-mupdf
   polkit-gnome gnome-keyring libsecret networkmanager libnotify
   ffmpeg imagemagick libvips unzip bc curl eza dust mission-center minizip
-  hyprpicker grim slurp satty wf-recorder wl-clipboard cliphist ydotool
+  hyprpicker grim slurp wf-recorder wl-clipboard cliphist ydotool
   wireplumber pavucontrol brightnessctl cava playerctl
   swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-  qt5-wayland qt5ct qt6ct kvantum
+  qt6ct kvantum
   inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
   maplemono-nf-cn ttf-roboto-flex ttf-gabarito-git ttf-google-sans-flex-variable
 )
@@ -43,7 +43,7 @@ readonly CONFIG_FOLDERS=(niri quickshell fish zsh fastfetch ghostty starship zat
 # Single files: apps keep their own state next to these.
 readonly CONFIG_FILES=(
   gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-4.0/settings.ini gtk-4.0/gtk.css
-  qt5ct/qt5ct.conf qt6ct/qt6ct.conf fontconfig/fonts.conf
+  qt6ct/qt6ct.conf fontconfig/fonts.conf
 )
 
 # ---------- options ----------
@@ -112,7 +112,12 @@ preflight() {
   [[ "$free" -ge 6000 ]] || warn "Only $free MB free, building packages may run out of space"
 
   printf '  Your password is needed for packages and the login screen.\n'
-  sudo -v || die "sudo did not accept you."
+  if ! sudo -v; then
+    # three wrong passwords lock the account for ten minutes, and then the right one is refused as well
+    [[ "$(LC_ALL=C faillock --user "$(id -un)" 2> /dev/null | grep -c ' V$')" -lt 3 ]] ||
+      die "Your account is locked for a few minutes after too many wrong passwords. The right one is refused until then: wait ten minutes and run this again."
+    die "sudo did not accept you."
+  fi
   (while kill -0 $$ 2> /dev/null; do sudo -n true 2> /dev/null; sleep 45; done) &
   SUDO_PID=$!
   ok "$(. /etc/os-release && echo "$NAME"), $((free / 1024)) GB free"
