@@ -71,7 +71,7 @@ Singleton {
     readonly property var outputs: {
         let arr = [];
         for (const n of root.pipewireNodes()) {
-            if (!n.isStream && n.isSink && n.audio) arr.push(n);
+            if (!n.isStream && n.isSink && n.audio && n.name !== "umbra_equalizer") arr.push(n);   // our filter is not a place to play
         }
         return AudioCache.updateOutputs(arr);
     }

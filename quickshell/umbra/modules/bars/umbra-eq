@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# The equaliser's engine: a PipeWire filter with ten bands, balance, mono and channel swap, run as its own small process.
+# It is a "smart filter": WirePlumber puts it in front of whatever output is in use, so picking another output, plugging
+# in headphones and the volume keys all go on working, and when it stops the sound simply goes straight through again.
+#   umbra-eq start | stop | set <pre> <g1..g10> <left> <right> <mono 0|1> <swap 0|1>
+set -u
+RUN="${XDG_RUNTIME_DIR:-/tmp}/umbra-eq"; CONF="$RUN/filter.conf"; PIDF="$RUN/pid"; NODE=umbra_equalizer
+mkdir -p "$RUN"
+
+mine() { local p; p=$(cat "$PIDF" 2>/dev/null) && [[ "$p" =~ ^[0-9]+$ ]] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -qF "$CONF" && echo "$p"; }
+
+there() { pw-cli info "$NODE" 2>/dev/null | grep -q id:; }
+
+conf() {
+    local freqs=(31 63 125 250 500 1000 2000 4000 8000 16000) i ch nodes="" links=""
+    for ch in L R; do
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+            nodes+="{ type = builtin name = eq${ch}_$i label = bq_peaking control = { Freq = ${freqs[i-1]} Q = 1.0 Gain = 0.0 } }"$'\n'
+            [ "$i" -gt 1 ] && links+="{ output = \"eq${ch}_$((i-1)):Out\" input = \"eq${ch}_$i:In\" }"$'\n'
+        done
+        nodes+="{ type = builtin name = pre$ch label = linear control = { Mult = 1.0 Add = 0.0 } }"$'\n'
+        links+="{ output = \"pre$ch:Out\" input = \"eq${ch}_1:In\" } { output = \"eq${ch}_10:Out\" input = \"mixL:In $([ $ch = L ] && echo 1 || echo 2)\" } { output = \"eq${ch}_10:Out\" input = \"mixR:In $([ $ch = L ] && echo 1 || echo 2)\" }"$'\n'
+    done
+    cat > "$CONF" <<C
+context.properties = { log.level = 0 }
+context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
+context.modules = [
+    { name = libpipewire-module-rt args = { nice.level = -11 } flags = [ ifexists nofail ] }
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-filter-chain args = {
+        node.description = "Equaliser" media.name = "Equaliser"
+        filter.graph = {
+            nodes = [ $nodes
+                { type = builtin name = mixL label = mixer control = { "Gain 1" = 1.0 "Gain 2" = 0.0 } }
+                { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.0 "Gain 2" = 1.0 } } ]
+            links = [ $links ]
+            inputs = [ "preL:In" "preR:In" ] outputs = [ "mixL:Out" "mixR:Out" ]
+        }
+        audio.channels = 2 audio.position = [ FL FR ]
+        capture.props = { node.name = "$NODE" media.class = Audio/Sink node.group = "umbra-audio" filter.smart = true filter.smart.name = "umbra-equaliser" }
+        playback.props = { node.name = "${NODE}_out" node.passive = true node.group = "umbra-audio" filter.smart = true filter.smart.name = "umbra-equaliser" }
+    } } ]
+C
+}
+
+case "${1:-}" in
+start)
+    p=$(mine)
+    if [ -n "$p" ]; then
+        there && exit 0
+        kill "$p"                       # the sound server was restarted under it: a new one takes its place
+    fi
+    conf; setsid pipewire -c "$CONF" > "$RUN/log" 2>&1 < /dev/null &
+    echo $! > "$PIDF"
+    for _ in $(seq 40); do there && exit 0; sleep 0.05; done
+    exit 1 ;;
+stop) p=$(mine) && [ -n "$p" ] && kill "$p"; rm -f "$PIDF"; exit 0 ;;
+set)
+    shift; [ $# -eq 15 ] || exit 2
+    for v in "$@"; do [[ "$v" =~ ^-?[0-9]+([.][0-9]+)?$ ]] || exit 2; done
+    # always with decimals: PipeWire takes "6" for a whole number and ignores it
+    export LC_ALL=C; mapfile -t v < <(printf '%.4f\n' "$@"); set -- "${v[@]}"
+    pre=$1; g=("${@:2:10}"); l=${12}; r=${13}; p=""
+    for i in 1 2 3 4 5 6 7 8 9 10; do p+=" \"eqL_$i:Gain\" ${g[i-1]} \"eqR_$i:Gain\" ${g[i-1]}"; done
+    p+=" \"preL:Mult\" $pre \"preR:Mult\" $pre"
+    # what of the left (1) and right (2) channel reaches each side; balance turns one side down
+    read -r a b c d < <(awk -v l="$l" -v r="$r" -v m="${14}" -v s="${15}" 'BEGIN { if (m > 0) printf "%.4f %.4f %.4f %.4f", .5*l, .5*l, .5*r, .5*r; else if (s > 0) printf "0.0 %.4f %.4f 0.0", l, r; else printf "%.4f 0.0 0.0 %.4f", l, r }')
+    p+=" \"mixL:Gain 1\" $a \"mixL:Gain 2\" $b \"mixR:Gain 1\" $c \"mixR:Gain 2\" $d"
+    pw-cli set-param "$NODE" Props "{ params = [ $p ] }" > /dev/null ;;
+*) echo "usage: umbra-eq start | stop | set <pre> <g1..g10> <left> <right> <mono> <swap>" >&2; exit 2 ;;
+esac

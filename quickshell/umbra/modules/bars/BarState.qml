@@ -24,10 +24,22 @@ Singleton {
     property bool barShown: true
     // The last thing used here was a finger; and whether this computer has a touchscreen at all (a direct input device).
     property bool touch: false
+    // the volume pill and the dock share the bottom edge: the dock makes room, unless it is in use
+    property bool pillLow: false
+    property bool pillRaised: false     // the pill stands on the dock, where the names of the apps would be
+    property real dockHeld: 0           // how high the dock stands while the pointer is on it
     property double touchedAt: 0
     function touched(): void { touch = true; touchedAt = Date.now() }
     property bool hasTouch: false
     property Process touchLook: Process { running: true; command: ["grep", "-qx", "B: PROP=2", "/proc/bus/input/devices"]; onExited: code => hasTouch = code === 0 }
+    // When a panel last scrolled (Roll waits for that), and whether the touchpad scrolls the natural way round.
+    property double scrolledAt: 0
+    property bool naturalScroll: false
+    property FileView niriConf: FileView {
+        path: Quickshell.env("HOME") + "/.config/niri/config.kdl"; watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: naturalScroll = /touchpad\s*\{[^}]*^\s*natural-scroll\s*(true)?\s*$/m.test(text().replace(/\/\/.*$/gm, ""))
+    }
     // The one hover label allowed on screen (see BarTip).
     property string tipOwner: ""
     // A click that opens a panel or popup takes the pointer away from the bar without a "leave",
@@ -47,6 +59,7 @@ Singleton {
         property real w: 0
         property real h: 0
         property real rest: 0            // the closed tab's own width
+        property color light: "transparent"     // on the tab, carried on by the popup's glass
         // width runs a little ahead of the drop, like something poured: both pass the mark slightly and settle
         property real p: open ? 1 : 0
         property real q: open ? 1 : 0
@@ -67,23 +80,12 @@ Singleton {
     readonly property string litItem: {
         const k = openPopup?.kind ?? ""
         if (k === "network") return openPopup.tab === "bt" ? "bt" : "wifi"
-        return ({ today: "timedate", media: "media", volume: "vol", battery: "bat", notifications: "dnd" })[k] ?? ""
+        return ({ today: "timedate", media: "media", volume: "vol", battery: "bat", notifications: "dnd", clipboard: "clip" })[k] ?? ""
     }
     // The widget board (arrange desktop cards) is open.
     property bool board: false
     // The bar editor shows its own live copy of the bar, so the real one steps out of sight meanwhile.
     property bool editingBar: false
-    // Bumped to ask the quick panel's clipboard section to take the cursor (Mod+V).
-    property int clipboardRequest: 0
-    function openClipboard(): void {
-        GlobalStates.barPopup = null
-        pinned = true
-        sidebar = "left"
-        const open = Config.options?.bars?.sidebars?.expanded ?? []
-        if (!open.includes("clipboard")) Config.options.bars.sidebars.expanded = open.concat(["clipboard"])
-        clipboardRequest++
-    }
-    function toggleClipboard(): void { if (sidebar === "left") closeAll(); else openClipboard() }
     function openBoard(): void { closeAll(); GlobalStates.settingsOpen = false; board = true }
     function toggleBoard(): void { if (board) board = false; else openBoard() }
     function toggleSidebar(side: string): void {

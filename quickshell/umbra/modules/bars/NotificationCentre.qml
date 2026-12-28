@@ -8,22 +8,32 @@ Item {
     id: root
 
     readonly property int pad: 18
-    readonly property real contentHeight: Math.min(640, 62 + (list.count === 0 ? 150 : list.contentHeight + pad))
+    property bool rules: false                 // the gear: which app may do what
+    readonly property real contentHeight: rules ? Math.min(640, 62 + ruleBox.contentHeight + pad) : Math.min(640, 62 + (list.count === 0 ? 150 : list.contentHeight + pad))
     Component.onCompleted: { Notifications.ensureInitialized(); Notifications.markAllRead() }
 
-    BarText { x: root.pad + 4; y: 18; text: "Notifications"; font.pixelSize: BarStyle.px(17); font.weight: Font.DemiBold }
+    BarText { x: root.pad + 4; y: 18; text: root.rules ? "Who may interrupt" : "Messages"; font.pixelSize: BarStyle.px(17); font.weight: Font.DemiBold }
     Row {
         anchors { right: parent.right; rightMargin: root.pad - 4 } y: 14; spacing: 4
         BarButton {
-            visible: list.count > 0; tone: "plain"; width: clearText.implicitWidth + 24; height: 34; radius: 17
+            visible: list.count > 0 && !root.rules; tone: "plain"; width: clearText.implicitWidth + 24; height: 34; radius: 17
             BarText { id: clearText; anchors.centerIn: parent; text: "Clear all"; color: BarStyle.subtext }
             onTapped: Notifications.discardAllNotifications()
         }
+        PanelButton { size: 34; radius: 17; tone: "plain"; icon: root.rules ? "arrow_back" : "tune"; tip: root.rules ? "Back" : "Which apps may interrupt"; onTapped: root.rules = !root.rules }
         PanelButton { size: 34; radius: 17; toggled: Notifications.silent; icon: Notifications.silent ? "notifications_off" : "notifications"; tip: Notifications.silent ? "Muted. Click to hear them again" : "Mute"; onTapped: Notifications.toggleSilent() }
     }
 
+    Flickable {
+        id: ruleBox
+        visible: root.rules
+        x: root.pad; y: 62; width: parent.width - 2 * root.pad; height: parent.height - y
+        contentHeight: ruleList.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+        NotifRulesSection { id: ruleList; width: parent.width }
+    }
     ListView {
         id: list
+        visible: !root.rules
         x: root.pad; y: 62; width: parent.width - 2 * root.pad; height: parent.height - y
         clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds; bottomMargin: root.pad
         model: ScriptModel { values: { Notifications.revision; return [...Notifications.list].reverse() } }
@@ -63,7 +73,7 @@ Item {
     }
 
     Column {
-        visible: list.count === 0
+        visible: list.count === 0 && !root.rules
         anchors.horizontalCenter: parent.horizontalCenter; y: 84; spacing: 8
         BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: Notifications.silent ? "notifications_off" : "notifications"; size: 30; color: BarStyle.faint }
         BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Notifications.silent ? "Muted" : "Nothing new"; color: BarStyle.subtext }

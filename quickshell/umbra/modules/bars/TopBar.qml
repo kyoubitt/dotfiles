@@ -33,6 +33,8 @@ Scope {
     SettingsWindow {}
     WidgetBoard {}
     BarEditor {}
+    // the equaliser goes on by itself after a login, not only once its panel has been opened
+    readonly property bool equaliser: Equaliser.on
     LazyLoader { active: Config.ready && !["corner", "waffle"].includes(Config.options?.bars?.notifications?.engine ?? "bar"); component: NotificationIsland {} }
     LazyLoader { active: Config.ready && Config.options?.bars?.notifications?.engine === "corner"; component: INiRNotif.NotificationPopup {} }
     NotifRuleSweep {}
@@ -105,12 +107,16 @@ Scope {
             readonly property bool shown: !autoHide || pointerOn || top.forced || GlobalStates.barPopup !== null || (BarState.sidebar !== "" && !win.mixedFullscreen)
 
             // Which block sits in which tab (Settings > Bar). A block in no list goes to its usual place.
-            readonly property var defaultSide: ({ left: "left", workspaces: "left", media: "left", timedate: "middle", sysmon: "right", cpuram: "right", info: "right", tray: "right", dnd: "right", wifi: "right", bt: "right", vol: "right", bat: "right", focus: "hidden", vis: "hidden" })
+            readonly property var defaultSide: ({ left: "left", workspaces: "left", media: "left", timedate: "middle", sysmon: "right", cpuram: "right", info: "right", tray: "right", dnd: "right", clip: "right", wifi: "right", bt: "right", vol: "right", bat: "right", focus: "hidden", vis: "hidden" })
             readonly property var layout: {
                 const l = { left: [].concat(options.layoutLeft ?? []), middle: [].concat(options.layoutMiddle ?? []), right: [].concat(options.layoutRight ?? []), hidden: [].concat(options.layoutHidden ?? []) }
                 const seen = {}
                 for (const k in l) for (const id of l[k]) seen[id] = true
-                for (const id in win.defaultSide) if (!seen[id]) l[win.defaultSide[id]].push(id)
+                for (const id in win.defaultSide) if (!seen[id]) {
+                    // the clipboard is newer than most saved bars: it goes beside the bell, wherever that is
+                    const by = id === "clip" ? Object.keys(l).find(k => k !== "hidden" && l[k].includes("dnd")) : null
+                    if (by) l[by].splice(l[by].indexOf("dnd") + 1, 0, id); else l[win.defaultSide[id]].push(id)
+                }
                 for (const k in l) l[k] = l[k].filter(id => id in win.defaultSide)
                 return l
             }
@@ -138,16 +144,17 @@ Scope {
                     radius: Math.min(BarStyle.radiusSheet, height / 2)
                     readonly property real p: tab.primary ? tab.grown.p : 0
                     color: BarStyle.pouring(p)
+                    glow: glow.light; glowDeep: win.barHeight
                     after: tab.primary && p > 0.001 ? tab.grown.drop : 0
                     cornerStart: tab.side === "left"; cornerEnd: tab.side === "right"
                 }
-                BarGlow { id: glow; height: win.barHeight }
+                BarGlow { id: glow; height: win.barHeight; onLightChanged: if (tab.primary) tab.sheet.light = light }
                 Row {
                     id: row
                     x: tab.side === "left" ? 6 : tab.side === "right" ? tab.width - width - 6 : Math.round((tab.width - width) / 2)
                     Repeater {
                         model: win.layout[tab.side]
-                        delegate: BarBlock { required property string modelData; blockId: modelData; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow }
+                        delegate: BarBlock { required property string modelData; blockId: modelData; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow; alone: win.layout[tab.side].length === 1 }
                     }
                 }
                 HoverHandler { onHoveredChanged: hovered ? win.enter() : win.leave() }

@@ -25,6 +25,9 @@ Scope {
     property real value: -1          // 0..1 draws a bar; -1 = text only
     property string text: ""
     property bool shown: false
+    property real lift: 0            // the dock is in use: the pill stands on top of it
+    Binding { target: BarState; property: "pillLow"; value: root.shown && root.position !== "top" && root.lift === 0 }
+    Binding { target: BarState; property: "pillRaised"; value: root.shown && root.lift > 0 }
     property bool warm: false        // quiet for the first moments, while services report their state
 
     // Nothing is shown while the user is already looking at a slider or the screen is covered.
@@ -36,6 +39,7 @@ Scope {
     function show(icon: string, label: string, value: real, text: string): void {
         if (!root.enabled || !root.warm || root.quiet) return
         root.icon = icon; root.label = label; root.value = value; root.text = text
+        if (!root.shown) root.lift = root.position === "top" ? 0 : BarState.dockHeld
         root.shown = true
         hide.restart()
     }
@@ -104,13 +108,16 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             implicitWidth: 380
-            implicitHeight: 76
+            implicitHeight: 76 + root.lift
             anchors { top: root.position === "top"; bottom: root.position !== "top" }
             WlrLayershell.namespace: "quickshell:umbra-osd"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region {}
-            BackgroundEffect.blurRegion: SheetBlur { sheet: pill }
+            BackgroundEffect.blurRegion: Region {
+                SheetBlur { sheet: pill; on: pill.visible && !pill.bare }
+                Region { item: BarStyle.blur && pill.visible && pill.bare ? pill : null; radius: Math.min(pill.height / 2, BarStyle.radiusSheet) }
+            }
 
             // rises out of the edge and sinks back into it; the content rides along
             GlassSheet {
@@ -121,9 +128,12 @@ Scope {
                 readonly property bool atTop: root.position === "top"
                 edge: atTop ? "top" : "bottom"
                 width: bar ? 264 : Math.max(150, line.implicitWidth + 66)
-                height: 50 * out
+                height: bare ? 50 : 50 * out
+                opacity: bare ? out : 1        // off the edge it fades instead of rising
                 x: Math.round((parent.width - width) / 2)
-                y: atTop ? 0 : parent.height - height
+                y: atTop ? 0 : parent.height - height - root.lift
+                bare: root.lift > 0
+                GlassPane { anchors.fill: parent; visible: pill.bare; radius: Math.min(height / 2, BarStyle.radiusSheet) }
                 visible: out > 0.01
                 Behavior on width { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }
 

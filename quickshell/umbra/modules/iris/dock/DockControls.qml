@@ -6,6 +6,7 @@ import Quickshell.Bluetooth
 import qs.services
 import qs.modules.common
 import qs.modules.iris.style
+import qs.modules.bars
 
 // Quick controls next to a dock, as on the old side dock: brightness and
 // volume rings (click cycles presets, wheel steps, right click on volume
@@ -96,9 +97,10 @@ Row {
         id: brightness
         Ring {
             icon: "brightness_6"
-            value: root.monitor?.brightness ?? 0
+            value: lightRoll.shown
+            Roll { id: lightRoll; value: root.monitor?.brightness ?? 0; from: 0.05; onMoved: v => root.monitor?.setBrightness(v) }
             onClicked: if (root.monitor) root.monitor.setBrightness(root.nextPreset(root.brightnessPresets, root.monitor.brightness))
-            onWheel: event => event.angleDelta.y > 0 ? Brightness.increaseBrightness() : Brightness.decreaseBrightness()
+            onWheel: event => lightRoll.wheel(event)
         }
     }
     Component {
@@ -106,13 +108,14 @@ Row {
         Ring {
             readonly property bool muted: Audio.sink?.audio?.muted ?? false
             icon: muted || Audio.value <= 0 ? "volume_off" : "volume_up"
-            value: muted ? 0 : Math.min(1, Audio.value)
+            value: muted ? 0 : Math.min(1, soundRoll.shown)
+            Roll { id: soundRoll; value: Audio.value; onMoved: v => { if (v > 0 && muted) Audio.sink.audio.muted = false; Audio.setSinkVolume(v) } }
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton) { Audio.toggleMute(); return }
                 if (muted) Audio.sink.audio.muted = false
                 Audio.setSinkVolume(root.nextPreset(root.volumePresets, Audio.value))
             }
-            onWheel: event => event.angleDelta.y > 0 ? Audio.incrementVolume() : Audio.decrementVolume()
+            onWheel: event => soundRoll.wheel(event)
         }
     }
     Component {

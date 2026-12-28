@@ -76,10 +76,7 @@ apply_gtk_kde() {
 
 # Ghostty reads a static "colors" config file (config-file = "colors"), not
 # OSC escape sequences, so unlike apply_term() this has to write a file
-# rather than inject into open ptys. Sourced from the same
-# material_colors.scss the bar uses (term0-15 harmonized terminal palette),
-# not wallust, so ghostty visually matches the bar/app launcher instead of
-# drifting off on its own separate color-extraction algorithm.
+# rather than inject into open ptys. The sixteen colours are wallust's (palette.py fill).
 apply_ghostty() {
   local scss_file="$STATE_DIR/user/generated/material_colors.scss"
   if [ ! -f "$scss_file" ]; then
@@ -178,8 +175,5 @@ fi
 wait "${apply_pids[@]}" 2>/dev/null
 notify-send "Theme" "Synced with wallpaper" -a "Theme Manager" -i "preferences-desktop-theme" -t 1500 2>/dev/null &
 
-# Sync starship with wallust colors
-if command -v wallust >/dev/null 2>&1; then
-    wallust apply 2>/dev/null &
-    ~/.config/wallust/fix-starship-glyphs.sh
-fi
+# wallust wrote the prompt's colours; its template cannot hold the round ends and the Arch logo
+~/.config/wallust/fix-starship-glyphs.sh

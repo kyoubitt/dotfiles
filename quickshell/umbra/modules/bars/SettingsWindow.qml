@@ -18,6 +18,7 @@ import "../settings/SettingsSearch.js" as Search
 // `ipc call settings toggle|open|close|page <name>`.
 Scope {
     id: root
+    readonly property string theme: Themes.current      // kept awake: it passes a picked accent on to the apps
 
     property bool open: false
     property int page: 0
@@ -177,13 +178,16 @@ Scope {
                     x: 10; y: 10
                     width: 222; height: parent.height - 20; radius: BarStyle.radiusLarge
                     color: BarStyle.card
+                    // every icon stands on the first line, every word starts on the second
+                    readonly property int iconLine: 35
+                    readonly property int textLine: 64
 
-                    Row {
+                    Item {
                         id: who
-                        x: 16; y: 16; spacing: 10
-                        LockAvatar { size: 38 }
+                        y: 16; width: parent.width; height: 38
+                        LockAvatar { x: nav.iconLine - 19; size: 38 }
                         Column {
-                            anchors.verticalCenter: parent.verticalCenter
+                            x: nav.textLine; anchors.verticalCenter: parent.verticalCenter
                             BarText { text: Config.options?.account?.name || SystemInfo.displayName; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
                             BarText { text: Profiles.active !== "" ? Profiles.active : "Settings"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                         }
@@ -192,10 +196,10 @@ Scope {
                         id: searchBox
                         x: 12; y: 68; width: nav.width - 24; height: 34; radius: 17
                         color: BarStyle.card; border.width: 1; border.color: searchIn.activeFocus ? BarStyle.accent : BarStyle.edge
-                        BarIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
+                        BarIcon { x: nav.iconLine - parent.x - 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
                         TextInput {
                             id: searchIn
-                            x: 38; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter
+                            x: nav.textLine - parent.x; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter
                             color: BarStyle.text; font.pixelSize: BarStyle.fontSize; font.family: Appearance.font.family.expressive; clip: true
                             renderType: Text.NativeRendering
                             onTextChanged: view.query = text
@@ -205,7 +209,7 @@ Scope {
                             Keys.onReturnPressed: if (view.results.length > 0) view.jump(view.results[view.picked])
                             Keys.onEnterPressed: if (view.results.length > 0) view.jump(view.results[view.picked])
                         }
-                        BarText { x: 38; anchors.verticalCenter: parent.verticalCenter; visible: searchIn.text.length === 0; text: "Search settings"; color: BarStyle.subtext }
+                        BarText { x: nav.textLine - parent.x; anchors.verticalCenter: parent.verticalCenter; visible: searchIn.text.length === 0; text: "Search settings"; color: BarStyle.subtext }
                     }
 
                     // heading rows and page rows with their y worked out once, so the pill can slide between them
@@ -254,12 +258,11 @@ Scope {
                                         x: 14; y: 6; text: String(ent.modelData.heading ?? "")
                                         font.pixelSize: BarStyle.px(11); color: BarStyle.faint
                                     }
-                                    Row {
+                                    Item {
                                         visible: ent.isPage
-                                        x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-                                        Item { width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                                            BarIcon { anchors.centerIn: parent; name: ent.isPage ? root.pages[ent.modelData.page].icon : ""; size: 18; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext } }
-                                        BarText { anchors.verticalCenter: parent.verticalCenter; text: ent.isPage ? root.pages[ent.modelData.page].name : ""; font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : BarStyle.text }
+                                        anchors.fill: parent
+                                        BarIcon { x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.isPage ? root.pages[ent.modelData.page].icon : ""; size: 18; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
+                                        BarText { x: nav.textLine - navBody.x; anchors.verticalCenter: parent.verticalCenter; text: ent.isPage ? root.pages[ent.modelData.page].name : ""; font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : BarStyle.text }
                                     }
                                     HoverHandler { id: navHover; enabled: ent.isPage; cursorShape: Qt.PointingHandCursor }
                                     Rectangle { visible: ent.isPage && !ent.on && navHover.hovered; anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.hoverFill; z: -1 }

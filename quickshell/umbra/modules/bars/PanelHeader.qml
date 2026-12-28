@@ -42,6 +42,7 @@ Item {
 
     ClippingRectangle {
         id: tile
+        x: 6
         width: 44; height: 44; radius: root.avatar ? 22 : BarStyle.radiusMedium
         anchors.verticalCenter: parent.verticalCenter
         color: root.avatar ? BarStyle.cardHigh : BarStyle.accent
@@ -59,8 +60,11 @@ Item {
             onStatusChanged: if (status === Image.Error) root.tryIndex += 1
         }
         // no picture: the first letter of the name
+        TextMetrics { id: ink; font: letter.font; text: letter.text }
         BarText {
-            anchors.centerIn: parent
+            id: letter
+            x: Math.round((parent.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
+            y: Math.round((parent.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - baselineOffset) - drop
             visible: root.avatar && !root.hasPicture
             text: root.title.length > 0 ? root.title[0].toUpperCase() : "?"
             font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold; color: BarStyle.accent
@@ -69,10 +73,10 @@ Item {
     }
 
     Column {
-        x: tile.width + 12
+        x: tile.x + tile.width + 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 0
-        width: Math.max(40, root.width - tile.width - 12 - btnRow.width - 12)
+        width: Math.max(40, root.width - x - btnRow.width - 12)
         BarText { width: parent.width; elide: Text.ElideRight; text: root.title; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(16); font.weight: BarStyle.displayWeight }
         BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext
             text: root.subtitle.length > 0 ? root.subtitle : (root.avatar && root.uptime.length > 0 ? "up " + root.uptime : "") }

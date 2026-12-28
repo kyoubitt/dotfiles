@@ -46,6 +46,7 @@ Scope {
         info: { t: "Indicators", i: "notifications" },
         tray: { t: "Tray", i: "apps" },
         dnd: { t: "Do not disturb", i: "notifications" },
+        clip: { t: "Clipboard", i: "content_paste" },
         wifi: { t: "Network", i: "wifi" },
         bt: { t: "Bluetooth", i: "bluetooth" },
         vol: { t: "Volume", i: "volume_up" },
@@ -56,7 +57,7 @@ Scope {
     // Out of the box. Reset puts exactly this back.
     readonly property var defaults: ({
         left: ["left", "workspaces", "media"], middle: ["timedate"],
-        right: ["sysmon", "cpuram", "info", "tray", "dnd", "wifi", "bt", "vol", "bat"], hidden: ["focus", "vis"]
+        right: ["sysmon", "cpuram", "info", "tray", "dnd", "clip", "wifi", "bt", "vol", "bat"], hidden: ["focus", "vis"]
     })
     readonly property var zones: [
         { key: "left", title: "Left" }, { key: "middle", title: "Middle" }, { key: "right", title: "Right" }, { key: "hidden", title: "Hidden" }

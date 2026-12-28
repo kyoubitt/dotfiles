@@ -3,28 +3,12 @@ import qs
 import qs.services
 import qs.modules.common
 
-// The right panel: the widget-board button and collapsible sections. Time, date, toggles and the
-// like live in the quick panel, so none of that is repeated here.
+// The tools of the right panel, as sections that fold open.
 // Order and visibility can be set in `bars.sidebars.rightOrder` / `rightHidden`.
 Column {
     id: root
 
     spacing: 10
-
-    // the search text of the panel: sections whose name or keywords do not match are left out
-    property string query: ""
-    readonly property var keywords: ({
-        timer: "timer stopwatch focus pomodoro countdown",
-        calculator: "calculator math numbers",
-        converter: "converter units length mass temperature speed data volume",
-        notes: "notes scratch memo text"
-    })
-    function matches(name: string): bool {
-        const q = root.query.trim().toLowerCase()
-        if (q.length === 0) return true
-        return (name + " " + (root.keywords[name] ?? "")).toLowerCase().includes(q)
-    }
-    readonly property var firstMatch: root.order.filter(n => !root.hidden.includes(n) && root.matches(n))[0] ?? ""
 
     readonly property var defaults: ["timer", "calculator", "converter", "notes"]
     readonly property var stored: Config.options?.bars?.sidebars?.rightOrder ?? []
@@ -76,7 +60,7 @@ Column {
         width: parent.width
         names: root.defaults
         order: root.order
-        hidden: root.hidden.concat(root.defaults.filter(n => !root.matches(n)))
+        hidden: root.hidden
         comps: root.comps
         onMoved: list => Config.options.bars.sidebars.rightOrder = list
     }

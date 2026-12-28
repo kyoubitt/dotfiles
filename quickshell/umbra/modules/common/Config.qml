@@ -288,6 +288,13 @@ Singleton {
                     property bool bars: true
                     property bool title: true
                 }
+                property JsonObject eq: JsonObject {       // the equaliser in the music panel
+                    property bool on: false
+                    property list<real> bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]   // dB, 31 Hz to 16 kHz
+                    property int balance: 0                // -100 left, 100 right
+                    property bool mono: false
+                    property bool swap: false
+                }
                 property JsonObject lock: JsonObject {
                     property string clock: "glass"         // glass, plain
                     property bool music: true
@@ -365,7 +372,7 @@ Singleton {
                     // Which block sits in which box (Edit bar in Settings): left, middle, right or hidden.
                     property list<string> layoutLeft: ["left", "workspaces", "media"]
                     property list<string> layoutMiddle: ["timedate"]
-                    property list<string> layoutRight: ["sysmon", "cpuram", "info", "tray", "dnd", "wifi", "bt", "vol", "bat"]
+                    property list<string> layoutRight: ["sysmon", "cpuram", "info", "tray", "dnd", "clip", "wifi", "bt", "vol", "bat"]
                     property list<string> layoutHidden: ["focus", "vis"]
                     // Single items inside the Info and Status blocks.
                     // tabs (three tabs hanging from the top edge) or strip (the same on one full-width bar)

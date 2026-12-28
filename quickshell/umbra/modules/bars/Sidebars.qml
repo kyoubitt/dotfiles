@@ -8,8 +8,9 @@ import qs
 import qs.services
 import qs.modules.common
 
-// Two slide-in panels. Left: the quick panel (toggles, sliders, player, tasks, stats).
-// Right: the tools (timer, calculator, converter, notes) and the translator.
+// Two slide-in panels. Left: switches, volume and brightness, the latest screenshots, tasks. What the bar has a panel for
+// (clock, song, battery, clipboard, messages) is not repeated. Right: timer, calculator, converter, notes, translator.
+// Each is as tall as what is in it.
 // Open from the bar buttons or with `ipc call sidebars toggle left|right`: that pins the panel
 // (click outside or Escape closes it). Resting the pointer on a screen edge only peeks: no click
 // catcher, the panel leaves with the pointer, and touching anything inside pins it.
@@ -18,7 +19,7 @@ Scope {
 
     readonly property var options: Config.options?.bars?.sidebars ?? ({})
     // The movable sections under the fixed part of the quick panel, in the saved order.
-    readonly property var leftNames: ["clipboard", "shots", "notifrules", "battery", "tasks"]
+    readonly property var leftNames: ["shots", "tasks"]
     readonly property var leftOrder: {
         const saved = Config.options?.bars?.sidebars?.leftOrder ?? []
         return saved.filter(n => root.leftNames.includes(n)).concat(root.leftNames.filter(n => !saved.includes(n)))
@@ -35,13 +36,6 @@ Scope {
         function toggle(side: string): void { BarState.toggleSidebar(side === "right" ? "right" : "left") }
         function close(): void { BarState.closeAll() }
     }
-    IpcHandler {
-        target: "clipboard"
-        function toggle(): void { BarState.toggleClipboard() }
-        function open(): void { BarState.openClipboard() }
-        function close(): void { BarState.closeAll() }
-    }
-
     Variants {
         model: Quickshell.screens
 
@@ -61,11 +55,10 @@ Scope {
                 const sb = Config.options?.bars?.sidebars
                 if (sb && !sb.collapsedV2) { sb.expanded = ["timer"]; sb.collapsedV2 = true }
             }
-            property string query: ""
             readonly property bool onRight: displaySide === "right"
             // How far the panel has grown out of its screen edge (iNiR's morph): 0 = a thin band on the edge, 1 = open.
             property real progress: 0
-            onOnChanged: { progress = on ? 1 : 0; if (!on) { tab = "main"; query = "" } }
+            onOnChanged: { progress = on ? 1 : 0; if (!on) { tab = "main" } }
             Behavior on progress { NumberAnimation { id: slide; duration: win.on ? 260 : 120; easing.type: win.on ? Easing.OutExpo : Easing.InCubic } }
             Binding { target: BarState; property: "panelEnter"; value: win.progress }
             onWantedChanged: {
@@ -119,7 +112,10 @@ Scope {
                 // Grows out of the screen edge, between the bar's corner tab and the bottom.
                 width: Math.round(fullWidth * p)
                 y: BarStyle.barHeight + 2 * BarStyle.flare + 4
-                height: win.height - y - BarStyle.flare - 6
+                readonly property real room: win.height - y - BarStyle.flare - 6
+                readonly property real wants: win.tab === "translate" ? room : flick.y + column.implicitHeight + 20
+                height: Math.round(Math.min(room, wants))
+                Behavior on height { enabled: win.on && panel.p > 0.9; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
                 x: win.onRight ? screenW - width : 0
                 MouseArea { anchors.fill: parent }
                 TouchSense {}
@@ -145,106 +141,29 @@ Scope {
                     scale: 0.97 + 0.03 * panel.p
                     transformOrigin: win.onRight ? Item.Right : Item.Left
 
-                // The same header on both sides: picture and name on the quick panel, a glyph on the sections panel;
-                // pin (keeps it open) and close on the right.
                 PanelHeader {
                     id: head
+                    visible: !win.onRight
                     x: 20; y: 14; width: parent.width - 40
-                    avatar: !win.onRight
-                    icon: "handyman"
-                    title: win.onRight ? "Tools" : (Config.options?.account?.name || SystemInfo.displayName)
-                    subtitle: win.onRight ? "Timer, notes and the translator" : ""
-                    PanelButton { icon: "push_pin"; size: 36; toggled: BarState.pinned; tip: BarState.pinned ? "Pinned: stays until closed" : "Pin open"; onTapped: BarState.pinned = !BarState.pinned }
-                    PanelButton { icon: "close"; size: 36; tip: "Close"; onTapped: BarState.closeAll() }
+                    avatar: true
+                    title: Config.options?.account?.name || SystemInfo.displayName
+                    PanelButton { tone: "plain"; radius: 19; size: 38; iconSize: 20; icon: "settings"; tip: "Settings"; onTapped: { BarState.closeAll(); GlobalStates.settingsOpen = true } }
+                    PanelButton { tone: "plain"; radius: 19; size: 38; iconSize: 20; icon: "lock"; tip: "Lock"; onTapped: { BarState.closeAll(); Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"]) } }
+                    PanelButton { tone: "plain"; radius: 19; size: 38; iconSize: 20; icon: "power_settings_new"; tip: "Power"; onTapped: { BarState.closeAll(); GlobalStates.sessionOpen = true } }
                 }
-
-                // Edit widgets: a slim button under the header
-                BarButton {
-                    id: editBtn
-                    visible: win.onRight
-                    x: 20; y: 74
-                    tone: "tonal"
-                    width: parent.width - 40; height: 36; radius: BarStyle.radiusSmall
-                    onTapped: BarState.openBoard()
-                    Row {
-                        anchors.centerIn: parent; spacing: 8
-                        BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "widgets"; size: 16; fill: 1; color: BarStyle.accent }
-                        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Edit widgets"; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: editBtn.ink }
-                    }
-                }
-                // Sections / Translate as one segmented control with a sliding highlight
-                Rectangle {
+                Segments {
                     id: tabs
                     visible: win.onRight
-                    x: 20; y: 118
-                    width: parent.width - 40; height: 36; radius: BarStyle.radiusSmall
-                    color: BarStyle.card
-                                        readonly property var items: [{ k: "main", t: "Sections", i: "widgets" }, { k: "translate", t: "Translate", i: "translate" }]
-                    Rectangle {
-                        y: 3; height: parent.height - 6; radius: BarStyle.radiusSmall - 2
-                        width: (parent.width - 6) / 2
-                        x: 3 + (win.tab === "translate" ? width : 0)
-                        color: BarStyle.accent
-                        Behavior on x { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
-                    }
-                    Repeater {
-                        model: tabs.items
-                        delegate: Item {
-                            id: tb
-                            required property var modelData
-                            required property int index
-                            x: 3 + index * (tabs.width - 6) / 2; y: 3
-                            width: (tabs.width - 6) / 2; height: tabs.height - 6
-                            readonly property bool on: win.tab === modelData.k
-                            Row {
-                                anchors.centerIn: parent; spacing: 6
-                                BarIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.i; size: 16; fill: tb.on ? 1 : 0; color: tb.on ? BarStyle.onAccent : BarStyle.subtext }
-                                BarText { anchors.verticalCenter: parent.verticalCenter; text: tb.modelData.t; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: tb.on ? BarStyle.onAccent : BarStyle.subtext }
-                            }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.tab = tb.modelData.k }
-                        }
-                    }
-                }
-                // search: filters the sections below; Enter opens the first match, "translate" jumps to the translator
-                Rectangle {
-                    id: searchBox
-                    visible: win.onRight && win.tab === "main"
-                    x: 20; y: 162
-                    width: parent.width - 40; height: 38; radius: BarStyle.radiusSmall
-                    color: BarStyle.card
-                                        BarIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
-                    TextInput {
-                        id: searchInput
-                        x: 42; width: parent.width - 42 - 40; height: parent.height
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
-                        font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(13)
-                        renderType: Text.NativeRendering
-                        clip: true
-                        text: win.query
-                        onTextChanged: win.query = text
-                        Keys.onEscapePressed: { text = ""; focus = false }
-                        onAccepted: {
-                            const q = text.trim().toLowerCase()
-                            if (q.length > 0 && "translate translator language".includes(q)) { win.tab = "translate"; return }
-                            const f = rightSections.firstMatch
-                            if (f !== "" && !Config.options.bars.sidebars.expanded.includes(f)) Config.options.bars.sidebars.expanded = Config.options.bars.sidebars.expanded.concat([f])
-                        }
-                        BarText { visible: searchInput.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Search sections and tools"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext; opacity: 0.8 }
-                    }
-                    BarIcon {
-                        visible: searchInput.text.length > 0
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        name: "close"; size: 16; color: BarStyle.subtext
-                        MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: searchInput.text = "" }
-                    }
+                    x: 20; y: 18; width: parent.width - 40
+                    items: [{ v: "main", t: "Tools", i: "handyman" }, { v: "translate", t: "Translate", i: "translate" }]
+                    value: win.tab; onPicked: v => win.tab = v
                 }
 
                 Translator {
                     visible: win.tab === "translate"
                     anchors.fill: parent
                     anchors.margins: 20
-                    anchors.topMargin: 168
+                    anchors.topMargin: 70
                     anchors.bottomMargin: 16
                 }
 
@@ -253,12 +172,13 @@ Scope {
                     visible: win.tab === "main"
                     anchors.fill: parent
                     anchors.margins: 20
-                    anchors.topMargin: win.onRight ? 212 : 78
-                    anchors.bottomMargin: 14
-                    contentHeight: column.implicitHeight + 24
+                    anchors.topMargin: win.onRight ? 70 : 76
+                    anchors.bottomMargin: 10
+                    contentHeight: column.implicitHeight + 6
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     flickableDirection: Flickable.VerticalFlick
+                    onContentYChanged: if (moving) BarState.scrolledAt = Date.now()
 
                     Column {
                         id: column
@@ -269,21 +189,9 @@ Scope {
                         Column {
                             visible: !win.onRight
                             width: parent.width
-                            spacing: 12
-                            QuickHeader { width: parent.width }
+                            spacing: 14
                             QuickToggles { width: parent.width }
                             QuickSliders { width: parent.width; screen: win.screen }
-                            QuickMedia { width: parent.width }
-                            QuickRings { width: parent.width }
-                            Component {
-                                id: cClipboard
-                                AccordionSection {
-                                    width: stack.width
-                                    name: "clipboard"; icon: "content_paste"; title: "Clipboard"
-                                    summary: "Search, pin, images"
-                                    ClipboardSection { width: parent.width }
-                                }
-                            }
                             Component {
                                 id: cShots
                                 AccordionSection {
@@ -291,24 +199,6 @@ Scope {
                                     name: "shots"; icon: "screenshot_region"; title: "Screenshots"
                                     summary: "Latest shots"
                                     ScreenshotsSection { width: parent.width }
-                                }
-                            }
-                            Component {
-                                id: cRules
-                                AccordionSection {
-                                    width: stack.width
-                                    name: "notifrules"; icon: "notifications_paused"; title: "Notification rules"
-                                    summary: NotifRules.raw.length + " custom"
-                                    NotifRulesSection { width: parent.width }
-                                }
-                            }
-                            Component {
-                                id: cBattery
-                                AccordionSection {
-                                    width: stack.width
-                                    name: "battery"; icon: "battery_full"; title: "Battery"
-                                    summary: Math.round(Battery.percentage * 100) + "%" + (Battery.isCharging ? "  ·  charging" : "")
-                                    BatteryPopup { width: parent.width }
                                 }
                             }
                             Component {
@@ -325,8 +215,7 @@ Scope {
                                 width: parent.width
                                 names: root.leftNames
                                 order: root.leftOrder
-                                hidden: Battery.available ? [] : ["battery"]
-                                comps: ({ clipboard: cClipboard, shots: cShots, notifrules: cRules, battery: cBattery, tasks: cTasks })
+                                comps: ({ shots: cShots, tasks: cTasks })
                                 onMoved: list => Config.options.bars.sidebars.leftOrder = list
                             }
                         }
@@ -336,7 +225,6 @@ Scope {
                             id: rightSections
                             visible: win.onRight
                             width: parent.width
-                            query: win.query
                         }
                     }
                 }
@@ -352,7 +240,7 @@ Scope {
 
                 // Any press inside pins a peeked panel. It refuses the press, so the control under it still gets it.
                 MouseArea {
-                    anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom }
+                    anchors.fill: parent
                     z: 100
                     onPressed: mouse => { if (!BarState.pinned) BarState.pinned = true; mouse.accepted = false }
                 }

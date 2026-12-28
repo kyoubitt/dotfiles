@@ -16,6 +16,8 @@ layout(std140, binding = 0) uniform buf {
     float flare;
     float bevel;
     float rim;
+    vec4 glow;          // premultiplied: a light laid over the glass
+    float glowDeep;     // how far from the edge it reaches
 };
 
 float join(float a, float b, float r) {
@@ -43,7 +45,8 @@ vec2 place(vec2 p) {
 
 void main() {
     vec2 p = qt_TexCoord0 * size;
-    float d = shape(place(p));
+    vec2 at = place(p);
+    float d = shape(at);
     float cover = clamp(0.5 - d, 0.0, 1.0);
     if (cover <= 0.0) { fragColor = vec4(0.0); return; }
     vec2 n = vec2(shape(place(p + vec2(0.5, 0.0))) - shape(place(p - vec2(0.5, 0.0))), shape(place(p + vec2(0.0, 0.5))) - shape(place(p - vec2(0.0, 0.5))));
@@ -53,5 +56,7 @@ void main() {
     float facing = dot(n, normalize(vec2(-0.45, -0.9)));
     float lit = facing > 0.0 ? 0.34 + 0.66 * facing * facing : 0.24 + 0.46 * facing * facing;
     float light = rim * (smoothstep(-2.0, -0.9, d) * lit * 0.62 + edge * edge * edge * 0.07);
-    fragColor = (tint * (1.0 - light) + vec4(light)) * cover * qt_Opacity;
+    vec4 lamp = glow * (1.0 - smoothstep(glowDeep, glowDeep * 1.8, at.y));
+    vec4 glass = tint * (1.0 - lamp.a) + lamp;
+    fragColor = (glass * (1.0 - light) + vec4(light)) * cover * qt_Opacity;
 }

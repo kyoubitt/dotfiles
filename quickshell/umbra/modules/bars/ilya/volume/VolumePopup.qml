@@ -230,17 +230,6 @@ Item {
                             if (pct > 0 && window.activeMute) Audio.toggleMute(window.activeNode);
                             Audio.setVolume(window.activeNode, pct);
                         }
-                        property real owed: 0      // what a touchpad has not yet moved by a whole percent
-                        onStepped: by => {
-                            if (!window.activeNode) return;
-                            owed += by * 4;
-                            const n = Math.trunc(owed);
-                            if (n === 0) return;
-                            owed -= n;
-                            const v = Math.max(0, Math.min(100, window.activeVol + n));
-                            if (v > 0 && window.activeMute) Audio.toggleMute(window.activeNode);
-                            Audio.setVolume(window.activeNode, v);
-                        }
                     }
 
                     ColumnLayout {

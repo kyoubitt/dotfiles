@@ -50,7 +50,7 @@ Rectangle {
             BarIcon { anchors.centerIn: parent; name: root.icon; size: 18; fill: 1; color: root.open ? BarStyle.onAccent : BarStyle.subtext }
         }
         Column {
-            x: tile.x + tile.width + 12; anchors.verticalCenter: parent.verticalCenter
+            x: tile.x + tile.width + 14; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 70
             BarText { text: root.title; font.weight: Font.Bold; width: parent.width; elide: Text.ElideRight }
             BarText { visible: !root.open && root.summary.length > 0; text: root.summary; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }

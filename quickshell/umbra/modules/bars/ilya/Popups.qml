@@ -12,7 +12,7 @@ QtObject {
         const now = Date.now();
         if (now - last < 300) return;
         last = now;
-        const map = { music: "media", wifi: "network", bt: "network", system: "battery", calendar: "today", weather: "today" };
+        const map = { music: "media", wifi: "network", bt: "network", system: "sysmon", calendar: "today", weather: "today" };
         const k = map[kind] ?? kind;
         if (k === "settings") { GlobalStates.settingsOpen = !GlobalStates.settingsOpen; return; }
         if (k === "launcher" || k === "applauncher") { GlobalStates.searchOpen = !GlobalStates.searchOpen; return; }

@@ -228,11 +228,10 @@ switch() {
     color="$5"
 
     # A theme picked in Settings > Look (themes/<name>.json) wins over the picture's own colours.
-    local theme="$theme_flag" theme_file="" theme_accent=""
+    local theme="$theme_flag" theme_file=""
     [[ -n "$theme" ]] || theme="$(jq -r '.bars.theme // "wallpaper"' "$SHELL_CONFIG_FILE" 2> /dev/null)"
     if [[ "$theme" =~ ^[a-z-]+$ && -f "$SCRIPT_DIR/../../themes/$theme.json" ]]; then
         theme_file="$(realpath "$SCRIPT_DIR/../../themes/$theme.json")"
-        theme_accent="$(jq -r .accent "$theme_file")"
     fi
 
     # Hyprland-specific cursor/monitor math: only run if hyprctl is available.
@@ -320,27 +319,24 @@ switch() {
         else
             matugen_args=(image "$imgpath" --prefer "$prefer")
             generate_colors_material_args=(--path "$imgpath")
-            if command -v wallust >/dev/null 2>&1; then
-                (
-                    if [[ -n "$theme_file" ]]; then wallust cs -f pywal "$theme_file"; else wallust run "$imgpath"; fi
-                    $HOME/.config/niri/scripts/sync-colors.sh
-                    [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
-                    if [[ -f "$HOME/.config/scripts/theme-sync.sh" ]]; then
-                        source "$HOME/.config/scripts/theme-sync.sh"
-                        update_sddm_theme "$imgpath"
-                    fi
-                ) &
-            fi
             # Update wallpaper path in config
             set_wallpaper_path "$imgpath"
             remove_restore
         fi
     fi
 
-    if [[ -n "$theme_accent" ]]; then
-        matugen_args=(color hex "$theme_accent")
-        generate_colors_material_args=(--color "$theme_accent")
-        type_flag="scheme-tonal-spot"
+    # wallust's palette comes first and everything else is made from it: picture or theme, then a picked accent on top.
+    local pick picture="${thumbnail:-$imgpath}" accent=""
+    pick="$(jq -r '.colours.accent // ""' "$SHELL_CONFIG_FILE" 2> /dev/null)"
+    [[ "$pick" =~ ^#?[A-Fa-f0-9]{6}$ ]] || pick=""
+    [[ -z "$pick" && "$color_flag" == "1" ]] && pick="$color"
+    if command -v wallust >/dev/null 2>&1 && [[ -f "$picture" ]]; then
+        accent="$(python3 "$SCRIPT_DIR/palette.py" make --image "$picture" ${theme_file:+--theme "$theme_file"} ${pick:+--accent "$pick"})"
+    fi
+    if [[ "$accent" =~ ^#[A-Fa-f0-9]{6}$ ]]; then
+        matugen_args=(color hex "$accent")
+        generate_colors_material_args=(--color "$accent")
+        [[ -n "$theme_file$pick" ]] && type_flag="scheme-tonal-spot"
     fi
 
     # Determine mode if not set
@@ -388,11 +384,7 @@ switch() {
         [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
     fi
 
-    # matugen, generate_colors_material.py and system24_palette.py all read
-    # the wallpaper image independently and write to different output files -
-    # no dependency between them, so run them concurrently instead of
-    # sequentially. applycolor.sh reads generate_colors_material.py's output,
-    # so it still has to wait for all three to finish first.
+    # these two write different files, so they run side by side
     local bg_pids=()
 
     matugen "${matugen_args[@]}" &
@@ -407,28 +399,22 @@ switch() {
         bg_pids+=($!)
     fi
 
-    # Generate Vesktop theme if enabled
-    enable_vesktop=$(jq -r '.appearance.wallpaperTheming.enableVesktop // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")
-    if [[ "$enable_vesktop" != "false" ]]; then
-        python3 "$SCRIPT_DIR/system24_palette.py" &
-        bg_pids+=($!)
-        # Note: Vesktop auto-reloads CSS changes, no manual reload needed
-    fi
-
     wait "${bg_pids[@]}"
+    [[ -n "$accent" ]] && python3 "$SCRIPT_DIR/palette.py" fill
 
-    # the terminals get the theme's sixteen colours as they are, on its own background
-    if [[ -n "$theme_file" ]]; then
-        python3 - "$theme_file" "$STATE_DIR/user/generated/material_colors.scss" << 'EOF'
-import json, re, sys
-t = json.load(open(sys.argv[1])); s = open(sys.argv[2]).read()
-new = {f"term{i}": c for i, c in enumerate(t["terminal"])}
-bg, fg = t["special"]["background"], t["special"]["foreground"]
-new |= {"term0": bg, "term7": fg, "background": bg, "onBackground": fg, "surface": bg, "surfaceDim": bg, "onSurface": fg, "primary": t["accent"], "onPrimary": bg}
-for k, v in new.items(): s = re.sub(rf"(?m)^\${k}: .*$", f"${k}: {v};", s)
-open(sys.argv[2], "w").write(s)
-EOF
-    fi
+    # Discord reads what matugen just wrote; it reloads by itself
+    enable_vesktop=$(jq -r '.appearance.wallpaperTheming.enableVesktop // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")
+    [[ "$enable_vesktop" != "false" ]] && python3 "$SCRIPT_DIR/system24_palette.py" &
+
+    # window border, Thunar and the login screen
+    (
+        "$HOME/.config/niri/scripts/sync-colors.sh"
+        [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
+        if [[ -f "$HOME/.config/scripts/theme-sync.sh" && -f "$picture" ]]; then
+            source "$HOME/.config/scripts/theme-sync.sh"
+            update_sddm_theme "$picture"
+        fi
+    ) &
 
     "$SCRIPT_DIR"/applycolor.sh
     [[ -n "$venv_activate" && -f "$venv_activate" ]] && command -v deactivate >/dev/null 2>&1 && deactivate

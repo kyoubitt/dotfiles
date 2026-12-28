@@ -1,0 +1,82 @@
+import QtQuick
+import Quickshell
+import "ilya" as Ilya
+
+// Sound: how loud, where it plays, the microphone, and the apps that are playing.
+Item {
+    id: root
+    readonly property real contentHeight: body.contentWantedHeight
+    readonly property var out: Ilya.Audio.defaultSink
+    readonly property var mic: Ilya.Audio.defaultSource
+    function deviceIcon(n: string): string { const k = n.toLowerCase(); return k.includes("head") ? "headphones" : k.includes("hdmi") ? "tv" : k.includes("micro") ? "mic" : "speaker" }
+    // laptops name both of theirs "Microphone": the digital one is built in, the stereo one is the socket
+    function micName(node): string {
+        const n = Ilya.Audio.friendlyName(node), d = String(node?.description ?? "")
+        return n !== "Microphone" ? n : /digital/i.test(d) ? "Built-in microphone" : /stereo|headset/i.test(d) ? "Plugged-in microphone" : n
+    }
+    function appIcon(node): string {
+        const p = node?.properties ?? {}
+        for (const k of [p["application.icon-name"], p["application.process.binary"], p["application.name"]]) {
+            if (!k) continue
+            const e = DesktopEntries.heuristicLookup(String(k)), path = Quickshell.iconPath(e?.icon ?? String(k).toLowerCase(), true)
+            if (path !== "") return path
+        }
+        return ""
+    }
+    function put(node, v: real): void { if (!node?.audio) return; if (v > 0 && node.audio.muted) node.audio.muted = false; Ilya.Audio.setVolume(node, Math.round(v * 100)) }
+
+    PanelBody {
+        id: body
+        PanelTitle { title: "Sound"; sub: root.out ? Ilya.Audio.friendlyName(root.out) : "Nothing to play through" }
+        Level {
+            readonly property var a: root.out?.audio ?? null
+            visible: !!a; value: a?.volume ?? 0; off: a?.muted ?? false
+            icon: off || value <= 0 ? "volume_off" : value < 0.5 ? "volume_down" : "volume_up"
+            onMoved: v => root.put(root.out, v); onIconTapped: Ilya.Audio.toggleMute(root.out)
+        }
+        Column {
+            visible: Ilya.Audio.outputs.length > 1; width: parent.width; spacing: 2
+            PanelLabel { text: "Play through"; bottomPadding: 4 }
+            Repeater {
+                model: ScriptModel { values: [...Ilya.Audio.outputs] }
+                delegate: PanelRow {
+                    required property var modelData
+                    title: Ilya.Audio.friendlyName(modelData); icon: root.deviceIcon(title); on: modelData.name === root.out?.name
+                    onTapped: Ilya.Audio.setDefaultOutput(modelData)
+                    BarIcon { visible: parent.parent.on; name: "check"; size: 18; color: BarStyle.accent }
+                }
+            }
+        }
+        Column {
+            visible: !!root.mic; width: parent.width; spacing: 2
+            PanelLabel { text: "Microphone" }
+            Level {
+                readonly property var a: root.mic?.audio ?? null
+                value: a?.volume ?? 0; off: a?.muted ?? false; icon: off ? "mic_off" : "mic"; tone: BarStyle.text
+                onMoved: v => root.put(root.mic, v); onIconTapped: Ilya.Audio.toggleMute(root.mic)
+            }
+            Repeater {
+                model: ScriptModel { values: Ilya.Audio.inputs.length > 1 ? [...Ilya.Audio.inputs] : [] }
+                delegate: PanelRow {
+                    required property var modelData
+                    title: root.micName(modelData); icon: "mic"; on: modelData.name === root.mic?.name
+                    onTapped: Ilya.Audio.setDefaultInput(modelData)
+                    BarIcon { visible: parent.parent.on; name: "check"; size: 18; color: BarStyle.accent }
+                }
+            }
+        }
+        Column {
+            visible: Ilya.Audio.apps.length > 0; width: parent.width; spacing: 0
+            PanelLabel { text: "Apps" }
+            Repeater {
+                model: ScriptModel { values: [...Ilya.Audio.apps] }
+                delegate: Level {
+                    required property var modelData
+                    label: Ilya.Audio.getNodeAppName(modelData); image: root.appIcon(modelData); icon: "graphic_eq"; tone: BarStyle.text
+                    value: modelData.audio?.volume ?? 0; off: modelData.audio?.muted ?? false
+                    onMoved: v => root.put(modelData, v); onIconTapped: Ilya.Audio.toggleMute(modelData)
+                }
+            }
+        }
+    }
+}

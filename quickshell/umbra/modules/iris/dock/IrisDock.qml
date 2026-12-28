@@ -14,11 +14,17 @@ import qs.modules.iris.frame
 import qs.modules.iris.style
 import qs.modules.iris.components
 import qs.modules.iris.pieces
+import qs.modules.bars
 
 Item {
     id: root
     property var screen: null
     anchors.fill: parent
+    // for the compositor's blur (IrisDockHost)
+    readonly property alias glassSheet: sheet
+    readonly property alias glassPane: pane
+    readonly property alias glassMenu: menu
+    readonly property alias body: window
     readonly property bool showLauncher: Config.options?.iris?.dock?.launcher ?? false
     readonly property var options: Config.options?.iris?.dock ?? ({})
     readonly property real d: IrisStyle.density
@@ -327,7 +333,7 @@ Item {
                 return active !== undefined && !(NiriService.windows ?? []).some(w => w.workspace_id === active.id)
             }
             readonly property bool editingDock: GlobalStates.irisEdit && GlobalStates.irisEditTarget === "dock"
-            readonly property bool focusedOutput: (root.screen?.name ?? "") === (GlobalStates.focusedScreen?.name ?? "")
+            readonly property bool focusedOutput: Quickshell.screens.length < 2 || (root.screen?.name ?? "") === (GlobalStates.focusedScreen?.name ?? "")
             readonly property bool askedShown: GlobalStates.irisDockShown && window.focusedOutput
             readonly property bool spotlightHere: GlobalStates.searchOpen && window.focusedOutput
             readonly property bool fullscreenCovered: CompositorService.isNiri
@@ -342,8 +348,11 @@ Item {
             // the Island: the Dock is part of what is customized and stays in view to be touched.
             readonly property bool stepAside: GlobalStates.widgetEditMode || NiriService.inOverview
             onStepAsideChanged: if (window.stepAside) window.menuApp = null
-            readonly property bool revealed: !window.fullscreenIdle && !window.stepAside && (!root.autoHide || window.edgeIntent || window.menuOpen
-                || window.askedShown || window.spotlightHere || window.workspaceEmpty || GlobalStates.irisEdit)
+            // the launcher and the volume pill take this edge while they are open
+            readonly property bool yields: window.spotlightHere || (BarState.pillLow && window.focusedOutput && !root.vertical && !root.atTop)
+            readonly property bool revealed: !window.fullscreenIdle && !window.stepAside && !window.yields && (!root.autoHide || window.edgeIntent || window.menuOpen
+                || window.askedShown || window.workspaceEmpty || GlobalStates.irisEdit)
+            Binding { target: BarState; property: "dockHeld"; when: window.focusedOutput; value: window.pointerOnDock && window.revealed && !root.vertical && !root.atTop ? window.dockHeight + window.edgeGap + window.rise + 8 : 0 }
             onPointerOnDockChanged: {
                 if (window.pointerOnDock) {
                     hideDelay.stop()
@@ -507,12 +516,24 @@ Item {
             }
 
             readonly property real notchReveal: Math.max(0, Math.min(1, (window.edgeOffset + window.dockHeight) / window.dockHeight))
-            // the attached plate (Tiles style): flat on the edge, flared feet, drawn under the icons
-            IrisDockBody {
-                visible: root.tileStyle
-                fillet: Math.round(20 * root.d); corner: Math.round(16 * root.d)
-                color: Qt.darker(IrisStyle.surfaceOpaque, 1.35)
-                x: dock.x - fillet; y: dock.y; width: dock.width + 2 * fillet; height: dock.height
+            // the same glass as the bar's tabs: attached, it is one of them hung from the dock's edge; floating, a pane
+            // the glass rises with the icon that grows, so it never sticks out
+            property real rise: window.pointerSlotX !== null ? Math.max(0, 15 * root.d + root.iconSize * (1 + root.magnifyGain) - window.dockHeight) : 0
+            Behavior on rise { NumberAnimation { duration: IrisStyle.duration(120); easing.type: IrisStyle.feedbackEasing } }
+            GlassSheet {
+                id: sheet
+                visible: root.tileStyle && dock.opacity > 0.01 && window.edgeOffset > -window.dockHeight
+                edge: root.edge
+                color: BarStyle.glassClear
+                x: dock.x - (root.atRight ? window.rise : 0); y: dock.y - (root.atBottom ? window.rise : 0)
+                width: dock.width + (root.vertical ? window.rise : 0); height: dock.height + (root.vertical ? 0 : window.rise)
+                opacity: dock.opacity
+            }
+            GlassPane {
+                id: pane
+                visible: !root.tileStyle && dock.opacity > 0.01 && window.edgeOffset > -window.dockHeight
+                color: BarStyle.glassClear; radius: dock.radius
+                x: dock.x; y: dock.y; width: dock.width; height: dock.height
                 opacity: dock.opacity
             }
             IrisSurface {
@@ -532,8 +553,8 @@ Item {
                 readonly property real thickness: root.vertical ? width : height
                 radius: root.tileStyle ? Math.round(20 * root.d) : IrisStyle.profileRadius(IrisStyle.bodyProfile(IrisStyle.dockShape, root.notch), dock.thickness)
                 quiet: true
-                color: root.tileStyle ? "transparent" : IrisStyle.surface
-                border.width: root.tileStyle ? 0 : 1
+                color: "transparent"
+                border.width: 0
                 notchBottom: root.tileStyle
                 // nothing to show (no running apps, no launcher, no pieces): no empty plate on the edge
                 readonly property bool hollow: root.entries.length === 0 && !root.showLauncher && root.pieces.length === 0 && !GlobalStates.irisEdit
@@ -786,7 +807,7 @@ Item {
 
                                 HoverPlate {
                                     lift: appSlot.lift + appIcon.hoverLift
-                                    lit: appButton.hovered || appButton.down
+                                    lit: !root.magnify && (appButton.hovered || appButton.down)
                                 }
                                 IrisButton {
                                     id: appButton
@@ -1074,7 +1095,7 @@ Item {
                     return nameLabel.target ? nameLabel.target.mapToItem(window, nameLabel.target.width / 2, nameLabel.target.height / 2) : Qt.point(0, 0)
                 }
                 visible: opacity > 0.01
-                opacity: nameLabel.shown && !window.menuOpen && window.revealed ? 1 : 0
+                opacity: nameLabel.shown && !BarState.pillRaised && !window.menuOpen && window.revealed ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: IrisStyle.duration(120); easing.type: IrisStyle.feedbackEasing } }
                 width: labelText.implicitWidth + 22 * root.d
                 height: Math.round(28 * root.d)
@@ -1123,7 +1144,7 @@ Item {
                 readonly property Item activeContent: menu.mode === "windows" ? windowsContent : menuContent
                 contentReady: menu.activeContent.implicitHeight > 0
                 radius: IrisStyle.surfaceRadius("menus", menu.mode === "windows" ? IrisStyle.radiusSheet : IrisStyle.radiusCard)
-                color: IrisStyle.bodySurface
+                color: BarStyle.glass
                 fieldBacked: true
                 animationDuration: IrisStyle.morphDuration
                 width: menu.mode === "windows"
@@ -1564,7 +1585,7 @@ Item {
         radius: plate.tiles ? Math.round(plate.width * 0.28) : IrisStyle.iconRadius(plate.width)
         x: root.edgeX(parent.width, plate.width, (plate.tiles ? 0 : 4 * root.d) + plate.lift)
         y: root.edgeY(parent.height, plate.height, (plate.tiles ? 0 : 4 * root.d) + plate.lift)
-        color: plate.tiles ? (plate.lit ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.075))
+        color: plate.tiles ? (plate.lit ? BarStyle.cardHigh : "transparent")
                            : (plate.lit ? IrisStyle.fill : ColorUtils.applyAlpha(IrisStyle.text, 0))
         Behavior on color { ColorAnimation { duration: IrisStyle.duration(120); easing.type: IrisStyle.feedbackEasing } }
     }

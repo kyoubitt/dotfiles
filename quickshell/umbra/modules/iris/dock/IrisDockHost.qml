@@ -33,6 +33,25 @@ Scope {
         WlrLayershell.layer: (dock.item?.overFullscreen ?? false) ? WlrLayer.Overlay : WlrLayer.Top
         WlrLayershell.keyboardFocus: (dock.item?.menuOpen ?? false) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+        BackgroundEffect.blurRegion: dock.item ? soft : null
+        SheetBlur {
+            id: soft
+            readonly property var it: dock.item
+            sheet: it?.glassSheet ?? none
+            at: Qt.point(sheet.x, sheet.y + (it?.body.y ?? 0))
+            Region {
+                readonly property var p: soft.it?.glassPane ?? null
+                readonly property bool live: BarStyle.blur && !!p && p.visible
+                x: live ? p.x : 0; y: live ? p.y + soft.it.body.y : 0; width: live ? p.width : 0; height: live ? p.height : 0; radius: p?.radius ?? 0
+            }
+            Region {
+                readonly property var m: soft.it?.glassMenu ?? null
+                readonly property bool live: BarStyle.blur && !!m && m.progress > 0.05
+                x: live ? m.bodyRect.x : 0; y: live ? m.bodyRect.y + soft.it.body.y : 0; width: live ? m.bodyRect.width : 0; height: live ? m.bodyRect.height : 0; radius: m?.radius ?? 0
+            }
+        }
+        GlassSheet { id: none; visible: false }
+
         mask: (dock.item?.menuOpen ?? false) ? null : dockRegion
         Region {
             id: dockRegion

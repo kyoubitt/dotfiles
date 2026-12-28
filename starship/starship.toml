@@ -1,5 +1,5 @@
 format = """\
-[](fg:#CA8B4F)[ $username ](bg:#CA8B4F fg:#000000)[ $directory ](bg:#999F8C fg:#000000)[  ](bg:#E5CCA8 fg:#CA8B4F)[ $time ](bg:#A39B8E fg:#F6EDE1)[](fg:#A39B8E)
+[](fg:#CA8B4F)[ $username ](bg:#CA8B4F fg:#000000)[ $directory ](bg:#999F8C fg:#000000)[  ](bg:#E5CCA8 fg:#000000)[ $time ](bg:#A39B8E fg:#000000)[](fg:#A39B8E)
 $line_break\
 $character
 """
@@ -36,7 +36,7 @@ disabled = false
 disabled = false
 time_format = "%R"
 format = "[$time]($style)"
-style = "bg:#A39B8E fg:#F6EDE1"
+style = "bg:#A39B8E fg:#000000"
 use_12hr = true
 
 [aws]

@@ -27,25 +27,36 @@ Scope {
     // `ipc call barpopup open <kind>` opens a popup centred on the screen's top; `close` closes it.
     IpcHandler {
         target: "barpopup"
-        function open(kind: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: root.names[kind] ?? kind, x: 960, side: "", tab: "" } }
+        function open(kind: string): void {
+            // what used to be the system panel is the left panel
+            if (["system", "brightness"].includes(kind)) { if (BarState.sidebar !== "left") BarState.toggleSidebar("left"); return }
+            BarState.sidebar = ""; GlobalStates.barPopup = { kind: root.names[kind] ?? kind, x: 960, side: "", tab: kind === "bt" ? "bt" : "" }
+        }
         function close(): void { GlobalStates.barPopup = null }
-        function toggle(kind: string): void { if (root.kind === (root.names[kind] ?? kind)) close(); else open(kind) }
+        function toggle(kind: string): void { if (["system", "brightness"].includes(kind)) BarState.toggleSidebar("left"); else if (root.kind === (root.names[kind] ?? kind)) close(); else open(kind) }
+    }
+
+    IpcHandler {
+        target: "clipboard"
+        function toggle(): void { if (root.kind === "clipboard") root.close(); else open() }
+        function open(): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "clipboard", x: 0, side: "", tab: "" } }
+        function close(): void { if (root.kind === "clipboard") root.close() }
     }
 
     // Every popup is one of the bar's tabs grown down: file, size, and which tab it belongs to when nothing was clicked.
     // h 0 takes the content's own height.
     readonly property var kinds: ({
-        today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 1000, h: 0, at: "middle" },
-        media: { src: Qt.resolvedUrl("ilya/media/MusicPopup.qml"), w: 625, h: 565, at: "left" },
-        volume: { src: Qt.resolvedUrl("ilya/volume/VolumePopup.qml"), w: 410, h: 0, at: "right" },
-        network: { src: Qt.resolvedUrl("ilya/network/NetworkPopup.qml"), w: 600, h: 460, at: "right" },
-        battery: { src: Qt.resolvedUrl("ilya/battery/BatteryPopup.qml"), w: 440, h: 0, at: "right" },
-        system: { src: Qt.resolvedUrl("ilya/syspanel/SystemPanel.qml"), w: 440, h: 0, at: "right" },
+        today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 808, h: 0, at: "middle" },
+        media: { src: Qt.resolvedUrl("MusicPanel.qml"), w: 480, h: 0, at: "left" },
+        volume: { src: Qt.resolvedUrl("SoundPanel.qml"), w: 380, h: 0, at: "right" },
+        network: { src: Qt.resolvedUrl("NetworkPanel.qml"), w: 400, h: 0, at: "right" },
+        battery: { src: Qt.resolvedUrl("BatteryPanel.qml"), w: 380, h: 0, at: "right" },
         notifications: { src: Qt.resolvedUrl("NotificationCentre.qml"), w: 420, h: 0, at: "right" },
-        sysmon: { src: Qt.resolvedUrl("ilya/sysmon/SystemMonitorPopup.qml"), w: 520, h: 0, at: "right" }
+        clipboard: { src: Qt.resolvedUrl("ClipboardPanel.qml"), w: 420, h: 0, at: "right" },
+        sysmon: { src: Qt.resolvedUrl("SystemMonitor.qml"), w: 380, h: 0, at: "right" }
     })
     // other names people and old keybinds use
-    readonly property var names: ({ calendar: "today", weather: "today", clock: "today", brightness: "system" })
+    readonly property var names: ({ calendar: "today", weather: "today", clock: "today", wifi: "network", bt: "network", sound: "volume" })
     readonly property string kind: names[popup?.kind ?? ""] ?? (popup?.kind ?? "")
     readonly property var spec: kinds[kind] ?? null
     readonly property string side: spec ? (popup?.side || spec.at) : ""
@@ -66,7 +77,7 @@ Scope {
             WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
             onVisibleChanged: if (!visible) { BarState.popupTaken = false; handover.seen = 0 }
             // today is steered with the arrow keys, so it takes them as it opens
-            WlrLayershell.keyboardFocus: root.kind === "today" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: ["today", "clipboard"].includes(root.kind) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
             // The bar strip stays clickable, so another bar item can be pressed while a popup is open.
             mask: Region { item: backdrop }
@@ -99,6 +110,7 @@ Scope {
                 readonly property var sheet: BarState.sheet(side)
                 visible: sheet.p > 0.001
                 color: BarStyle.pouring(sheet.p)
+                glow: sheet.light; glowDeep: root.top - from
                 readonly property real from: BarStyle.strip ? BarStyle.barHeight : 0
                 y: from; width: sheet.width; height: root.top - from + sheet.drop
                 x: root.place(side, width, win.width)
@@ -198,7 +210,7 @@ Scope {
                     x: card.pad; y: card.pad
                     property real implicitWidth: item?.implicitWidth ?? 0
                     property real implicitHeight: item?.implicitHeight ?? 0
-                    sourceComponent: ({ clipboard: clipboard, desktopmenu: desktopmenu })[root.popup?.kind ?? ""] ?? null
+                    sourceComponent: ({ desktopmenu: desktopmenu })[root.popup?.kind ?? ""] ?? null
                 }
             }
 
@@ -288,35 +300,6 @@ Scope {
                             }
                             BarText { x: 46; anchors.verticalCenter: parent.verticalCenter; text: rw.modelData.t; color: rw.modelData.danger ? BarStyle.danger : BarStyle.text }
                             MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dm.run(rw.modelData.f) }
-                        }
-                    }
-                }
-            }
-
-            Component {
-                id: clipboard
-                Column {
-                    id: clipCol
-                    spacing: 4
-                    property var rows: []
-                    Process {
-                        running: true
-                        command: ["sh", "-c", "cliphist list | head -8"]
-                        stdout: StdioCollector { onStreamFinished: clipCol.rows = text.split("\n").filter(l => l.length > 0) }
-                    }
-                    BarText { text: "Clipboard"; font.weight: Font.DemiBold }
-                    BarText { visible: clipCol.rows.length === 0; text: "Empty"; color: BarStyle.subtext }
-                    Repeater {
-                        model: clipCol.rows
-                        delegate: Item {
-                            required property string modelData
-                            width: 280; height: 28
-                            Rectangle { anchors.fill: parent; radius: 10; color: ca.containsMouse ? BarStyle.plateHover : "transparent" }
-                            BarText { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 264; elide: Text.ElideRight; text: modelData.replace(/^\d+\s+/, "") }
-                            MouseArea {
-                                id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() }
-                            }
                         }
                     }
                 }

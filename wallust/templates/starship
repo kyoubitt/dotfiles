@@ -1,5 +1,5 @@
 format = """\
-[PLEFT](fg:{{color4}})[ $username ](bg:{{color4}} fg:{{background}})[ $directory ](bg:{{color5}} fg:{{background}})[ ARCH ](bg:{{color6}} fg:{{color4}})[ $time ](bg:{{color8}} fg:{{foreground}})[PRIGHT](fg:{{color8}})
+[PLEFT](fg:{{color4}})[ $username ](bg:{{color4}} fg:{{background}})[ $directory ](bg:{{color5}} fg:{{background}})[ ARCH ](bg:{{color6}} fg:{{background}})[ $time ](bg:{{color8}} fg:{{background}})[PRIGHT](fg:{{color8}})
 $line_break\
 $character
 """
@@ -36,7 +36,7 @@ disabled = false
 disabled = false
 time_format = "%R"
 format = "[$time]($style)"
-style = "bg:{{color8}} fg:{{foreground}}"
+style = "bg:{{color8}} fg:{{background}}"
 use_12hr = true
 
 [aws]

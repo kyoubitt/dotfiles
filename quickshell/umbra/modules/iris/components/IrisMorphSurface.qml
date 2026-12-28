@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.iris.style
+import qs.modules.bars
 
 // Popup body that grows out of a rectangle (`origin`, in the parent's
 // coordinates) into this item's own geometry while its content fades in.
@@ -44,7 +45,7 @@ Item {
             o.width + (root.width - o.width) * k, o.height + (root.height - o.height) * k)
     }
 
-    Rectangle {
+    GlassPane {
         x: root.bodyRect.x - root.x
         y: root.bodyRect.y - root.y
         width: root.bodyRect.width
@@ -52,9 +53,6 @@ Item {
         radius: root.grows ? Math.min(root.origin.radius ?? root.radius, root.radius) + (root.radius - Math.min(root.origin.radius ?? root.radius, root.radius)) * root.progress : root.radius
         color: root.color
         opacity: root.grows ? 1 : Math.min(1, root.progress * 1.6)
-        antialiasing: true
-        border.width: 1
-        border.color: IrisStyle.hairlineStrong
     }
 
     Item {

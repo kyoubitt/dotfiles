@@ -4,6 +4,10 @@ if [[ -o interactive ]]; then
     eval "$(starship init zsh)"
 fi
 
+# Colours: fzf reads the file wallust writes, bat uses the terminal's own sixteen
+export FZF_DEFAULT_OPTS_FILE="$HOME/.cache/wallust/fzf"
+export BAT_THEME="${BAT_THEME:-ansi}"
+
 # Format man pages
 export MANROFFOPT=-c
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"

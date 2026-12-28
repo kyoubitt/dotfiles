@@ -149,8 +149,12 @@ Item {
         visible: picture.status === Image.Ready
     }
 
+    // centred by its drawn shape: a line of text keeps room under it for tails a capital does not have
+    TextMetrics { id: ink; font: letter.font; text: letter.text }
     LockText {
-        anchors.centerIn: parent
+        id: letter
+        x: Math.round(root.width / 2 - ink.tightBoundingRect.x - ink.tightBoundingRect.width / 2)
+        y: Math.round(root.height / 2 - baselineOffset - ink.tightBoundingRect.y - ink.tightBoundingRect.height / 2)
         visible: picture.status !== Image.Ready
         text: SystemInfo.username.length > 0 ? SystemInfo.username[0].toUpperCase() : "?"
         color: ScreenColors.accent

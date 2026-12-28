@@ -1,0 +1,4 @@
+# Written by wallust from the current wallpaper or theme.
+osd-color="{{foreground}}"
+osd-selected-color="{{color4}}"
+osd-border-color="{{background}}"

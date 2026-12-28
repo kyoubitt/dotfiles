@@ -13,14 +13,15 @@ Item {
     property bool grouped: false
 
     readonly property alias module: mod
-    readonly property bool own: ["left", "workspaces", "media", "timedate", "dnd", "wifi", "bt", "vol", "bat"].includes(blockId)
+    readonly property bool own: ["left", "workspaces", "media", "timedate", "dnd", "clip", "wifi", "bt", "vol", "bat"].includes(blockId)
     width: own ? mine.width : mod.width
     height: barHeight
     visible: own ? mine.width > 0 : mod.moduleActive && mod.effectiveVisible && mod.width > 0
     property bool preview: false
     property var glow: null
+    property bool alone: false
 
-    BarItem { id: mine; visible: root.own; kind: root.own ? root.blockId : ""; barHeight: root.barHeight; preview: root.preview; glow: root.glow }
+    BarItem { id: mine; visible: root.own; kind: root.own ? root.blockId : ""; barHeight: root.barHeight; preview: root.preview; glow: root.glow; alone: root.alone }
 
     QtObject {
         id: host

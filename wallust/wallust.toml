@@ -9,3 +9,7 @@ check_contrast = true
 wallust-json = { src = "wallust-colors.json", dst = "~/.cache/wallust/colors.json" }
 zathurarc = { src = "zathurarc", dst = "~/.config/zathura/zathurarc" }
 starship = { src = "starship", dst = "~/.config/starship/starship.toml" }
+# Apps that only need to be told where their colours are: scripts/link-colours.sh does that once.
+btop = { src = "btop", dst = "~/.config/btop/themes/umbra.theme" }
+fzf = { src = "fzf", dst = "~/.cache/wallust/fzf" }
+mpv = { src = "mpv", dst = "~/.cache/wallust/mpv.conf" }

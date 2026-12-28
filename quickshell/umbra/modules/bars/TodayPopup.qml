@@ -11,7 +11,7 @@ import qs.services
 Item {
     id: root
 
-    readonly property real contentHeight: 520
+    readonly property real contentHeight: 440
     readonly property real contentWidth: 32 + order.reduce((sum, k) => sum + blocks[k] + 16, 0)
     implicitWidth: contentWidth; implicitHeight: contentHeight
 
@@ -29,7 +29,7 @@ Item {
     function pad(n: int): string { return (n < 10 ? "0" : "") + n }
 
     // ---- the order of the three parts and of the four small boxes; hold one to pick it up (bars.today)
-    readonly property var blocks: ({ calendar: 266, ring: 630, weather: 300 })
+    readonly property var blocks: ({ calendar: 266, ring: 490, weather: 270 })
     readonly property var parts: (Config.options?.bars?.today?.calendar ?? false) ? ["calendar", "ring", "weather"] : ["ring", "weather"]
     onPartsChanged: order = tidy(Config.options?.bars?.today?.order, parts)
     function tidy(list: var, known: var): var { const l = [...(list ?? [])].filter((k, i, a) => known.includes(k) && a.indexOf(k) === i); return l.concat(known.filter(k => !l.includes(k))) }
@@ -351,9 +351,9 @@ Item {
         key: "ring"
     Item {
         id: ring
-        x: 0; y: 0; width: 630; height: parent.height - 14
-        readonly property real rx: 272
-        readonly property real ry: 194
+        x: 0; y: 0; width: 490; height: parent.height - 14
+        readonly property real rx: 212
+        readonly property real ry: 158
         readonly property bool alive: visible && root.hasWeather
         Notches { onNotch: by => root.toDay(root.goal + by) }
 
@@ -402,7 +402,7 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 2
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: DateTime.time.replace(/\s*[ap]m$/i, ""); font.pixelSize: BarStyle.px(104); font.weight: Font.DemiBold; font.letterSpacing: -2 }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: DateTime.time.replace(/\s*[ap]m$/i, ""); font.pixelSize: BarStyle.px(82); font.weight: Font.DemiBold; font.letterSpacing: -2 }
             BarText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: root.shade
@@ -425,7 +425,7 @@ Item {
                 x: ring.width / 2 + Math.cos(rad) * ring.rx - width / 2
                 y: ring.height / 2 + Math.sin(rad) * ring.ry - height / 2
                 z: near
-                scale: 0.8 + 0.25 * near
+                scale: 0.72 + 0.22 * near
                 opacity: root.shade * (0.55 + 0.45 * near)
                 Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; color: hr.lit ? BarStyle.accent : BarStyle.cardHigh
                     border.width: hr.now && !hr.lit ? 1.5 : 0; border.color: BarStyle.accent
@@ -450,7 +450,7 @@ Item {
         key: "weather"
     Item {
         id: sky
-        x: 0; y: 10; width: 300; height: parent.height - 30
+        x: 0; y: 10; width: 270; height: parent.height - 30
         visible: root.hasWeather
         Notches { onNotch: by => root.toDay(root.goal + by) }
 
@@ -461,16 +461,16 @@ Item {
             PanelButton { tone: "plain"; size: 30; icon: "chevron_right"; tip: "Next day"; opacity: root.goal < root.forecast.length - 1 ? 1 : 0.3; onTapped: root.toDay(root.goal + 1) }
         }
 
-        BarText { id: temp; y: 32; text: Math.round(root.counted) + "°"; font.pixelSize: BarStyle.px(56); font.weight: Font.DemiBold; font.letterSpacing: -2 }
+        BarText { id: temp; y: 26; text: Math.round(root.counted) + "°"; font.pixelSize: BarStyle.px(48); font.weight: Font.DemiBold; font.letterSpacing: -2 }
         Column {
-            x: temp.width + 14; y: 48; width: parent.width - x; opacity: root.shade
+            x: temp.width + 14; y: 37; width: parent.width - x; opacity: root.shade
             BarText { width: parent.width; elide: Text.ElideRight; text: BarStyle.weatherText(root.looking ? root.looking.code : root.view === 0 ? root.w.wCode : root.day?.code) }
             BarText { width: parent.width; elide: Text.ElideRight; text: String(root.w.city ?? "").split(",")[0]; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
         }
 
         Item {
             id: facts
-            y: 108; width: parent.width; height: 94
+            y: 88; width: parent.width; height: 90
             Repeater {
                 model: ["feels", "wind", "humidity", "rain"]
                 delegate: Rectangle {
@@ -479,7 +479,7 @@ Item {
                     readonly property var f: root.facts[modelData]
                     readonly property int at: root.factOrder.indexOf(modelData)
                     readonly property real slotX: (at % 2) * (width + 6)
-                    readonly property real slotY: Math.floor(at / 2) * 50
+                    readonly property real slotY: Math.floor(at / 2) * 46
                     property point from: Qt.point(0, 0)
                     width: (facts.width - 6) / 2; height: 44; radius: BarStyle.radiusSmall
                     color: pin.up ? BarStyle.cardHighSolid : BarStyle.card
@@ -491,7 +491,7 @@ Item {
                     Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } }
                     function place(): void {
                         if (!pin.up) return
-                        const col = x + width / 2 > facts.width / 2 ? 1 : 0, row = y + height / 2 > 47 ? 1 : 0
+                        const col = x + width / 2 > facts.width / 2 ? 1 : 0, row = y + height / 2 > 45 ? 1 : 0
                         if (row * 2 + col !== at) root.factOrder = root.moved(root.factOrder, modelData, row * 2 + col)
                     }
                     onXChanged: place()
@@ -513,7 +513,7 @@ Item {
         // the days, each on the same scale from the coldest to the warmest; click one to see its hours
         Column {
             id: week
-            y: 210
+            y: 186
             readonly property real lo: Math.min(...root.forecast.map(d => Number(d.low)))
             readonly property real hi: Math.max(...root.forecast.map(d => Number(d.high)))
             Repeater {
@@ -523,7 +523,7 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool on: index === root.goal
-                    width: sky.width; height: 38
+                    width: sky.width; height: 32
                     Rectangle { anchors.fill: parent; anchors.leftMargin: -10; anchors.rightMargin: -10; radius: BarStyle.radiusSmall; color: dr.on ? BarStyle.cardHigh : dayMa.containsMouse ? BarStyle.card : "transparent" }
                     BarText { anchors.verticalCenter: parent.verticalCenter; text: dr.index === 0 ? "today" : Qt.formatDate(new Date(dr.modelData.date + "T12:00:00"), "ddd").toLowerCase(); color: dr.on ? BarStyle.text : BarStyle.subtext }
                     BarIcon { x: 54; anchors.verticalCenter: parent.verticalCenter; name: BarStyle.weatherIcon(dr.modelData.code); size: 18; fill: 1; color: dr.on ? BarStyle.text : BarStyle.subtext }

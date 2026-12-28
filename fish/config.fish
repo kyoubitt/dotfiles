@@ -7,6 +7,10 @@ if status is-interactive
     starship init fish | source
 end
 
+# Colours: fzf reads the file wallust writes, bat uses the terminal's own sixteen
+set -gx FZF_DEFAULT_OPTS_FILE $HOME/.cache/wallust/fzf
+set -q BAT_THEME; or set -gx BAT_THEME ansi
+
 # Format man pages
 set -x MANROFFOPT -c
 set -x MANPAGER "sh -c 'col -bx | bat -l man -p'"

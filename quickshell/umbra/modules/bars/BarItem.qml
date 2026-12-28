@@ -20,6 +20,7 @@ Item {
     readonly property color ink: BarStyle.text
     readonly property color inkSoft: BarStyle.subtext
     property var glow: null                    // the tab's light
+    property bool alone: false                 // nothing else sits in this tab
     property string icon: ""
     property string label: ""
     property bool dim: false
@@ -40,6 +41,7 @@ Item {
         id: chip
         property bool on: false
         property bool hot: false
+        property bool whole: false
         height: root.barHeight
         onOnChanged: root.glow?.mark(chip, on)
         onHotChanged: root.glow?.hover(chip, hot)
@@ -60,7 +62,8 @@ Item {
         property Component art: null         // drawn instead of the icon
         signal tapped()
         signal alternate()
-        signal wheeled(real by)             // notches; a touchpad or a finger gives fractions
+        signal wheeled(var w)
+        signal slid(real by)                // a finger along it, in notches
         implicitWidth: line.width + 18; height: root.barHeight
         Chip { width: parent.width; on: root.lit; hot: ma.containsMouse }
         Row {
@@ -76,7 +79,7 @@ Item {
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onClicked: m => { if (m.button === Qt.LeftButton) st.tapped(); else st.alternate() }
-            onWheel: w => st.wheeled(w.angleDelta.y / 120)
+            onWheel: w => st.wheeled(w)
             onPressAndHold: m => { if (BarState.touch) st.alternate() }
         }
         // a finger slides along it
@@ -84,14 +87,14 @@ Item {
             property real at: 0
             target: null; acceptedDevices: PointerDevice.TouchScreen; yAxis.enabled: false; enabled: !root.preview
             onActiveChanged: { at = 0; BarState.touched() }
-            onActiveTranslationChanged: if (active) { st.wheeled((activeTranslation.x - at) / 14); at = activeTranslation.x }
+            onActiveTranslationChanged: if (active) { st.slid((activeTranslation.x - at) / 7); at = activeTranslation.x }
         }
         BarTip { text: st.tip; external: ma.containsMouse }
     }
 
     Loader {
         id: body
-        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat })[root.kind] ?? null
+        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, clip: cClip, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat })[root.kind] ?? null
     }
 
     Component {
@@ -232,7 +235,7 @@ Item {
         Item {
             readonly property var opts: Config.options?.bars?.top ?? ({})
             implicitWidth: clockRow.width + 24; height: root.barHeight
-            Chip { width: parent.width; on: root.lit; hot: cma.containsMouse }
+            Chip { width: parent.width; on: root.lit; hot: cma.containsMouse; whole: root.alone }
             Row {
                 id: clockRow
                 anchors.centerIn: parent; spacing: 12
@@ -257,6 +260,10 @@ Item {
             onTapped: root.open("notifications")
             onAlternate: Notifications.toggleSilent()
         }
+    }
+    Component {
+        id: cClip
+        Status { icon: "content_paste"; tip: "Clipboard"; onTapped: root.open("clipboard") }
     }
     Component {
         id: cWifi
@@ -285,13 +292,13 @@ Item {
             readonly property real v: a?.volume ?? 0
             readonly property bool off: (a?.muted ?? false) || v <= 0
             icon: off ? "volume_off" : v < 0.5 ? "volume_down" : "volume_up"
-            number: Math.round(v * 100)
+            number: Math.round(roll.shown * 100)
             dim: off
             onTapped: root.open("volume")
             onAlternate: if (a) a.muted = !a.muted
-            // 4 % a notch; small touchpad movements add up in `owed` until they make a whole percent
-            property real owed: 0
-            onWheeled: by => { if (!a) return; owed += by * 4; const n = Math.trunc(owed); if (n === 0) return; owed -= n; a.volume = Math.max(0, Math.min(1, Math.round(v * 100 + n) / 100)) }
+            Roll { id: roll; value: v; onMoved: to => { if (!a) return; if (to > 0 && a.muted) a.muted = false; a.volume = to } }
+            onWheeled: w => roll.wheel(w)
+            onSlid: by => roll.add(by)
         }
     }
     Component {
@@ -299,7 +306,7 @@ Item {
         Status {
             readonly property int pct: Math.round(Battery.percentage * 100)
             label: String(pct)
-            art: Component { BarBattery { level: Battery.percentage; charging: Battery.isPluggedIn; color: root.ink; tone: Battery.isPluggedIn ? BarStyle.success : Battery.percentage <= 0.15 ? BarStyle.danger : Battery.percentage <= 0.3 ? BarStyle.warning : root.ink } }
+            art: Component { BarBattery { level: Battery.percentage; charging: Battery.isPluggedIn; tone: Battery.isPluggedIn ? root.ink : Battery.percentage <= 0.15 ? BarStyle.danger : Battery.percentage <= 0.3 ? BarStyle.warning : root.ink } }
             onTapped: root.open("battery")
         }
     }

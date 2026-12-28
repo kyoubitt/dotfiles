@@ -152,35 +152,6 @@ PanelWindow {
     }
 
     Connections {
-        target: (typeof Config !== "undefined") ? Config : null
-        function onSettingsLoaded() {
-            LauncherController.hide();
-            launcherWindow.configRevision++;
-        }
-    }
-
-    Connections {
-        target: (typeof I18n !== "undefined") ? I18n : null
-        function onLanguageChanged() {
-            launcherWindow.tabAppsTitle = (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_applications", "Applications") : "Applications";
-            launcherWindow.tabFilesTitle = (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_files", "Files") : "Files";
-            launcherWindow.tabEmojisTitle = (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_emojis", "Emojis") : "Emojis";
-            if (launcherWindow.isVisible) {
-                launcherWindow.loadApps();
-                if (launcherWindow.currentTabIndex === 0) {
-                    launcherWindow.executeFilter(searchInput.text);
-                } else if (launcherWindow.currentTabIndex === 1) {
-                    launcherWindow.executeFileSearch(searchInput.text);
-                } else {
-                    launcherWindow.executeEmojiFilter(searchInput.text);
-                }
-            } else {
-                launcherWindow.appsLoaded = false;
-            }
-        }
-    }
-
-    Connections {
         target: (typeof DesktopEntries !== "undefined") ? DesktopEntries : null
         function onApplicationsChanged() {
             if (launcherWindow.isVisible) {
@@ -1613,13 +1584,7 @@ PanelWindow {
                             opacity: (appList.count > 0 && appList.currentIndex >= 0)
                                      ? launcherWindow.getItemOpacity(appList.currentIndex)
                                      : 0.0
-                            Behavior on opacity {
-                                enabled: !itemsIntroSequence.running
-                                NumberAnimation {
-                                    duration: BarStyle.ms(170)
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                            // no fade of its own: it comes and goes with its row
                             x: 0
                             width: appList.width
                             height: launcherWindow.s(44)

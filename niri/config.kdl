@@ -15,9 +15,8 @@ input {
     keyboard {
         xkb {
             layout "us"
-            options "caps:escape"
-}
-}
+        }
+    }
 
     touchpad {
         tap

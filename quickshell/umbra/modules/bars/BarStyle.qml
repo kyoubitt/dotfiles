@@ -44,7 +44,12 @@ Singleton {
     }
     readonly property color shade: tint === "black" ? "#000000" : tint === "clear" ? "#0b0b0d" : pale ? "#f4f4f7"
         : tint === "accent" ? deep(accent, 0.2) : deep(WallustTheme.rawBackground, themed ? 0.17 : 0.062)
-    readonly property real glassTint: solid ? 1 : Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.6 : 0.95)
+    // how bright the picture is: 0 for a dark one, 1 for a pale one. Clear glass has no blur to calm what is behind it, so
+    // over a bright picture it takes more shade.
+    readonly property ColorQuantizer seen: ColorQuantizer { depth: 0; rescaleSize: 32; source: clear && (Config.options?.background?.wallpaperPath ?? "") !== "" ? Qt.resolvedUrl("file://" + Config.options.background.wallpaperPath) : "" }
+    readonly property color average: seen.colors[0] ?? "#000000"
+    readonly property real glare: Math.max(0, Math.min(1, (0.3 * average.r + 0.59 * average.g + 0.11 * average.b - 0.3) / 0.3))
+    readonly property real glassTint: solid ? 1 : Math.min(0.95, Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.6 + 0.6 * glare : 0.95))
     readonly property bool blur: glassStyle === "frosted" && (look?.glass?.blur ?? true)
     readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100 * (clear ? 1.25 : solid ? 0.45 : 1)
     readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100

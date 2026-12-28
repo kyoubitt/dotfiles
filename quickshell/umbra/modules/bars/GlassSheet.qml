@@ -8,6 +8,8 @@ Item {
 
     property string edge: "top"            // top, bottom, left or right
     property color color: BarStyle.glass
+    property color glow: "transparent"     // a light on the glass, strongest at the edge
+    property real glowDeep: 1000
     property bool bare: false              // draws nothing, for a sheet that floats for a moment
     property real radius: BarStyle.radiusSheet
     property real flare: BarStyle.flare
@@ -43,6 +45,8 @@ Item {
         property real flare: Math.max(0.01, root.f)
         property real bevel: 22
         property real rim: BarStyle.rim
+        property color glow: root.glow
+        property real glowDeep: root.glowDeep
         fragmentShader: Qt.resolvedUrl("shaders/sheet.frag.qsb")
     }
 }

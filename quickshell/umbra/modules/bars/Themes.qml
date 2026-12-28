@@ -19,7 +19,12 @@ Singleton {
         root.wanted = id
         later.restart()
     }
-    property string wanted: ""
+    property string wanted: current
+    // a picked accent goes the same way, so the apps get it too
+    readonly property string accent: Config.options?.colours?.accent ?? ""
+    property bool awake: false
+    onAccentChanged: if (awake) { wanted = current; later.restart() }
+    Timer { running: Config.ready; interval: 1500; onTriggered: root.awake = true }
     // the settings file is written first: the script writes to it too
     Timer {
         id: later

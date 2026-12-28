@@ -5,6 +5,10 @@ Item {
     id: root
     property Item hot: null
     property Item open: null
+    // the item owns the whole tab (the clock): the glass itself lights up, not a pill in it
+    readonly property bool whole: at?.whole ?? false
+    property color light: !whole ? "transparent" : Qt.alpha(BarStyle.text, at === open ? 0.17 : 0.13)
+    Behavior on light { ColorAnimation { duration: BarStyle.motionFast } }
     readonly property Item at: hot ?? open
     // where an item sits in here, following every move on the way up
     function along(item): real { let x = 0; while (item && item !== root.parent) { x += item.x; item = item.parent } return x }
@@ -18,7 +22,7 @@ Item {
         x: root.toX; width: root.toW; height: root.height - 8; y: 4
         radius: Math.min(height / 2, BarStyle.radiusMedium)
         color: root.at === root.open ? BarStyle.pressFill : BarStyle.hoverFill
-        opacity: root.at ? 1 : 0
+        opacity: root.at && !root.whole ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
         // appears where it is needed, and slides from there
         Behavior on x { enabled: root.lit; NumberAnimation { duration: BarStyle.ms(170); easing.type: BarStyle.settle; easing.overshoot: 0.6 } }

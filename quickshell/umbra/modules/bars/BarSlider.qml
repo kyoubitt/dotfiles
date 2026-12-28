@@ -9,7 +9,8 @@ Item {
     property real value: 0
     property string icon: ""
     property string label: ""
-    property real step: 0.05
+    property real step: 0.02
+    Roll { id: roll; value: root.value; from: root.minimum; to: root.maximum; by: root.step; onMoved: v => root.moved(v) }
     property real minimum: 0
     property real maximum: 1
     property int trackHeight: 36
@@ -26,7 +27,7 @@ Item {
     // until the drag has ended and the service has caught up (or 300 ms passed).
     property real local: 0
     property bool holding: false
-    readonly property real target: Math.max(0, Math.min(1, root.holding ? root.local : value))
+    readonly property real target: Math.max(0, Math.min(1, root.holding ? root.local : roll.shown))
     property real shown: 0
     onTargetChanged: root.shown = root.target
     Component.onCompleted: root.shown = root.target
@@ -98,6 +99,6 @@ Item {
         onPressed: mouse => { release.stop(); root.fromX(mouse.x) }
         onReleased: release.restart()
         onPositionChanged: mouse => { if (pressed) root.fromX(mouse.x) }
-        onWheel: wheel => root.moved(Math.max(root.minimum, Math.min(root.maximum, root.value + (wheel.angleDelta.y > 0 ? root.step : -root.step))))
+        onWheel: w => roll.wheel(w)
     }
 }

@@ -1,0 +1,2 @@
+--color=bg:-1,bg+:{{color4}},fg:{{foreground}},fg+:{{background}},hl:{{color4}},hl+:{{background}},gutter:-1
+--color=prompt:{{color4}},pointer:{{background}},marker:{{color5}},spinner:{{color4}},info:{{color8}},header:{{color8}},border:{{color8}},query:{{foreground}}

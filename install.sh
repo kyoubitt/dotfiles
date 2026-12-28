@@ -333,6 +333,7 @@ settings_and_colours() {
   [[ -f "$wallpaper" ]] || wallpaper="$DEFAULT_WALLPAPER"
   mkdir -p "$HOME/.cache/awww"
   printf '%s\n' "$wallpaper" > "$HOME/.cache/awww/last-wallpaper"
+  quiet bash "$DOTDIR/scripts/link-colours.sh"      # btop and mpv: where their colours are
   quiet timeout 90 bash "$CONFIG_DIR/quickshell/umbra/scripts/colors/switchwall.sh" --mode dark --image "$wallpaper"
   for file in "$HOME/.cache/wallust/colors.json" "$HOME/.local/state/quickshell/user/generated/colors.json" "$CONFIG_DIR/ghostty/colors"; do
     [[ -s "$file" ]] || { warn "Some colours were not generated (${file##*/}). Pick a wallpaper with Super+W to retry."; return 0; }

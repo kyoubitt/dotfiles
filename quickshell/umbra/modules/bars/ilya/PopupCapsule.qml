@@ -13,14 +13,15 @@ Item {
     property bool lit: hover.containsMouse
     property bool interactive: false          // press and drag up or down to set the level, wheel steps it
     signal moved(real fraction)
-    signal stepped(real by)                   // notches; a touchpad gives fractions
+    Roll { id: roll; value: root.level; onMoved: v => root.moved(v) }
 
     implicitWidth: 112
     implicitHeight: 160
 
     property real shown: 0
-    Behavior on shown { NumberAnimation { duration: BarStyle.ms(500); easing.type: Easing.OutCubic } }
-    onLevelChanged: shown = Math.max(0, Math.min(1, level))
+    Behavior on shown { NumberAnimation { duration: BarStyle.ms(root.interactive ? 110 : 500); easing.type: Easing.OutCubic } }
+    readonly property real goal: roll.shown
+    onGoalChanged: shown = Math.max(0, Math.min(1, goal))
     Component.onCompleted: shown = Math.max(0, Math.min(1, level))
 
     component Face: Item {
@@ -55,6 +56,6 @@ Item {
         cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
         onPressed: m => { if (root.interactive) root.moved(Math.max(0, Math.min(1, 1 - m.y / height))) }
         onPositionChanged: m => { if (root.interactive && pressed) root.moved(Math.max(0, Math.min(1, 1 - m.y / height))) }
-        onWheel: w => { if (root.interactive) root.stepped(w.angleDelta.y / 120) }
+        onWheel: w => { if (root.interactive) roll.wheel(w); else w.accepted = false }
     }
 }

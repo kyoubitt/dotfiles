@@ -1,93 +1,81 @@
-// Toggle tiles after end-4/dots-hyprland's AndroidQuickToggleButton (GPL-3.0): a pill when off, a rounded rectangle when on.
 import QtQuick
 import Quickshell.Bluetooth
 import qs
 import qs.services
 
-// The toggle grid: two tiles to a row, the last one alone takes the whole row. Click flips a setting; right-click opens
-// that setting's details.
-Flow {
+// The switches of the left panel: Wi-Fi and Bluetooth with their name and a way into their panel, three round ones below.
+Column {
     id: root
+    spacing: 14
 
-    spacing: 8
+    function details(tab: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "network", tab: tab, x: 0, side: "" } }
 
-    function details(kind: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: kind, x: 1700 } }
-
-    component Tile: BarButton {
-        id: tile
+    // tap: on or off; the arrow: its panel
+    component Wide: Rectangle {
+        id: wide
         property string icon
         property string title
         property string sub
         property bool on: false
-        // Right-click opens details. As in end-4's wide toggles, only the icon chip lights up then; a plain toggle
-        // fills the whole tile with the accent.
-        property bool menu: false
-        // The last tile of an odd count takes the whole row.
-        property bool wide: false
-        readonly property bool whole: on && !menu
-        readonly property int chipSize: height - 12
-
-        tone: whole ? "filled" : "tonal"
-        width: wide ? root.width : Math.floor((root.width - 8) / 2)
-        height: 54
-        radius: BarStyle.radiusMedium
-
+        signal tapped()
+        signal more()
+        width: root.width; height: 56; radius: BarStyle.radiusMedium
+        color: BarStyle.card
+        BarHoverFill { anchors.fill: parent; radius: parent.radius; hovered: wh.hovered; pressed: wm.pressed }
+        HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
+        MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else wide.tapped() } }
         Rectangle {
-            id: chip
-            x: 6; anchors.verticalCenter: parent.verticalCenter
-            width: tile.chipSize; height: tile.chipSize
-            radius: Math.max(0, tile.radius - 6)
-            color: tile.menu ? (tile.on ? BarStyle.accent : BarStyle.cardHigh) : "transparent"
+            x: 9; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: 19
+            color: wide.on ? BarStyle.accent : BarStyle.cardHigh
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            BarIcon { anchors.centerIn: parent; name: tile.icon; fill: tile.on ? 1 : 0; size: 22; color: tile.on ? BarStyle.onAccent : BarStyle.text }
+            BarIcon { anchors.centerIn: parent; name: wide.icon; size: 20; fill: 1; color: wide.on ? BarStyle.onAccent : BarStyle.subtext }
         }
         Column {
-            x: chip.x + chip.width + 9
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - x - 12
-            BarText { text: tile.title; width: parent.width; elide: Text.ElideRight; font.weight: Font.DemiBold; font.pixelSize: BarStyle.px(12); color: tile.ink }
-            BarText { text: tile.sub; width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(11); color: tile.inkSoft; opacity: tile.whole ? 0.85 : 1 }
+            x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 48
+            BarText { width: parent.width; elide: Text.ElideRight; text: wide.title; font.weight: Font.DemiBold }
+            BarText { width: parent.width; elide: Text.ElideRight; text: wide.sub; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
         }
+        PanelButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } tone: "plain"; radius: 18; icon: "chevron_right"; tip: "More"; onTapped: wide.more() }
+    }
+    component Round: Item {
+        id: rd
+        property string icon
+        property string title
+        property bool on: false
+        signal tapped()
+        signal more()
+        width: Math.floor(root.width / 3); height: 78
+        BarButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 52; height: 52; radius: 26; toggled: rd.on
+            onTapped: rd.tapped(); onSecondary: rd.more()
+            BarIcon { anchors.centerIn: parent; name: rd.icon; size: 22; fill: rd.on ? 1 : 0; color: parent.parent.ink }
+        }
+        BarText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: rd.title; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
     }
 
-    Tile {
-        menu: true
-        icon: NetLink.iwd ? NetLink.icon : Network.materialSymbol
-        title: "Wi-Fi"
-        sub: NetLink.iwd ? (NetLink.connected ? NetLink.ssid : (NetLink.wifiEnabled ? "Not connected" : "Off")) : (Network.networkName || "Network")
-        on: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled
-        onTapped: NetLink.iwd ? NetLink.setPowered(!NetLink.wifiEnabled) : Network.toggleWifi()
-        onSecondary: root.details("network")
+    Column {
+        width: parent.width; spacing: 8
+        Wide {
+            icon: NetLink.iwd ? NetLink.icon : Network.materialSymbol; title: "Wi-Fi"
+            on: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled
+            sub: !on ? "Off" : (NetLink.iwd ? NetLink.ssid : Network.networkName) || (Network.ethernet || NetLink.ethUp ? "Cable" : "Not connected")
+            onTapped: if (NetLink.iwd) NetLink.setPowered(!NetLink.wifiEnabled); else Network.toggleWifi()
+            onMore: root.details("wifi")
+        }
+        Wide {
+            visible: BluetoothStatus.available
+            icon: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"; title: "Bluetooth"
+            on: BluetoothStatus.enabled
+            sub: !on ? "Off" : BluetoothStatus.activeDeviceSummary() || "On"
+            onTapped: { const a = Bluetooth.defaultAdapter; if (a) a.enabled = !a.enabled }
+            onMore: root.details("bt")
+        }
     }
-    Tile {
-        visible: BluetoothStatus.available
-        menu: true
-        icon: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"
-        title: "Bluetooth"
-        sub: !BluetoothStatus.enabled ? "Off" : (BluetoothStatus.activeDeviceSummary() || "On")
-        on: BluetoothStatus.enabled
-        onTapped: { const a = Bluetooth.defaultAdapter; if (a) a.enabled = !a.enabled }
-        onSecondary: root.details("network")
+    Row {
+        Round { icon: Notifications.silent ? "notifications_off" : "notifications"; title: Notifications.silent ? "Muted" : "Messages"; on: Notifications.silent; onTapped: Notifications.toggleSilent(); onMore: BarState.settingsPage("Alerts") }
+        Round { icon: "bedtime"; title: "Night light"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
+        // steps through the three looks
+        Round { readonly property var now: BarStyle.looks.find(k => k.v === BarStyle.glassStyle); icon: now.i; title: now.l; onTapped: BarStyle.nextLook(); onMore: { BarState.closeAll(); BarState.settingsPage("look") } }
     }
-    Tile {
-        icon: Notifications.silent ? "notifications_off" : "notifications"
-        title: "Do not disturb"
-        sub: Notifications.silent ? "On" : "Off"
-        on: Notifications.silent
-        onTapped: Notifications.toggleSilent()
-    }
-    Tile {
-        menu: true
-        icon: (Audio.sink?.audio?.muted ?? false) ? "volume_off" : "volume_up"
-        title: "Sound"
-        sub: (Audio.sink?.audio?.muted ?? false) ? "Muted" : Math.round(Audio.value * 100) + "%"
-        on: !(Audio.sink?.audio?.muted ?? false)
-        onTapped: Audio.toggleMute()
-        onSecondary: root.details("volume")
-    }
-    Tile { icon: "bedtime"; title: "Night light"; sub: BarTools.nightLight ? "On" : "Off"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
-    Tile { icon: "self_improvement"; title: "Focus"; sub: BarTools.focusMode ? "On" : "Off"; on: BarTools.focusMode; onTapped: BarTools.toggleFocusMode() }
-    // steps through the three looks; a right-click opens the page
-    Tile { menu: true; readonly property var now: BarStyle.looks.find(k => k.v === BarStyle.glassStyle); icon: now.i; title: "Glass"; sub: now.l; on: true; onTapped: BarStyle.nextLook(); onSecondary: { BarState.closeAll(); BarState.settingsPage("look") } }
-    Tile { wide: !BluetoothStatus.available; icon: "coffee"; title: "Caffeine"; sub: BarTools.caffeine ? "Staying awake" : "Off"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
 }

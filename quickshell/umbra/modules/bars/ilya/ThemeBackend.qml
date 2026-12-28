@@ -48,13 +48,13 @@ QtObject {
     readonly property color sapphire: Qt.lighter(blue, 1.2)
     readonly property color lavender: Qt.tint(blue, Qt.rgba(1, 1, 1, 0.3))
     readonly property color mauve: BarStyle.accent
-    readonly property color pink: "#f5c2e7"
+    readonly property color pink: Svc.WallustColors.magenta
     readonly property color red: c.colError
-    readonly property color maroon: "#eba0ac"
-    readonly property color peach: "#fab387"
-    readonly property color yellow: "#f9e2af"
-    readonly property color green: "#a6e3a1"
-    readonly property color teal: "#94e2d5"
+    readonly property color maroon: Svc.WallustColors.red
+    readonly property color peach: BarStyle.warning
+    readonly property color yellow: Svc.WallustColors.yellow
+    readonly property color green: Svc.WallustColors.green
+    readonly property color teal: Svc.WallustColors.cyan
 
 
     // Nerd Font glyph -> Material Symbol, so every bar icon is one font at one size
