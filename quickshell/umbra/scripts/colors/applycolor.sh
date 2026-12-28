@@ -101,6 +101,13 @@ apply_ghostty() {
       echo "palette = $i=$(get_color term$i)"
     done
   } > "$ghostty_colors_file"
+  # open terminals read their colours again; only those that listen for the signal (it would close an older Ghostty)
+  local pid caught
+  for pid in $(pgrep -u "$UID" -x ghostty); do
+    caught=$(awk '/^SigCgt/ { print $2 }' "/proc/$pid/status" 2>/dev/null) || continue
+    [ -n "$caught" ] && (( 0x$caught & 0x800 )) && kill -USR2 "$pid"
+  done
+  return 0
 }
 
 # Small bg/fg/accent JSON for the waffle Start Menu (SMColors.qml), sourced
@@ -174,6 +181,3 @@ fi
 # jobs above have written anything, which is misleading.
 wait "${apply_pids[@]}" 2>/dev/null
 notify-send "Theme" "Synced with wallpaper" -a "Theme Manager" -i "preferences-desktop-theme" -t 1500 2>/dev/null &
-
-# wallust wrote the prompt's colours; its template cannot hold the round ends and the Arch logo
-~/.config/wallust/fix-starship-glyphs.sh

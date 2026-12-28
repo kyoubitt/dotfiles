@@ -11,7 +11,7 @@ import qs.modules.common
 import qs.modules.desktopWidgets
 import "ilya" as Ilya
 
-// One popup at a time, grown out of a bar tab (GlobalStates.barPopup): today, media, volume, network, battery and
+// One popup at a time, grown out of a bar tab (GlobalStates.barPopup): today, media, volume, wifi, bt, battery and
 // system details. Click outside or Escape closes it. The desktop menu is the one popup that opens at the pointer.
 Scope {
     id: root
@@ -30,7 +30,7 @@ Scope {
         function open(kind: string): void {
             // what used to be the system panel is the left panel
             if (["system", "brightness"].includes(kind)) { if (BarState.sidebar !== "left") BarState.toggleSidebar("left"); return }
-            BarState.sidebar = ""; GlobalStates.barPopup = { kind: root.names[kind] ?? kind, x: 960, side: "", tab: kind === "bt" ? "bt" : "" }
+            BarState.sidebar = ""; GlobalStates.barPopup = { kind: root.names[kind] ?? kind, x: 960, side: "", tab: "" }
         }
         function close(): void { GlobalStates.barPopup = null }
         function toggle(kind: string): void { if (["system", "brightness"].includes(kind)) BarState.toggleSidebar("left"); else if (root.kind === (root.names[kind] ?? kind)) close(); else open(kind) }
@@ -49,20 +49,22 @@ Scope {
         today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 808, h: 0, at: "middle" },
         media: { src: Qt.resolvedUrl("MusicPanel.qml"), w: 480, h: 0, at: "left" },
         volume: { src: Qt.resolvedUrl("SoundPanel.qml"), w: 380, h: 0, at: "right" },
-        network: { src: Qt.resolvedUrl("NetworkPanel.qml"), w: 400, h: 0, at: "right" },
+        wifi: { src: Qt.resolvedUrl("WifiPanel.qml"), w: 580, h: 0, at: "right" },
+        bt: { src: Qt.resolvedUrl("BluetoothPanel.qml"), w: 580, h: 0, at: "right" },
         battery: { src: Qt.resolvedUrl("BatteryPanel.qml"), w: 380, h: 0, at: "right" },
         notifications: { src: Qt.resolvedUrl("NotificationCentre.qml"), w: 420, h: 0, at: "right" },
         clipboard: { src: Qt.resolvedUrl("ClipboardPanel.qml"), w: 420, h: 0, at: "right" },
         sysmon: { src: Qt.resolvedUrl("SystemMonitor.qml"), w: 380, h: 0, at: "right" }
     })
     // other names people and old keybinds use
-    readonly property var names: ({ calendar: "today", weather: "today", clock: "today", wifi: "network", bt: "network", sound: "volume" })
+    readonly property var names: ({ calendar: "today", weather: "today", clock: "today", network: "wifi", bluetooth: "bt", sound: "volume" })
     readonly property string kind: names[popup?.kind ?? ""] ?? (popup?.kind ?? "")
     readonly property var spec: kinds[kind] ?? null
     readonly property string side: spec ? (popup?.side || spec.at) : ""
     readonly property int top: BarStyle.barHeight
     function place(side: string, w: real, full: real): real { return side === "left" ? 0 : side === "right" ? full - w : Math.round((full - w) / 2) }
     function close(): void { GlobalStates.barPopup = null }
+    function back(): void { if (!pl.item?.back || !pl.item.back()) close() }
 
     // Created once and shown/hidden, so a click never waits for the window to be built.
     Item {
@@ -77,7 +79,7 @@ Scope {
             WlrLayershell.layer: BarState.covered ? WlrLayer.Overlay : WlrLayer.Top
             onVisibleChanged: if (!visible) { BarState.popupTaken = false; handover.seen = 0 }
             // today is steered with the arrow keys, so it takes them as it opens
-            WlrLayershell.keyboardFocus: ["today", "clipboard"].includes(root.kind) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: ["today", "clipboard", "wifi"].includes(root.kind) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
             // The bar strip stays clickable, so another bar item can be pressed while a popup is open.
             mask: Region { item: backdrop }
@@ -100,9 +102,10 @@ Scope {
                 running: win.visible && seen < 3
                 onTriggered: if (++seen > 2) BarState.popupTaken = true
             }
-            Item { focus: true; Keys.onEscapePressed: root.close() }
+            // a panel may have something open inside it
+            Item { focus: true; Keys.onEscapePressed: root.back() }
 
-            Shortcut { sequence: "Escape"; enabled: root.popup !== null; onActivated: root.close() }
+            Shortcut { sequence: "Escape"; enabled: root.popup !== null; onActivated: root.back() }
 
             // Each tab and what has grown out of it. Two can be on screen for a moment, one leaving while the other arrives.
             component Fall: GlassSheet {

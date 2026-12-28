@@ -157,12 +157,11 @@ Item {
             readonly property var p: NowPlaying.player
             readonly property bool has: root.preview || (p?.trackTitle ?? "") !== ""
             readonly property var opts: Config.options?.bars?.song ?? ({})
-            readonly property bool open: (mma.containsMouse || keys.hovered) && !root.preview && !BarState.touch
+            readonly property bool open: has && (mma.containsMouse || keys.hovered) && !root.preview && !BarState.touch
             readonly property color tone: root.ink
             // nothing chosen would leave nothing to click
             readonly property bool bare: !(opts.cover ?? true) && !(opts.bars ?? true) && !(opts.title ?? true)
-            implicitWidth: has ? line.width + 18 : 0; height: root.barHeight
-            visible: has
+            implicitWidth: line.width + 18; height: root.barHeight
             Chip { width: parent.width; on: root.lit; hot: mma.containsMouse }
             MouseArea {
                 id: mma
@@ -190,7 +189,7 @@ Item {
                     BarIcon { visible: art.status !== Image.Ready; anchors.centerIn: parent; name: "music_note"; size: 14; color: med.tone }
                 }
                 BarIcon { visible: med.bare; anchors.verticalCenter: parent.verticalCenter; name: "music_note"; size: 18; color: med.tone }
-                BarCava { visible: med.opts.bars ?? true; anchors.verticalCenter: parent.verticalCenter; live: visible && NowPlaying.isPlaying && !root.preview; color: med.tone; opacity: NowPlaying.isPlaying || root.preview ? 1 : 0.5 }
+                BarCava { visible: med.has && (med.opts.bars ?? true); anchors.verticalCenter: parent.verticalCenter; live: visible && NowPlaying.isPlaying && !root.preview; color: med.tone; opacity: NowPlaying.isPlaying || root.preview ? 1 : 0.5 }
                 Item {
                     id: words
                     visible: width > 0
@@ -203,8 +202,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(0, med.open ? words.width - controls.width - 8 : words.full); elide: Text.ElideRight
                         visible: words.full > 0 && width > 14
-                        text: root.preview ? "Song title" : (med.p?.trackTitle ?? "")
-                        color: root.ink
+                        text: root.preview ? "Song title" : med.has ? med.p.trackTitle : "Nothing playing"
+                        color: root.ink; opacity: med.has ? 1 : 0.7
                     }
                     Row {
                         id: controls
@@ -225,7 +224,7 @@ Item {
                     }
                 }
             }
-            BarTip { text: med.p?.trackArtist ?? ""; external: mma.containsMouse && !keys.hovered }
+            BarTip { text: med.has ? (med.p?.trackArtist ?? "") : "Music and equaliser"; external: mma.containsMouse && !keys.hovered }
         }
     }
 

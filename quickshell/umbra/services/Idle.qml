@@ -70,7 +70,7 @@ Singleton {
         }
 
         if (lockBeforeSleep) {
-            cmd.push("before-sleep", lockCommand)
+            cmd.push("before-sleep", lockCommand + "Now")
         }
 
         console.log("[Idle] Starting swayidle")

@@ -43,10 +43,19 @@ Singleton {
         property string urgency: notification ? root.urgencyName(notification.urgency) : "Normal"
         property Timer timer
 
-        onNotificationChanged: {
-            if (notification === null) {
-                root.discardNotification(notificationId);
-            }
+        // An app that takes its message back (browsers and chat apps do, after a few seconds) only ends the pop-up: what
+        // it said stays here until it is cleared. The words are written down before the live message goes.
+        function keep(): void {
+            const n = notification
+            if (!n) return
+            appIcon = n.appIcon; appName = n.appName; body = n.body; summary = n.summary
+            image = String(n.image ?? "").startsWith("image://") ? "" : (n.image ?? "")     // a picture held by the live message goes with it
+            urgency = root.urgencyName(n.urgency); isTransient = false; actions = []
+            notification = null
+        }
+        property Connections closing: Connections {
+            target: wrapper.notification
+            function onClosed(reason): void { wrapper.keep(); if (wrapper.popup) root.timeoutNotification(wrapper.notificationId); else root.triggerListChange(); root.save() }
         }
     }
 
@@ -351,13 +360,16 @@ Singleton {
                     });
                 }
 
-                root.unread++;
             }
+            // muted ones count too: the bell shows them once it is on again
+            if (GlobalStates?.barPopup?.kind !== "notifications") root.unread++;
             root.notify(newNotifObject);
             // console.log(notifToString(newNotifObject));
             notifFileView.setText(stringifyList(root.list));
         }
     }
+
+    function save(): void { notifFileView.setText(stringifyList(root.list)) }
 
     function markAllRead() {
         root.unread = 0;
@@ -494,7 +506,8 @@ Singleton {
         }
     }
 
-    function attemptInvokeAction(id, notifIdentifier) {
+    // keep: from the pop-up, where a press opens the message but leaves it in the panel
+    function attemptInvokeAction(id, notifIdentifier, keep = false) {
         console.log("[Notifications] Attempting to invoke action with identifier: " + notifIdentifier + " for notification ID: " + id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
         console.log("Notification server index: " + notifServerIndex);
@@ -502,7 +515,7 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
-            action.invoke()
+            action?.invoke()
 
             if (root._isViewLikeAction(action?.text)) {
                 root._focusOrLaunchFromNotifServerNotif(notifServerNotif)
@@ -511,7 +524,7 @@ Singleton {
         else {
             console.log("Notification not found in server: " + id)
         }
-        root.discardNotification(id);
+        if (keep) root.timeoutNotification(id); else root.discardNotification(id);
     }
 
     function triggerListChange() {

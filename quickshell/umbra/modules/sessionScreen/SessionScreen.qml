@@ -37,16 +37,14 @@ Scope {
         signal tapped()
         function press(): void { hold.keyDown() }
         function release(): void { hold.keyUp() }
-        property string key: ""
         implicitWidth: 128
-        implicitHeight: 128 + 62
+        implicitHeight: 128 + 44
 
         Column {
             y: 128 + 16
             width: parent.width
             spacing: 2
             BarText { anchors.horizontalCenter: parent.horizontalCenter; text: sb.label; color: "#ffffff"; font.pixelSize: 15; font.weight: Font.Bold; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4) }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; text: sb.key.toLowerCase(); color: "#ffffff"; opacity: 0.7; font.pixelSize: 13; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4) }
         }
 
         Item {
@@ -169,13 +167,13 @@ Scope {
                     // fx is how the screen goes once the capsule has fired (ExitFx): fade to black, dim under a moon, or CRT off
                     readonly property var hidden: [...(Config.options?.bars?.power?.hidden ?? [])]
                     readonly property var actions: [
-                        { id: "logout", icon: "logout", label: "Log out", hint: "E", weight: 0.9, tone: "accent", fx: "fade", cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
-                        { id: "lock", icon: "lock", label: "Lock", hint: "L", weight: 0.6, tone: "accent", lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
-                        { id: "sleep", icon: "bedtime", label: "Sleep", hint: "S", weight: 0.8, tone: "accent", fx: "sleep", cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
-                        { id: "restart", icon: "restart_alt", label: "Restart", hint: "R", weight: 1.3, tone: "accent", fx: "crt", cmd: ["systemctl", "reboot"] },
-                        { id: "off", icon: "power_settings_new", label: "Shut down", hint: "U", weight: 1.6, tone: "danger", fx: "crt", cmd: ["systemctl", "poweroff"] }
+                        { id: "logout", icon: "logout", label: "Log out", weight: 0.9, tone: "accent", fx: "fade", cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
+                        { id: "lock", icon: "lock", label: "Lock", weight: 0.6, tone: "accent", lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
+                        { id: "sleep", icon: "bedtime", label: "Sleep", weight: 0.8, tone: "accent", fx: "sleep", cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
+                        { id: "restart", icon: "restart_alt", label: "Restart", weight: 1.3, tone: "accent", fx: "crt", cmd: ["systemctl", "reboot"] },
+                        { id: "off", icon: "power_settings_new", label: "Shut down", weight: 1.6, tone: "danger", fx: "crt", cmd: ["systemctl", "poweroff"] }
                     ].filter(a => !content.hidden.includes(a.id))
-                    property string hintText: "Hold a button, or its key, to confirm"
+                    property string hintText: "Hold to confirm"
                     property bool sent: false
 
                     // The capsule fired: the others fade away and, except for Lock, its liquid floods the window; the command
@@ -225,19 +223,12 @@ Scope {
                     Keys.onEscapePressed: GlobalStates.sessionOpen = false
                     Keys.onLeftPressed: sel = sel <= 0 ? actions.length - 1 : sel - 1
                     Keys.onRightPressed: sel = (sel + 1) % actions.length
-                    // keys do what the mouse does: hold to fill, let go to drain
+                    // Enter does what the mouse does: hold to fill, let go to drain
                     Keys.onReturnPressed: event => { if (!event.isAutoRepeat && sel >= 0) capAt(sel)?.press() }
                     Keys.onEnterPressed: event => { if (!event.isAutoRepeat && sel >= 0) capAt(sel)?.press() }
                     Keys.onReleased: event => {
                         if (event.isAutoRepeat) return
-                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (sel >= 0) capAt(sel)?.release(); return }
-                        const i = actions.findIndex(a => event.key === Qt["Key_" + a.hint])
-                        if (i >= 0) capAt(i)?.release()
-                    }
-                    Keys.onPressed: event => {
-                        if (event.isAutoRepeat) return
-                        const i = actions.findIndex(a => event.key === Qt["Key_" + a.hint])
-                        if (i >= 0) { sel = i; capAt(i)?.press(); event.accepted = true }
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (sel >= 0) capAt(sel)?.release() }
                     }
 
                     Component.onCompleted: content.forceActiveFocus()
@@ -260,7 +251,6 @@ Scope {
                                 }
                                 icon: modelData.icon
                                 label: modelData.label
-                                key: modelData.hint
                                 backdrop: behind
                                 origin: Qt.point(content.x + actionRow.x + x, content.y + actionRow.y + y + (1 - appear) * 40 + (chosen ? 0 : leave * 10))
                                 tone: modelData.tone === "danger" ? BarStyle.danger : BarStyle.accent
@@ -285,7 +275,7 @@ Scope {
                         opacity: (content.hintText.indexOf("Keep") === 0 ? 1 : 0.9) * Math.min(1, content.enter * 1.4) * (1 - content.leave)
                         Behavior on color { ColorAnimation { duration: 160 } }
                     }
-                    Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "Hold a button, or its key, to confirm" }
+                    Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "Hold to confirm" }
                 }
 
                 // On top of everything: the liquid of the fired capsule flooding the window, and what follows it

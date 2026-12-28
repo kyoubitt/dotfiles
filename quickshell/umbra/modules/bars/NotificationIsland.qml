@@ -117,8 +117,8 @@ Scope {
                     if (root.at < 0) return
                     if (mouse.button === Qt.MiddleButton) { root.throwAway(); return }
                     const n = root.current
-                    if (n.actions.some(a => a.identifier === "default")) Notifications.attemptInvokeAction(n.notificationId, "default")
-                    else { if (n.notification) Notifications._focusOrLaunchFromNotifServerNotif(n.notification); Notifications.discardNotification(n.notificationId) }
+                    if (n.actions.some(a => a.identifier === "default")) Notifications.attemptInvokeAction(n.notificationId, "default", true)
+                    else { if (n.notification) Notifications._focusOrLaunchFromNotifServerNotif(n.notification); Notifications.timeoutNotification(n.notificationId) }
                 }
             }
 
@@ -136,7 +136,7 @@ Scope {
                     opacity: root.enter * (1 - Math.min(0.7, Math.abs(pull) / 260))
                     notif: root.current
                     more: Math.max(0, root.queue.length - 1)
-                    onAct: id => Notifications.attemptInvokeAction(root.current.notificationId, id)
+                    onAct: id => Notifications.attemptInvokeAction(root.current.notificationId, id, true)
                 }
                 // the time it has left; none on a message that waits for you
                 Rectangle {

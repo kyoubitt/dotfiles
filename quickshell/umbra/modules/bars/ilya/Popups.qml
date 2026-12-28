@@ -12,16 +12,15 @@ QtObject {
         const now = Date.now();
         if (now - last < 300) return;
         last = now;
-        const map = { music: "media", wifi: "network", bt: "network", system: "sysmon", calendar: "today", weather: "today" };
+        const map = { music: "media", network: "wifi", system: "sysmon", calendar: "today", weather: "today" };
         const k = map[kind] ?? kind;
         if (k === "settings") { GlobalStates.settingsOpen = !GlobalStates.settingsOpen; return; }
         if (k === "launcher" || k === "applauncher") { GlobalStates.searchOpen = !GlobalStates.searchOpen; return; }
-        const tab = (kind === "wifi" || kind === "bt") ? kind : "";
-        if (GlobalStates.barPopup?.kind === k && (GlobalStates.barPopup?.tab ?? "") === tab) { GlobalStates.barPopup = null; return; }
+        if (GlobalStates.barPopup?.kind === k) { GlobalStates.barPopup = null; return; }
         const x = item ? item.mapToItem(null, item.width / 2, 0).x : 960;
         // the popup grows out of the tab that was clicked
         const w = item?.QsWindow?.window?.width ?? 0;
         const side = !w ? "" : x < BarState.left.rest ? "left" : x > w - BarState.right.rest ? "right" : "middle";
-        GlobalStates.barPopup = { kind: k, x: Math.round(x), tab: tab, side: side };
+        GlobalStates.barPopup = { kind: k, x: Math.round(x), tab: "", side: side };
     }
 }

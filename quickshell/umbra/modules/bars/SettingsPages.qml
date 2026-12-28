@@ -108,8 +108,12 @@ QtObject {
             { title: "Fingerprint", kind: "", rows: [
                 { t: "fingerprint", label: "Fingerprint reader" } ] },
             { title: "Lock screen", kind: "", rows: [
+                { t: "locktiles", icon: "animation", label: "How the desktop goes away", hint: "One of the ticked ones, by chance. None ticked: it just locks", path: "bars.lock.effects", def: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"],
+                    opts: [{ v: "wave", l: "Wave" }, { v: "shatter", l: "Glass" }, { v: "curl", l: "Page" }, { v: "burn", l: "Fire" }, { v: "drop", l: "Water" }, { v: "flip", l: "Tiles" }, { v: "glitch", l: "Glitch" }] },
+                { t: "readertiles", icon: "fingerprint", label: "Fingerprint reader", path: "bars.lock.reader", def: "liquid", opts: [{ v: "liquid", l: "Liquid" }, { v: "orbit", l: "Orbit" }, { v: "scan", l: "Scanner" }] },
+                { t: "actions", icon: "visibility", label: "See it", hint: "The real thing, without needing your password: Enter closes it", acts: [{ text: "Show the lock screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "pseudoLock"] }] },
                 { t: "choice", icon: "schedule", label: "Clock", path: "bars.lock.clock", def: "glass", opts: [{ v: "glass", l: "Glass" }, { v: "plain", l: "Plain" }] },
-                { t: "toggle", icon: "notifications", hint: "Anyone who sees the screen can read them", label: "Show messages", path: "lock.showNotifications", def: true },
+                { t: "toggle", icon: "notifications", hint: "Who and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
                 { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true },
                 { t: "toggle", icon: "login", label: "Login screen follows the wallpaper", path: "login.followWallpaper", def: true } ] },
             { title: "Power menu", kind: "", rows: [

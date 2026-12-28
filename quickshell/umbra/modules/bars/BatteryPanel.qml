@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Quickshell.Services.UPower
 import Quickshell.Io
 import qs
@@ -43,25 +42,34 @@ Item {
         id: body
         gap: 14
         Item {
-            width: parent.width; height: 104
-            Shape {
-                id: ring
-                width: 104; height: 104; preferredRendererType: Shape.CurveRenderer
-                component Arc: ShapePath { property real sweep: 360; fillColor: "transparent"; strokeWidth: 9; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 52; centerY: 52; radiusX: 46; radiusY: 46; startAngle: -90; sweepAngle: sweep } }
-                Arc { strokeColor: BarStyle.cardHigh }
-                Arc { strokeColor: root.ready ? root.tone : "transparent"; sweep: 360 * Math.max(0.01, root.shown) }
+            width: parent.width; height: 148
+            Item {
+                id: tank
+                width: 148; height: 148
+                Rectangle { anchors.fill: parent; radius: width / 2; color: BarStyle.card }
+                Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; moving: root.plugged && !root.full }
+                GlassPane { anchors.fill: parent; radius: width / 2; bevel: 40; color: "transparent" }
+                // the number twice: light over the glass, dark where the liquid is
+                component Figure: Column {
+                    property color ink
+                    width: 148; topPadding: 74 - number.height / 2
+                    BarText { id: number; anchors.horizontalCenter: parent.horizontalCenter; text: root.ready ? Math.round(root.shown * 100) : "–"; color: ink; font.pixelSize: BarStyle.px(44); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                    BarIcon { anchors.horizontalCenter: parent.horizontalCenter; visible: root.plugged; name: "bolt"; size: 20; fill: 1; color: ink }
+                }
+                Figure { ink: BarStyle.text }
+                Item {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom } clip: true
+                    height: root.ready ? Math.round(parent.height * root.shown) : 0
+                    Figure { y: parent.height - 148; ink: BarStyle.onAccent }
+                }
             }
             Column {
-                anchors.centerIn: ring
-                BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.ready ? Math.round(root.shown * 100) : "–"; font.pixelSize: BarStyle.px(28); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
-                BarIcon { anchors.horizontalCenter: parent.horizontalCenter; visible: root.plugged; name: "bolt"; size: 16; fill: 1; color: root.tone }
-            }
-            Column {
-                x: 124; anchors.verticalCenter: ring.verticalCenter; width: parent.width - x; spacing: 2
-                BarText { width: parent.width; elide: Text.ElideRight; text: root.headline; font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold }
+                x: 168; anchors.verticalCenter: tank.verticalCenter; width: parent.width - x; spacing: 2
+                BarText { width: parent.width; wrapMode: Text.Wrap; text: root.headline; font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold }
                 BarText { visible: root.watts >= 0.05; text: (root.plugged ? "Filling at " : "Using ") + root.watts.toFixed(1) + " W"; color: BarStyle.subtext }
-                BarText { visible: root.health > 0; text: "Health " + root.health + "%" + (root.cycles > 0 ? ", " + root.cycles + " cycles" : ""); color: BarStyle.subtext }
-                BarText { visible: root.wattHours && root.was > 0; text: "Holds " + root.amount(root.now) + " of " + root.amount(root.was) + " Wh"; color: BarStyle.subtext }
+                BarText { visible: root.health > 0; text: "Health " + root.health + "%"; color: BarStyle.subtext }
+                BarText { visible: root.wattHours && root.was > 0; text: root.amount(root.now) + " of " + root.amount(root.was) + " Wh"; color: BarStyle.subtext }
+                BarText { visible: root.cycles > 0; text: root.cycles + " cycles"; color: BarStyle.subtext }
             }
         }
         Segments {

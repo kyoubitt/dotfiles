@@ -1,7 +1,8 @@
 import QtQuick
 import qs.services
+import qs.modules.common
 
-// Settings > Fingerprint: a glass lens that fills as a finger is saved. fprintd wants a name for every finger; the page
+// Settings > Fingerprint: the reader fills as a finger is saved. fprintd wants a name for every finger; the page
 // takes the next free one by itself, and calls them Finger 1, 2, 3.
 Item {
     id: root
@@ -27,13 +28,12 @@ Item {
 
         Row {
             spacing: 28
-            FingerLens {
+            FingerReader {
                 id: lens
                 width: 184
+                look: Config.options?.bars?.lock?.reader ?? "liquid"
                 readonly property bool saving: root.fp.phase === "touch" || root.fp.phase === "saved"
-                stages: saving ? root.fp.stages : 0
-                passed: root.fp.passed
-                level: saving ? root.fp.passed / root.fp.stages : root.fp.phase === "test" || root.fp.phase === "done" ? 1 : 0
+                level: saving ? root.fp.passed / root.fp.stages : 0
                 mood: !root.ready && root.fp.reader !== "" ? "off" : root.fp.phase === "failed" ? "miss" : root.fp.phase === "done" ? "ok" : root.fp.busy ? "touch" : "ready"
                 // a touch that was not clear, while saving goes on
                 Connections { target: root.fp; function onMessageChanged() { if (root.fp.busy && root.fp.warn) lens.shake() } }

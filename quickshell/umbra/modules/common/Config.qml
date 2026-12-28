@@ -297,6 +297,9 @@ Singleton {
                 }
                 property JsonObject lock: JsonObject {
                     property string clock: "glass"         // glass, plain
+                    // how the desktop gives way: one of these by chance, none for no effect
+                    property list<string> effects: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"]
+                    property string reader: "liquid"       // liquid, orbit, scan
                     property bool music: true
                 }
                 property JsonObject power: JsonObject {

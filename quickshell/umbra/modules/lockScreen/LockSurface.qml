@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.services
@@ -9,27 +8,42 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
 
-// One lock surface per monitor. Two views: a clock view (any key moves on)
-// and a login view. Auth state lives in LockScreen (`lock`); this file is
-// presentation only. Text positions are rounded to whole pixels so text
-// stays sharp.
+// One lock surface per monitor. First the clock with the fingerprint reader under it; any key or touch opens the panel:
+// the middle first (picture, password, reader), then both sides slide out of it. Unlocking folds it away again.
+// Auth state lives in LockScreen (`lock`); this file is presentation only.
 Item {
     id: root
 
     required property var lock
+    property string screenName: ""
 
     property bool loginView: false
 
     readonly property string userName: SystemInfo.username
-    readonly property color fg: ScreenColors.fg
-    readonly property color accent: ScreenColors.accent
+    readonly property color fg: BarStyle.text
+    readonly property color accent: BarStyle.accent
 
     // Lets LockScreen's watchdog know this surface actually came up.
-    Component.onCompleted: { root.lock.surfaceShown = true; appearAnim.start() }
+    Component.onCompleted: {
+        root.lock.surfaceShown = true
+        // the picture of the desktop comes a moment later, with the name of the screen
+        if (Object.keys(root.lock.pictures).length === 0) root.plain()
+    }
 
-    // 0..1 when the surface comes up: the wallpaper, clock and avatar fade and rise in instead of popping.
+    function plain(): void { if (intro.reveal === 0 && !intro.running) { intro.reveal = 1; appearAnim.start() } }
+    Timer { interval: 150; running: true; onTriggered: root.plain() }
+
+    // 0..1: the ring of light behind the clock comes down to the reader's place
+    property real settle: 0
+    SequentialAnimation {
+        running: root.appear > 0.5
+        PauseAnimation { duration: BarStyle.ms(260) }
+        NumberAnimation { target: root; property: "settle"; to: 1; duration: BarStyle.ms(620); easing.type: Easing.InOutCubic }
+    }
+
+    // 0..1 when the surface comes up: the clock fades and rises in, under or after the effect
     property real appear: 0
-    NumberAnimation { id: appearAnim; target: root; property: "appear"; from: 0; to: 1; duration: 700; easing.type: Easing.OutCubic }
+    NumberAnimation { id: appearAnim; target: root; property: "appear"; from: 0; to: 1; duration: BarStyle.ms(500); easing.type: Easing.OutCubic }
 
     // What the password check is doing, as the shapes and the avatar ring show it.
     readonly property string authState: root.lock.unlocking ? "success"
@@ -50,7 +64,7 @@ Item {
     }
     // 0..1 over the short success fade (LockScreen waits 260 ms before the lock drops)
     property real unlockT: 0
-    NumberAnimation { id: unlockAnim; target: root; property: "unlockT"; from: 0; to: 1; duration: 250; easing.type: Easing.Linear }
+    NumberAnimation { id: unlockAnim; target: root; property: "unlockT"; from: 0; to: 1; duration: root.lock.leaving; easing.type: Easing.Linear }
     Connections {
         target: root.lock
         function onUnlockingChanged() { if (root.lock.unlocking) unlockAnim.restart(); else { unlockAnim.stop(); root.unlockT = 0 } }
@@ -83,15 +97,7 @@ Item {
         function onVerifyingChanged() { if (!root.lock.verifying) root.slowCheck = false }
     }
 
-    // The unlock hint is only needed right after locking.
-    property bool hintShown: true
-    Timer {
-        interval: 4000
-        running: !root.loginView
-        onTriggered: root.hintShown = false
-    }
-
-    // Back to the clock view after a while on the login view.
+    // Back to the clock after a while.
     Timer {
         id: idleTimer
         interval: 20000
@@ -102,371 +108,350 @@ Item {
     function showLogin() {
         if (loginView) return
         loginView = true
+        closing.stop(); opening.restart()
         passwordInput.forceActiveFocus()
     }
     function showClock() {
         passwordInput.text = ""
+        if (loginView) { opening.stop(); closing.restart() }
         loginView = false
-        hintShown = true
         passwordInput.forceActiveFocus()
     }
+    property real centre: 0
+    property real wings: 0
+    SequentialAnimation {
+        id: opening
+        NumberAnimation { target: root; property: "centre"; to: 1; duration: BarStyle.ms(170); easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+        NumberAnimation { target: root; property: "wings"; to: 1; duration: BarStyle.ms(280); easing.type: Easing.OutBack; easing.overshoot: 1.12 }
+    }
+    SequentialAnimation {
+        id: closing
+        NumberAnimation { target: root; property: "wings"; to: 0; duration: BarStyle.ms(120); easing.type: Easing.InCubic }
+        NumberAnimation { target: root; property: "centre"; to: 0; duration: BarStyle.ms(110); easing.type: Easing.InCubic }
+    }
 
-    // A fresh lock always starts on the clock view.
+    // A fresh lock always starts on the clock.
     Connections {
         target: root.lock
         function onLockedChanged() { if (root.lock.locked) root.showClock() }
         function onRefocusRequested() { passwordInput.forceActiveFocus() }
     }
 
-    // 0..1 while the login view comes in; drives a staggered entrance
-    // (avatar, then name, then field) instead of one block fading together.
-    property real loginProgress: loginView ? 1 : 0
-    Behavior on loginProgress { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-    function stage(from) { return Math.max(0, Math.min(1, loginProgress * 3 - from)) }
-
     // The wallpaper, sharp: the glass in front of it does the softening.
-    LockBackdrop {
-        id: wall
-        anchors.fill: parent
-        opacity: root.appear
-        clear: 1
-    }
+    LockBackdrop { id: wall; anchors.fill: parent; clear: 1 }
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.25 * Math.max(0, Math.min(1, root.centre)) }
 
-    // a little darker while logging in
-    Rectangle {
-        anchors.fill: parent
-        color: "black"
-        opacity: root.loginView ? 0.3 : 0
-        Behavior on opacity { NumberAnimation { duration: 350 } }
+    // a click does what a key does; beside the panel it closes it
+    MouseArea { anchors.fill: parent; onClicked: { if (!root.loginView) root.showLogin(); else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
+
+    // Umbra's eclipse: large behind the clock, then where the reader is. With a reader it turns into it, else it stays.
+    Eclipse {
+        id: sun
+        readonly property bool reads: root.lock.fingerprint !== ""
+        readonly property real to: reads ? 0.36 : 0.24
+        width: 420; moon: 0.5; light: root.accent; alive: root.appear > 0
+        x: Math.round((root.width - width) / 2)
+        y: { const a = clock.y + clock.height * 0.56 - height / 2, b = finger.restY + finger.big / 2 - height / 2; return a + (b - a) * root.settle }
+        scale: 1 + (to - 1) * root.settle
+        opacity: root.appear * (reads ? 1 - Math.max(0, (root.settle - 0.75) / 0.25) : 1 - Math.max(0, Math.min(1, root.centre * 1.5))) * (1 - root.unlockT)
+        visible: opacity > 0
     }
 
-    // a click does what a key does
-    TapHandler { enabled: !root.loginView; onTapped: root.showLogin() }
-
-    // ---------------- the clock ----------------
     // Cut from clear glass, in the same place as on the power menu.
     LockClock {
         id: clock
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.height * 0.11 - 40 * (1 - root.appear) - 50 * root.unlockT * root.unlockT)
-        opacity: root.appear * (1 - root.unlockT)
+        y: Math.round(root.height * 0.11 - 40 * (1 - root.appear))
+        opacity: root.appear * (1 - root.unlockT) * (panel.crowded ? 1 - Math.min(1, root.centre) : 1)
         backdrop: behind
     }
 
+    // ---------------- the panel ----------------
     Item {
         id: panel
-        anchors.fill: parent
+        readonly property bool reads: root.lock.fingerprint !== ""
+        readonly property int core: 440
+        readonly property int full: Math.min(1080, root.width - 40)
+        readonly property int side: Math.floor((full - core) / 2)
+        // no room under the clock: the panel takes the middle and the clock steps back
+        readonly property int under: Math.round(clock.y + clock.height + 40)
+        readonly property bool crowded: under + height + 24 > root.height
+        // leaving: the sides go in, then the middle folds up
+        readonly property real sides: root.wings * (1 - Math.min(1, root.unlockT / 0.45))
+        readonly property real gone: { const x = Math.max(0, (root.unlockT - 0.3) / 0.7); return 2.3 * x * x * x - 1.3 * x * x }
+        width: Math.round(core + (full - core) * sides)
+        height: reads ? 392 : 260
+        Behavior on height { NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((crowded ? (root.height - height) / 2 : under) + 40 * (1 - root.centre))
+        opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3))
+        scale: (0.92 + 0.08 * root.centre) * Math.max(0, 1 - gone)
 
-        // ---------------- login view ----------------
-        ColumnLayout {
-            id: loginCol
-            property real slide: root.loginView ? 0 : 24
-            x: Math.round((panel.width - width) / 2)
-            y: Math.round(root.height * 0.56 + slide)
-            spacing: 14
-            // while unlocking the parts fade one after another (the pill and name first, the avatar last), so the
-            // column itself only fades out at the very end
-            opacity: root.loginView ? 1 - Math.max(0, Math.min(1, (root.unlockT - 0.75) / 0.25)) : 0
-            visible: opacity > 0
-            Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-            Behavior on slide { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusSheet; backdrop: behind; frost: 5; origin: Qt.point(panel.x, panel.y) }
+        MouseArea { anchors.fill: parent }
+
+        Item {
+            anchors.fill: parent; clip: true
+            readonly property real mid: width / 2
+            LockSide {
+                x: parent.mid - panel.core / 2 - panel.side + 36; width: panel.side - 44
+                anchors.verticalCenter: parent.verticalCenter
+                opacity: Math.max(0, Math.min(1, panel.sides * 1.4 - 0.4))
+            }
+            Item {
+                id: right
+                x: parent.mid + panel.core / 2 + 8; width: panel.side - 44; height: parent.height
+                opacity: Math.max(0, Math.min(1, panel.sides * 1.4 - 0.4))
+                readonly property bool empty: !song.shown && !messages.any
+                Column {
+                    width: parent.width; anchors.verticalCenter: parent.verticalCenter; spacing: 22
+                    LockMusic { id: song; width: parent.width; points: root.lock.visualizerPoints }
+                    LockMessages { id: messages; width: parent.width; room: panel.height - 56 - (song.shown ? 132 : 0) }
+                }
+                Column {
+                    visible: right.empty; anchors.centerIn: parent; spacing: 14
+                    Eclipse { anchors.horizontalCenter: parent.horizontalCenter }
+                    BarText { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing new"; color: BarStyle.subtext }
+                }
+            }
+        }
+
+        Item {
+            id: middle
+            anchors.horizontalCenter: parent.horizontalCenter; width: panel.core; height: parent.height
 
             LockAvatar {
                 id: avatar
-                Layout.alignment: Qt.AlignHCenter
-                size: 88
+                anchors.horizontalCenter: parent.horizontalCenter; y: 26
+                size: 76
                 state: root.authState
-                opacity: root.stage(0) * (1 - Math.max(0, Math.min(1, (root.unlockT - 0.55) / 0.35)))
-                transform: Translate { y: (1 - root.stage(0)) * 14 }
             }
-            LockText {
-                Layout.alignment: Qt.AlignHCenter
-                text: root.userName
-                font.family: BarStyle.displayFont
-                font.pixelSize: 20
-                font.weight: Font.Bold
-                opacity: root.stage(0.4) * (1 - Math.max(0, Math.min(1, root.unlockT * 3)))
-                transform: Translate { y: (1 - root.stage(0.4)) * 14 }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 110; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(20); font.weight: Font.Bold }
+
+        Item {
+            id: fieldWrap
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 146; width: 340; height: 54
+
+            property real shakeOffset: 0
+            property bool showPassword: false
+            transform: Translate { x: fieldWrap.shakeOffset }
+            // the pill, lock glyph and button fade early on success; the shapes burst on their own
+            property real chrome: 1 - Math.max(0, Math.min(1, root.unlockT * 3))
+
+            Connections {
+                target: root.lock
+                function onShakeRequested() { shakeAnim.start() }
             }
-
-            Item {
-                id: fieldWrap
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 6
-                implicitWidth: 340
-                implicitHeight: 54
-
-                property real shakeOffset: 0
-                property bool showPassword: false
-                transform: [
-                    Translate { x: fieldWrap.shakeOffset },
-                    Translate { y: (1 - root.stage(0.8)) * 14 }
-                ]
-                opacity: root.stage(0.8)
-                // the pill, lock glyph and button fade early on success; the shapes burst on their own
-                property real chrome: 1 - Math.max(0, Math.min(1, root.unlockT * 3))
-
-                Connections {
-                    target: root.lock
-                    function onShakeRequested() { shakeAnim.start() }
-                }
-                SequentialAnimation {
-                    id: shakeAnim
-                    NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -12; duration: 40 }
-                    NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 12; duration: 80 }
-                    NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -6; duration: 60 }
-                    NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 40 }
-                }
-
-                GlassPane {
-                    anchors.fill: parent
-                    radius: height / 2
-                    opacity: fieldWrap.chrome
-                    color: BarStyle.glassClear
-                    backdrop: behind
-                    frost: 3
-                    origin: Qt.point(loginCol.x + fieldWrap.x + fieldWrap.shakeOffset, loginCol.y + fieldWrap.y)
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    opacity: fieldWrap.chrome
-                    color: "transparent"
-                    border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking ? 2 : 0
-                    border.color: root.lock.failed ? Appearance.colors.colError
-                                : root.lock.verifying || root.lock.unlocking ? ColorUtils.applyAlpha(root.accent, 0.5)
-                                : ColorUtils.applyAlpha(root.accent, passwordInput.activeFocus ? 0.8 : 0.4)
-                    Behavior on border.color { ColorAnimation { duration: 150 } }
-                }
-
-                // Status glyph: lock, turning into a warning after a bad password.
-                LockIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: 20
-                    text: root.capsLock ? "keyboard_capslock" : root.lock.failed ? "error" : "lock"
-                    fill: 1
-                    iconSize: 18
-                    color: root.lock.failed ? Appearance.colors.colError : root.fg
-                    opacity: (root.lock.failed || root.capsLock ? 1 : 0.65) * fieldWrap.chrome
-                }
-
-                TextInput {
-                    id: passwordInput
-                    anchors.fill: parent
-                    anchors.leftMargin: 52
-                    anchors.rightMargin: 96
-                    verticalAlignment: TextInput.AlignVCenter
-                    echoMode: fieldWrap.showPassword ? TextInput.Normal : TextInput.Password
-                    color: fieldWrap.showPassword ? root.fg : "transparent"
-                    selectionColor: root.accent
-                    font.family: Appearance.font.family.expressive
-                    font.pixelSize: 16
-                    renderType: Text.NativeRendering
-                    clip: true
-                    focus: true
-                    // typing is paused while PAM checks; the field keeps focus so keys are swallowed, not lost to the clock view
-                    readOnly: root.lock.verifying || root.lock.unlocking
-
-                    Component.onCompleted: forceActiveFocus()
-
-                    // Typing on the clock view moves to login; the keystroke is
-                    // already in the field, so nothing is lost.
-                    onTextChanged: {
-                        idleTimer.restart()
-                        if (text.length > 0) {
-                            root.lock.failed = false
-                            root.showLogin()
-                        }
-                    }
-                    Keys.onEscapePressed: root.showClock()
-                    onAccepted: {
-                        if (!root.loginView) { root.showLogin(); return }
-                        if (root.lock.pseudoLock) { root.lock.submitPassword(text); return }
-                        if (text.length > 0) {
-                            const n = text.length
-                            root.lock.submitPassword(text)
-                            // only once PAM has taken it: otherwise the text stays so Enter can be pressed again
-                            if (root.lock.verifying) {
-                                root.sentLength = n
-                                fieldWrap.showPassword = false
-                                text = ""
-                            }
-                        }
-                    }
-
-                    LockText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: opacity > 0
-                        text: "enter password"
-                        opacity: root.shownLength === 0 ? 0.8 : 0
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                        font.pixelSize: 16
-                    }
-                }
-
-                // outside the TextInput (which clips): tall, so the shapes can fall past the pill
-                PasswordChars {
-                    x: 52
-                    y: (fieldWrap.height - height) / 2
-                    width: fieldWrap.width - 52 - 96
-                    height: 180
-                    state: root.authState
-                    visible: !fieldWrap.showPassword && root.shownLength > 0
-                    length: root.shownLength
-                }
-
-                LockIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: submitBtn.left
-                    anchors.rightMargin: 8
-                    visible: passwordInput.text.length > 0 && !root.lock.verifying
-                    text: fieldWrap.showPassword ? "visibility_off" : "visibility"
-                    iconSize: 18
-                    color: root.fg
-                    opacity: 0.6
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: fieldWrap.showPassword = !fieldWrap.showPassword
-                    }
-                }
-
-                Rectangle {
-                    id: submitBtn
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: 9
-                    width: 36
-                    height: 36
-                    radius: width / 2
-                    color: root.accent
-                    opacity: (root.lock.verifying ? 0.45 : (passwordInput.text.length > 0 || root.lock.pseudoLock ? 1 : 0.45)) * fieldWrap.chrome
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
-
-                    // Arrow; a check once the password is accepted. The ring and the shapes show the checking.
-                    LockIcon {
-                        id: spinner
-                        anchors.centerIn: parent
-                        text: root.lock.unlocking ? "check" : "arrow_forward"
-                        iconSize: 20
-                        color: ScreenColors.bg
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: passwordInput.accepted()
-                    }
-                }
+            SequentialAnimation {
+                id: shakeAnim
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -12; duration: 40 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 12; duration: 80 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -6; duration: 60 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 40 }
             }
 
-            // One line of feedback under the field: each message fades in on its own ("wrong password" rises a little).
-            Item {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 340
-                Layout.preferredHeight: 18
-                opacity: 1 - Math.max(0, Math.min(1, root.unlockT * 3))
-
-                LockText {
-                    anchors.centerIn: parent
-                    text: root.capsLock ? "caps lock is on" : "esc to go back"
-                    opacity: root.lock.failed || root.lock.verifying ? 0 : (root.capsLock ? 1 : 0.85)
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                    font.pixelSize: 13
-                    font.letterSpacing: 0.3
-                }
-                LockText {
-                    anchors.centerIn: parent
-                    text: root.slowCheck ? "still checking…" : "checking…"
-                    opacity: root.lock.verifying ? 0.7 : 0
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                    font.pixelSize: 13
-                    font.letterSpacing: 0.3
-                }
-                LockText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: (parent.height - height) / 2 + (root.lock.failed ? 0 : 6)
-                    text: root.lock.failCount >= 3 ? `wrong password · ${root.lock.failCount} attempts` : "wrong password"
-                    color: Appearance.colors.colError
-                    opacity: root.lock.failed ? 0.95 : 0
-                    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                    Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                    font.pixelSize: 13
-                    font.letterSpacing: 0.3
-                }
+            Rectangle { anchors.fill: parent; radius: height / 2; opacity: fieldWrap.chrome; color: BarStyle.cardHigh }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                opacity: fieldWrap.chrome
+                color: "transparent"
+                border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking ? 2 : 0
+                border.color: root.lock.failed ? Appearance.colors.colError
+                            : root.lock.verifying || root.lock.unlocking ? ColorUtils.applyAlpha(root.accent, 0.5)
+                            : ColorUtils.applyAlpha(root.accent, passwordInput.activeFocus ? 0.8 : 0.4)
+                Behavior on border.color { ColorAnimation { duration: 150 } }
             }
-        }
 
-        // ---------------- fingerprint ----------------
-        // Shown only while the reader is listening (LockScreen, FingerprintAuth): ready, not recognised, accepted, or given up.
-        Row {
-            id: fingerRow
-            readonly property string st: root.lock.fingerprint
-            x: Math.round((panel.width - width) / 2)
-            y: panel.height - 168
-            spacing: 10
-            opacity: st === "" ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 250 } }
-            FingerLens {
-                width: 64
-                mood: fingerRow.st === "" ? "ready" : fingerRow.st
-                level: fingerRow.st === "ok" ? 1 : 0
-                accent: root.accent
-                backdrop: behind; origin: Qt.point(fingerRow.x + x, fingerRow.y + y)
-            }
-            LockText {
+            // Status glyph: lock, turning into a warning after a bad password.
+            LockIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: fingerRow.st === "miss" || fingerRow.st === "off"
-                text: fingerRow.st === "off" ? "use your password" : "not recognised, try again"
-                font.pixelSize: 14; font.weight: Font.Medium; color: "#ffffff"; styleColor: Qt.rgba(0, 0, 0, 0.6)
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                text: root.capsLock ? "keyboard_capslock" : root.lock.failed ? "error" : "lock"
+                fill: 1
+                iconSize: 18
+                color: root.lock.failed ? Appearance.colors.colError : root.fg
+                opacity: (root.lock.failed || root.capsLock ? 1 : 0.65) * fieldWrap.chrome
+            }
+
+            TextInput {
+                id: passwordInput
+                anchors.fill: parent
+                anchors.leftMargin: 52
+                anchors.rightMargin: 96
+                verticalAlignment: TextInput.AlignVCenter
+                echoMode: fieldWrap.showPassword ? TextInput.Normal : TextInput.Password
+                color: fieldWrap.showPassword ? root.fg : "transparent"
+                selectionColor: root.accent
+                font.family: Appearance.font.family.expressive
+                font.pixelSize: 16
+                renderType: Text.NativeRendering
+                clip: true
+                focus: true
+                // typing is paused while PAM checks; the field keeps focus so keys are swallowed, not lost to the clock view
+                readOnly: root.lock.verifying || root.lock.unlocking
+
+                Component.onCompleted: forceActiveFocus()
+
+                // Typing on the clock view moves to login; the keystroke is
+                // already in the field, so nothing is lost.
+                onTextChanged: {
+                    idleTimer.restart()
+                    if (text.length > 0) {
+                        root.lock.failed = false
+                        root.showLogin()
+                    }
+                }
+                Keys.onEscapePressed: root.showClock()
+                // any key opens the panel; a space that was only meant to wake it is not part of the password
+                Keys.onPressed: event => {
+                    if (root.loginView || event.key === Qt.Key_Escape) return
+                    if (event.text === "" || event.key === Qt.Key_Space) { event.accepted = event.key === Qt.Key_Space; root.showLogin() }
+                }
+                onAccepted: {
+                    if (!root.loginView) { root.showLogin(); return }
+                    if (root.lock.pseudoLock) { root.lock.submitPassword(text); return }
+                    if (text.length > 0) {
+                        const n = text.length
+                        root.lock.submitPassword(text)
+                        // only once PAM has taken it: otherwise the text stays so Enter can be pressed again
+                        if (root.lock.verifying) {
+                            root.sentLength = n
+                            fieldWrap.showPassword = false
+                            text = ""
+                        }
+                    }
+                }
+
+                LockText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: opacity > 0
+                    text: "Password"
+                    opacity: root.shownLength === 0 ? 0.8 : 0
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    font.pixelSize: 16
+                }
+            }
+
+            // outside the TextInput (which clips): tall, so the shapes can fall past the pill
+            PasswordChars {
+                x: 52
+                y: (fieldWrap.height - height) / 2
+                width: fieldWrap.width - 52 - 96
+                height: 180
+                state: root.authState
+                visible: !fieldWrap.showPassword && root.shownLength > 0
+                length: root.shownLength
+            }
+
+            LockIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: submitBtn.left
+                anchors.rightMargin: 8
+                visible: passwordInput.text.length > 0 && !root.lock.verifying
+                text: fieldWrap.showPassword ? "visibility_off" : "visibility"
+                iconSize: 18
+                color: root.fg
+                opacity: 0.6
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: fieldWrap.showPassword = !fieldWrap.showPassword
+                }
+            }
+
+            Rectangle {
+                id: submitBtn
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 9
+                width: 36
+                height: 36
+                radius: width / 2
+                color: root.accent
+                opacity: (root.lock.verifying ? 0.45 : (passwordInput.text.length > 0 || root.lock.pseudoLock ? 1 : 0.45)) * fieldWrap.chrome
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                // Arrow; a check once the password is accepted. The ring and the shapes show the checking.
+                LockIcon {
+                    id: spinner
+                    anchors.centerIn: parent
+                    text: root.lock.unlocking ? "check" : "arrow_forward"
+                    iconSize: 20
+                    color: ScreenColors.bg
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: passwordInput.accepted()
+                }
+            }
+        }
+
+
+            // one line under the field, only when there is something to say
+            BarText {
+                anchors.horizontalCenter: parent.horizontalCenter; y: 210
+                readonly property bool bad: root.lock.failed
+                text: root.lock.verifying ? (root.slowCheck ? "Still checking" : "Checking") : bad ? (root.lock.failCount >= 3 ? "Wrong password, " + root.lock.failCount + " times" : "Wrong password") : root.capsLock ? "Caps Lock is on" : ""
+                color: bad ? BarStyle.danger : BarStyle.subtext
             }
         }
     }
-    // music and notifications hang below it
-    ColumnLayout {
-        id: clockView
-        property real slide: root.loginView ? 24 : 0
+
+    // ---------------- the reader ----------------
+    // Under the clock, large; it moves into the panel when that opens. Only there while the reader listens.
+    Item {
+        id: finger
+        readonly property string st: root.lock.fingerprint
+        property string last: "ready"
+        onStChanged: if (st !== "") last = st
+        readonly property real t: Math.max(0, Math.min(1, root.centre))
+        readonly property real big: 168
+        readonly property real small: 112
+        readonly property real restY: Math.min(clock.y + clock.height + 60, root.height - big - 80)
+        width: big; height: big
+        scale: (1 + (small / big - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.gone) : 1)
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.height * 0.11 + clock.height + 44 + slide)
-        spacing: 14
-        opacity: (root.loginView ? 0 : 1) * root.appear * (1 - root.unlockT)
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        Behavior on slide { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-
-        LockMusic {
-            allowed: Config.options?.bars?.lock?.music ?? true
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: implicitWidth
-            Layout.preferredHeight: implicitHeight
-            points: root.lock.visualizerPoints
-            backdrop: behind
-            origin: Qt.point(clockView.x + x, clockView.y + y)
+        y: Math.round(restY + (panel.y + 236 + (small - big) / 2 - restY) * t)
+        opacity: (st === "" ? 0 : 1) * Math.max(root.loginView ? 1 : 0, (root.settle - 0.6) / 0.4) * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))
+        Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: BarStyle.ms(250) } }
+        FingerReader {
+            anchors.fill: parent
+            look: Config.options?.bars?.lock?.reader ?? "liquid"
+            mood: finger.last; misses: root.lock.misses; allowed: root.lock.maxMisses
+            ink: finger.t > 0.5 ? BarStyle.text : "#ffffff"
         }
-
-        LockNotifications {
-            maxVisible: 4
-            backdrop: behind
-            origin: Qt.point(clockView.x + x, clockView.y + y)
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: implicitWidth
-            Layout.preferredHeight: implicitHeight
+        LockText {
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 14 }
+            text: finger.st === "off" ? "Use your password" : finger.st === "miss" ? "Not recognised" : ""
+            font.pixelSize: Math.round(14 / finger.scale); font.weight: Font.Medium; color: finger.t > 0.5 ? BarStyle.text : "#ffffff"
+            scale: 1
         }
     }
 
-    LockText {
-        id: hint
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 56
-        GlassPane { z: -1; x: -18; y: -10; width: parent.width + 36; height: parent.height + 20; radius: height / 2; color: BarStyle.glassClear; backdrop: behind; frost: 3; origin: Qt.point(hint.x + x, hint.y + y) }
-        text: root.lock.fingerprint !== "" && root.lock.fingerprint !== "off" ? "press any key or touch the reader" : "press any key to unlock"
-        font.pixelSize: 13
-        opacity: root.loginView || !root.hintShown ? 0 : 0.85
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 600 } }
+    // ---------------- the desktop giving way ----------------
+    Image {
+        id: desk
+        anchors.fill: parent; visible: false
+        source: root.lock.pictures[root.screenName] ?? ""
+        asynchronous: false; cache: false
+        onStatusChanged: {
+            if (status !== Image.Ready && status !== Image.Error) return
+            root.lock.used(root.screenName)
+            if (status === Image.Ready && intro.reveal === 0) intro.start(); else root.plain()
+        }
+    }
+    LockIntro {
+        id: intro
+        anchors.fill: parent
+        visible: reveal < 1
+        picture: desk; kind: root.lock.effect
+        onRevealChanged: if (reveal > 0.35 && root.appear === 0 && !appearAnim.running) appearAnim.start()
+        onFinished: desk.source = ""       // the picture of the desktop is not kept
     }
 }

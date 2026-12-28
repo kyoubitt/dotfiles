@@ -40,8 +40,9 @@ Variants {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "quickshell:wBackground"
-        // Click-to-type for the notes and to-do cards; apps keep the keyboard otherwise.
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        // Click-to-type for the notes and to-do cards, only while the pointer is on one: a press on the bar is lost when
+        // it takes the keyboard from the desktop.
+        WlrLayershell.keyboardFocus: BarState.deskTyping ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
 

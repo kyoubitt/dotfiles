@@ -23,6 +23,7 @@ Singleton {
     // Whether the top bar is on screen right now, so banners sit under it or up at the edge.
     property bool barShown: true
     // The last thing used here was a finger; and whether this computer has a touchscreen at all (a direct input device).
+    property bool deskTyping: false      // the pointer is on a desktop card you can type in
     property bool touch: false
     // the volume pill and the dock share the bottom edge: the dock makes room, unless it is in use
     property bool pillLow: false
@@ -79,8 +80,7 @@ Singleton {
     // which bar item the open popup belongs to
     readonly property string litItem: {
         const k = openPopup?.kind ?? ""
-        if (k === "network") return openPopup.tab === "bt" ? "bt" : "wifi"
-        return ({ today: "timedate", media: "media", volume: "vol", battery: "bat", notifications: "dnd", clipboard: "clip" })[k] ?? ""
+        return ({ wifi: "wifi", bt: "bt", today: "timedate", media: "media", volume: "vol", battery: "bat", notifications: "dnd", clipboard: "clip" })[k] ?? ""
     }
     // The widget board (arrange desktop cards) is open.
     property bool board: false

@@ -16,6 +16,9 @@ Loader {
     id: view
     required property string name
     property var screenRef: null
+    readonly property bool types: name === "notes" || name === "todo"
+    HoverHandler { enabled: view.types; onHoveredChanged: BarState.deskTyping = hovered }
+    TapHandler { enabled: view.types; acceptedDevices: PointerDevice.TouchScreen; gesturePolicy: TapHandler.ReleaseWithinBounds; onPressedChanged: if (pressed) BarState.deskTyping = true }
     sourceComponent: ({
         media: c_media,
         clock: c_clock,

@@ -26,7 +26,7 @@ BarEditor 1.0 BarEditor.qml
 BarButton 1.0 BarButton.qml
 BarSwitch 1.0 BarSwitch.qml
 TouchSense 1.0 TouchSense.qml
-FingerLens 1.0 FingerLens.qml
+FingerReader 1.0 FingerReader.qml
 BarHoverFill 1.0 BarHoverFill.qml
 NotifRulesSection 1.0 NotifRulesSection.qml
 RightSections 1.0 RightSections.qml
@@ -78,10 +78,14 @@ PanelRow 1.0 PanelRow.qml
 PanelBody 1.0 PanelBody.qml
 Segments 1.0 Segments.qml
 Level 1.0 Level.qml
+OrbitPanel 1.0 OrbitPanel.qml
+Tank 1.0 Tank.qml
+Eclipse 1.0 Eclipse.qml
+Dial 1.0 Dial.qml
+LockTiles 1.0 LockTiles.qml
 SoundPanel 1.0 SoundPanel.qml
 BatteryPanel 1.0 BatteryPanel.qml
 SystemMonitor 1.0 SystemMonitor.qml
-NetworkPanel 1.0 NetworkPanel.qml
 ClipboardPanel 1.0 ClipboardPanel.qml
 singleton Equaliser 1.0 Equaliser.qml
 EqCurve 1.0 EqCurve.qml

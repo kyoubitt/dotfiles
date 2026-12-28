@@ -26,7 +26,7 @@ SettingsRow {
     readonly property var saved: Config.getNestedValue(spec.path, spec.def)
     // an old name for a choice counts as the usual one
     readonly property var value: spec.t === "choice" && !(spec.opts ?? []).some(o => (typeof o === "object" ? o.v : o) === saved) ? spec.def : saved
-    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "changed"].includes(spec.t)
+    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
     highlightId: view.highlightId
@@ -45,7 +45,7 @@ SettingsRow {
     function act(dx: int): void {
         const vals = (spec.opts ?? []).map(o => typeof o === "object" ? o.v : o), set = v => Config.setNestedValue(spec.path, v)
         if (spec.t === "toggle") set(dx === 0 ? !value : dx > 0)
-        else if (spec.t === "choice" || spec.t === "looktiles") { const at = vals.indexOf(value); set(vals[dx === 0 ? (at + 1) % vals.length : Math.max(0, Math.min(vals.length - 1, at + dx))]) }
+        else if (spec.t === "choice" || spec.t === "looktiles" || spec.t === "readertiles") { const at = vals.indexOf(value); set(vals[dx === 0 ? (at + 1) % vals.length : Math.max(0, Math.min(vals.length - 1, at + dx))]) }
         else if (spec.t === "step") set(Math.max(spec.min, Math.min(spec.max, Number(value) + dx * spec.by)))
         else if (spec.t === "slider") set(Math.max(0, Math.min(1, Math.round((Number(value) + dx * 0.05) * 100) / 100)))
         else if (spec.t === "themes") { const ids = ["wallpaper"].concat(Themes.list.map(t => t.id)); Themes.pick(ids[Math.max(0, Math.min(ids.length - 1, ids.indexOf(Themes.current) + dx))]) }
@@ -53,7 +53,7 @@ SettingsRow {
     }
 
     Loader {
-        sourceComponent: ({ looktiles: looksC, changed: changedC, themes: themesC, flags: flagsC, lookpreview: lookC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
+        sourceComponent: ({ looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, lookpreview: lookC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
             overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC })[row.spec.t]
     }
@@ -68,6 +68,7 @@ SettingsRow {
             onTapped: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "folder", folderBtn.t.folder])
             BarText { id: folderText; anchors.centerIn: parent; text: "Show " + (folderBtn.t?.name ?? "") + " wallpapers"; color: folderBtn.ink }
         } } }
+    Component { id: lockC; LockTiles { width: row.inner; readers: row.spec.t === "readertiles"; opts: row.spec.opts; value: row.value; onPicked: v => Config.setNestedValue(row.spec.path, v) } }
     Component { id: looksC; LookTiles { width: row.inner } }
     // every row that is not as it came; a click goes there
     Component { id: changedC; Column {

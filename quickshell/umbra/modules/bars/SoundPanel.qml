@@ -27,23 +27,34 @@ Item {
 
     PanelBody {
         id: body
-        PanelTitle { title: "Sound"; sub: root.out ? Ilya.Audio.friendlyName(root.out) : "Nothing to play through" }
-        Level {
+        PanelTitle { title: "Sound" }
+        Dial {
             readonly property var a: root.out?.audio ?? null
-            visible: !!a; value: a?.volume ?? 0; off: a?.muted ?? false
-            icon: off || value <= 0 ? "volume_off" : value < 0.5 ? "volume_down" : "volume_up"
-            onMoved: v => root.put(root.out, v); onIconTapped: Ilya.Audio.toggleMute(root.out)
+            anchors.horizontalCenter: parent.horizontalCenter
+            value: a?.volume ?? 0; off: a?.muted ?? false; fixed: !a
+            onMoved: v => root.put(root.out, v); onPressed: Ilya.Audio.toggleMute(root.out)
+            Column {
+                anchors.centerIn: parent
+                BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(parent.parent.parent.shown * 100); font.pixelSize: BarStyle.px(42); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                BarIcon { readonly property var d: parent.parent.parent; anchors.horizontalCenter: parent.horizontalCenter; size: 22; fill: 1; name: d.off || d.shown <= 0 ? "volume_off" : d.shown < 0.5 ? "volume_down" : "volume_up"; color: d.off ? BarStyle.warning : BarStyle.subtext }
+            }
         }
-        Column {
-            visible: Ilya.Audio.outputs.length > 1; width: parent.width; spacing: 2
-            PanelLabel { text: "Play through"; bottomPadding: 4 }
+        // where it plays
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter; spacing: 4
             Repeater {
                 model: ScriptModel { values: [...Ilya.Audio.outputs] }
-                delegate: PanelRow {
+                delegate: Column {
+                    id: dev
                     required property var modelData
-                    title: Ilya.Audio.friendlyName(modelData); icon: root.deviceIcon(title); on: modelData.name === root.out?.name
-                    onTapped: Ilya.Audio.setDefaultOutput(modelData)
-                    BarIcon { visible: parent.parent.on; name: "check"; size: 18; color: BarStyle.accent }
+                    readonly property string name: Ilya.Audio.friendlyName(modelData)
+                    width: Math.min(104, Math.floor((body.width - 36) / Math.max(1, Ilya.Audio.outputs.length))); spacing: 6
+                    BarButton {
+                        anchors.horizontalCenter: parent.horizontalCenter; width: 50; height: 50; radius: 25
+                        toggled: dev.modelData.name === root.out?.name; onTapped: Ilya.Audio.setDefaultOutput(dev.modelData)
+                        BarIcon { anchors.centerIn: parent; name: root.deviceIcon(dev.name); size: 22; fill: parent.parent.toggled ? 1 : 0; color: parent.parent.ink }
+                    }
+                    BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: dev.name; font.pixelSize: BarStyle.px(12); color: dev.modelData.name === root.out?.name ? BarStyle.text : BarStyle.subtext }
                 }
             }
         }

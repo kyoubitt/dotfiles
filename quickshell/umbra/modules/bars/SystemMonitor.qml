@@ -42,22 +42,22 @@ Item {
     }
     Timer { interval: root.was.t > 0 ? 2000 : 700; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!look.running) look.running = true }
 
-    component Load: Item {
+    component Load: Column {
         id: ld
         property string icon
         property string name
         property string note
+        property string figure: Math.round(load * 100) + "%"
         property real load: 0
         readonly property bool hot: load >= 0.9
-        width: parent.width; height: 46
-        BarIcon { x: 4; y: 5; name: ld.icon; size: 20; color: ld.hot ? BarStyle.danger : BarStyle.subtext }
-        BarText { x: 36; y: 5; text: ld.name }
-        BarText { anchors { right: parent.right; rightMargin: 48 } y: 5; text: ld.note; color: BarStyle.subtext }
-        BarText { anchors { right: parent.right; rightMargin: 4 } y: 5; text: Math.round(ld.load * 100) + "%"; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
-        Rectangle {
-            x: 36; y: 32; width: parent.width - 40; height: 6; radius: 3; color: BarStyle.cardHigh
-            Rectangle { width: Math.max(6, parent.width * Math.min(1, ld.load)); height: 6; radius: 3; color: ld.hot ? BarStyle.danger : BarStyle.accent; Behavior on width { NumberAnimation { duration: BarStyle.ms(500); easing.type: Easing.OutCubic } } }
+        width: Math.floor(parent.width / 2); spacing: 2
+        Dial {
+            anchors.horizontalCenter: parent.horizontalCenter; width: 116; fixed: true; value: ld.load; tone: ld.hot ? BarStyle.danger : BarStyle.accent
+            BarText { anchors.centerIn: parent; text: ld.figure; font.pixelSize: BarStyle.px(23); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            BarIcon { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } name: ld.icon; size: 20; color: ld.hot ? BarStyle.danger : BarStyle.subtext }
         }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ld.name; font.weight: Font.DemiBold }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ld.note !== "" ? ld.note : " "; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
     }
     component Fact: Row {
         property string icon
@@ -70,17 +70,19 @@ Item {
     PanelBody {
         id: body
         PanelTitle { title: "System"; sub: "Up " + root.span(root.uptime) }
-        Column {
-            width: parent.width; spacing: 4
-            Load { icon: "memory"; name: "Processor"; note: ResourceUsage.cpuTemp > 0 ? Math.round(ResourceUsage.cpuTemp) + "°" : ""; load: ResourceUsage.cpuUsage }
+        Grid {
+            width: parent.width; columns: 2; rowSpacing: 10
+            Load { icon: "memory"; name: "Processor"; load: ResourceUsage.cpuUsage }
             Load { icon: "developer_board"; name: "Memory"; note: root.memUsed.toFixed(1) + " of " + root.memTotal.toFixed(0) + " GB"; load: root.memTotal > 0 ? root.memUsed / root.memTotal : 0 }
             Load { visible: ResourceUsage.gpuAvailable; icon: "videogame_asset"; name: "Graphics"; load: ResourceUsage.gpuUsage }
-            Load { icon: "hard_drive"; name: "Disk"; load: ResourceUsage.diskUsedPercentage }
+            // a full ring is 100 degrees
+            Load { visible: ResourceUsage.cpuTemp > 0; icon: "device_thermostat"; name: "Temperature"; load: ResourceUsage.cpuTemp / 100; figure: Math.round(ResourceUsage.cpuTemp) + "°" }
         }
         Row {
-            x: 4; spacing: 24
+            x: 4; spacing: 20
             Fact { icon: "arrow_downward"; text: root.speed(root.rx) }
             Fact { icon: "arrow_upward"; text: root.speed(root.tx) }
+            Fact { icon: "hard_drive"; text: Math.round(ResourceUsage.diskUsedPercentage * 100) + "% full" }
         }
         Column {
             width: parent.width; spacing: 2; visible: root.busy.length > 0

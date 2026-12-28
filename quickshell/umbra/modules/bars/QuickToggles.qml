@@ -8,7 +8,7 @@ Column {
     id: root
     spacing: 14
 
-    function details(tab: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "network", tab: tab, x: 0, side: "" } }
+    function details(kind: string): void { BarState.sidebar = ""; GlobalStates.barPopup = { kind: kind, tab: "", x: 0, side: "" } }
 
     // tap: on or off; the arrow: its panel
     component Wide: Rectangle {

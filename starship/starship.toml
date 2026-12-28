@@ -1,164 +1,52 @@
-format = """\
-[](fg:#CA8B4F)[ $username ](bg:#CA8B4F fg:#000000)[ $directory ](bg:#999F8C fg:#000000)[  ](bg:#E5CCA8 fg:#000000)[ $time ](bg:#A39B8E fg:#000000)[](fg:#A39B8E)
-$line_break\
-$character
-"""
-
-add_newline = false
-
-[directory]
-format = "[$path]($style)[$read_only]($read_only_style)"
-style = "bg:#999F8C fg:#000000"
-read_only = "󰌾 "
-truncation_length = 1
-fish_style_pwd_dir_length = 1
-home_symbol = "~"
-
-[character]
-success_symbol = "[❯](bold white)"
-error_symbol = "[](bold white)"
-vimcmd_symbol = "[](bold white)"
+# The prompt, written by wallust with every wallpaper (template: wallust/templates/starship).
+# Symbols are written as codes (\uE0B6 round end, \U000F0F64 the eclipse) so no editor can lose them.
+add_newline = true
+format = """
+[\uE0B6](fg:#CA8B4F)$username$hostname$directory$git_branch$git_status[ \U000F0F64 ](bg:#332314 fg:#CA8B4F)$time[\uE0B4](fg:#3E3C39)
+$character"""
 
 [username]
-format = "[$user]($style)"
-style_user = "bg:#CA8B4F fg:#000000"
-style_root = "bg:#CA8B4F fg:#000000"
-disabled = false
 show_always = true
+format = "[$user ]($style)"
+style_user = "bold bg:#CA8B4F fg:#000000"
+style_root = "bold bg:#e5534b fg:#000000"
 
 [hostname]
 ssh_only = true
-format = "[$hostname ]($style)"
-style = "bg:#827171 fg:#000000"
-disabled = false
+format = "[on $hostname ](bg:#CA8B4F fg:#000000)"
+
+[directory]
+truncation_length = 3
+truncate_to_repo = false
+truncation_symbol = "../"
+home_symbol = "~"
+read_only = " \uF023"
+format = "[ $path$read_only ](bg:#3E3C39 fg:#F6EDE1)"
+
+[git_branch]
+symbol = "\uE0A0 "
+truncation_length = 24
+format = "[ $symbol$branch ](bg:#332314 fg:#F6EDE1)"
+
+[git_status]
+format = "([$all_status$ahead_behind ](bg:#332314 fg:#CA8B4F))"
+conflicted = "!"
+modified = "*"
+untracked = "*"
+staged = "+"
+deleted = "*"
+renamed = "*"
+stashed = ""
+ahead = "\u2191"
+behind = "\u2193"
+diverged = "\u2195"
 
 [time]
 disabled = false
-time_format = "%R"
-format = "[$time]($style)"
-style = "bg:#A39B8E fg:#000000"
-use_12hr = true
+time_format = "%H:%M"
+format = "[ $time ](bg:#3E3C39 fg:#F6EDE1)"
 
-[aws]
-symbol = "󰅟 "
-
-[buf]
-symbol = " "
-
-[c]
-symbol = " "
-
-[cmake]
-symbol = " "
-
-[conda]
-symbol = " "
-
-[crystal]
-symbol = " "
-
-[dart]
-symbol = " "
-
-[docker_context]
-symbol = " "
-
-[elixir]
-symbol = " "
-
-[elm]
-symbol = " "
-
-[fossil_branch]
-symbol = " "
-
-[git_branch]
-symbol = " "
-
-[git_commit]
-tag_symbol = " "
-
-[git_status]
-ahead = "  "
-behind = "  "
-conflicted = " 󰞇 "
-deleted = " 󰆴 "
-diverged = " 󰃻 "
-modified = " 󰏫 "
-renamed = "  "
-staged = "  "
-stashed = " 󰀼 "
-untracked = " 󰋖 "
-up_to_date = "  "
-
-[golang]
-symbol = " "
-
-[guix_shell]
-symbol = " "
-
-[haskell]
-symbol = " "
-
-[hg_branch]
-symbol = " "
-
-[java]
-symbol = " "
-
-[julia]
-symbol = " "
-
-[kotlin]
-symbol = " "
-
-[lua]
-symbol = " "
-
-[meson]
-symbol = "󰔷 "
-
-[nim]
-symbol = "󰆥 "
-
-[nix_shell]
-symbol = " "
-
-[nodejs]
-symbol = " "
-
-[ocaml]
-symbol = " "
-
-[package]
-symbol = "󰏗 "
-
-[perl]
-symbol = " "
-
-[php]
-symbol = " "
-
-[pijul_channel]
-symbol = " "
-
-[python]
-symbol = " "
-
-[ruby]
-symbol = " "
-
-[rust]
-symbol = "󱘗 "
-
-[scala]
-symbol = " "
-
-[swift]
-symbol = " "
-
-[zig]
-symbol = " "
-
-[gradle]
-symbol = " "
+[character]
+success_symbol = "[\u276F](bold #CA8B4F)"
+error_symbol = "[\u276F](bold #e5534b)"
+vimcmd_symbol = "[\u276E](bold #CA8B4F)"
