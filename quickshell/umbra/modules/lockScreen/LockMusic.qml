@@ -6,7 +6,7 @@ import qs.modules.bars
 
 // The song in the lock panel: its picture, title and artist, and the buttons. It appears with the first song heard and
 // stays when paused, so the music can be started again without unlocking.
-Item {
+LockTile {
     id: root
     property list<real> points: []
     readonly property var player: MprisController.activePlayer
@@ -16,22 +16,22 @@ Item {
     onPlayingChanged: if (playing) heard = true
     Component.onCompleted: if (playing) heard = true
     visible: shown
-    implicitHeight: shown ? 110 : 0
+    implicitHeight: 136
 
     ClippingRectangle {
         id: art
-        width: 60; height: 60; radius: BarStyle.radiusMedium; color: BarStyle.cardHigh
+        x: 16; y: 16; width: 60; height: 60; radius: BarStyle.radiusMedium; color: BarStyle.cardHigh
         BarIcon { anchors.centerIn: parent; name: "music_note"; size: 26; color: BarStyle.subtext }
         Image { anchors.fill: parent; source: root.shown ? (root.player.trackArtUrl ?? "") : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(120, 120); asynchronous: true }
     }
     Column {
-        x: 74; width: parent.width - x; anchors.verticalCenter: art.verticalCenter; spacing: 2
+        x: 90; width: parent.width - x - 16; anchors.verticalCenter: art.verticalCenter; spacing: 2
         BarText { width: parent.width; elide: Text.ElideRight; text: root.player?.trackTitle ?? ""; font.weight: Font.DemiBold; font.pixelSize: BarStyle.px(15) }
         BarText { width: parent.width; elide: Text.ElideRight; text: root.player?.trackArtist ?? ""; visible: text !== ""; color: BarStyle.subtext }
     }
     // the sound itself, beside the buttons
     Row {
-        x: 4; y: 78; height: 24; spacing: 4
+        x: 20; y: 92; height: 24; spacing: 4
         Repeater {
             model: 9
             Rectangle {
@@ -44,7 +44,7 @@ Item {
         }
     }
     Row {
-        anchors.right: parent.right; y: 72; spacing: 2
+        anchors { right: parent.right; rightMargin: 10 } y: 86; spacing: 2
         PanelButton { tone: "plain"; size: 36; radius: 18; icon: "skip_previous"; enabled: root.player?.canGoPrevious ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.previous() }
         PanelButton { tone: "plain"; size: 36; radius: 18; icon: root.playing ? "pause" : "play_arrow"; enabled: root.player?.canTogglePlaying ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.togglePlaying() }
         PanelButton { tone: "plain"; size: 36; radius: 18; icon: "skip_next"; enabled: root.player?.canGoNext ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.next() }

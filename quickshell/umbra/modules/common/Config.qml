@@ -301,6 +301,9 @@ Singleton {
                     property list<string> effects: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"]
                     property string reader: "liquid"       // liquid, orbit, scan
                     property bool music: true
+                    property bool weather: true
+                    property bool system: true             // processor, memory, heat, disk
+                    property bool power: true
                 }
                 property JsonObject power: JsonObject {
                     property int hold: 650                 // ms a button is held before it acts

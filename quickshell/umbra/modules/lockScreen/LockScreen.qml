@@ -175,6 +175,13 @@ Scope {
         onAccepted: { console.log("[LockScreen] fingerprint accepted"); root.accept(420) }
     }
 
+    // sleep, restart and shut down from the lock screen (held down first, see LockPower)
+    function power(kind: string): void {
+        if (!root.locked || root.unlocking) return
+        const verb = ({ sleep: "suspend", restart: "reboot", off: "poweroff" })[kind]
+        if (verb) Quickshell.execDetached(["systemctl", verb])
+    }
+
     signal shakeRequested()
 
     Timer {

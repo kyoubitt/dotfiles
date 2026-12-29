@@ -12,13 +12,15 @@ Scope {
     property alias active: polkitAgent.isActive
     property alias flow: polkitAgent.flow
     property bool interactionAvailable: false
+    readonly property bool registered: polkitAgent.isRegistered
+    signal refused()
 
     function cancel() {
-        root.flow.cancelAuthenticationRequest()
+        root.flow?.cancelAuthenticationRequest()
     }
 
     function submit(string) {
-        root.flow.submit(string)
+        root.flow?.submit(string)
         root.interactionAvailable = false
     }
 
@@ -26,6 +28,7 @@ Scope {
         target: root.flow
         function onAuthenticationFailed() {
             root.interactionAvailable = true;
+            root.refused()
         }
     }
 

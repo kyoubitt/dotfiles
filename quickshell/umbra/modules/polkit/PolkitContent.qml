@@ -3,88 +3,153 @@ import qs.services
 import qs.modules.common
 import qs.modules.bars
 
-// The admin password popup: what is being asked for, one field, two buttons. Enter submits, Esc cancels.
+// What is being asked for in plain words, one round field, Cancel and Allow. Enter allows, Esc cancels. polkit itself does
+// the checking; this only shows it.
 Item {
     id: root
-    readonly property bool hidden: !(PolkitService.flow?.responseVisible ?? false)
-    readonly property string message: PolkitService.flow?.message ?? ""
+    readonly property alias pane: pane
+    readonly property var flow: PolkitService.flow
+    readonly property bool ready: PolkitService.interactionAvailable
+    readonly property string action: flow?.actionId ?? ""
+    readonly property string message: flow?.message ?? ""
+    property bool details: false
+    property bool wrong: false
+    property bool peek: false
+    // the usual ones in plain words; anything else keeps its own text
+    readonly property var plain: [
+        [/^net\.reactivated\.fprint\.device\.(enroll|setusername)/, "Save or remove a finger", "fingerprint"],
+        [/^net\.reactivated\.fprint/, "Use the fingerprint reader", "fingerprint"],
+        [/^org\.freedesktop\.udisks2\.(filesystem|encrypted)/, "Open a drive", "hard_drive"],
+        [/^org\.freedesktop\.udisks2/, "Change a drive", "hard_drive"],
+        [/^org\.freedesktop\.systemd1/, "Start or stop a system service", "settings"],
+        [/^org\.freedesktop\.login1\.(power-off|halt)/, "Turn the laptop off", "power_settings_new"],
+        [/^org\.freedesktop\.login1\.reboot/, "Restart the laptop", "restart_alt"],
+        [/^org\.freedesktop\.login1\.(suspend|hibernate)/, "Put the laptop to sleep", "bedtime"],
+        [/^org\.freedesktop\.(NetworkManager|network1)|^net\.connman/, "Change the network", "wifi"],
+        [/^org\.freedesktop\.timedate1/, "Change the date or time", "schedule"],
+        [/^org\.freedesktop\.locale1/, "Change the language or keyboard", "keyboard"],
+        [/^org\.freedesktop\.hostname1/, "Change the laptop's name", "laptop"],
+        [/^org\.freedesktop\.(packagekit|policykit\.pkexec\.pamac)|^org\.manjaro\.pamac/, "Install or remove programs", "package_2"],
+        [/^org\.freedesktop\.accounts/, "Change an account", "person"]
+    ]
+    readonly property var said: plain.find(p => p[0].test(action)) ?? null
+    readonly property string title: said ? said[1] : "Allow this?"
+    readonly property string hint: (flow?.supplementaryMessage ?? "").trim()
 
-    function submit(): void { PolkitService.submit(field.text) }
+    function allow(): void { if (!ready || field.text.length === 0) return; wrong = false; PolkitService.submit(field.text) }
+    function fresh(): void { field.text = ""; field.forceActiveFocus() }
+    function cancel(): void { PolkitService.cancel() }
 
-    Keys.onEscapePressed: PolkitService.cancel()
-    Connections {
-        target: PolkitService
-        function onInteractionAvailableChanged() {
-            if (!PolkitService.interactionAvailable) return
-            field.text = ""
-            field.forceActiveFocus()
+    Component.onCompleted: { shown = 1; field.forceActiveFocus() }
+    onActionChanged: { wrong = false; details = false; peek = false }
+    onReadyChanged: if (ready) fresh()
+    Connections { target: PolkitService; function onRefused() { root.wrong = true; root.fresh(); shake.restart() } }
+
+    property real shown: 0
+    Behavior on shown { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle } }
+
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.42 * Math.min(1, root.shown) }
+    MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
+
+    Item {
+        id: pane
+        width: 440; height: col.height + 56
+        x: Math.round((parent.width - width) / 2) + sway; y: Math.round((parent.height - height) / 2 + 26 * (1 - root.shown))
+        opacity: Math.min(1, root.shown)
+        property real sway: 0
+        Behavior on height { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: pane; property: "sway"; to: -14; duration: 55 }
+            NumberAnimation { target: pane; property: "sway"; to: 12; duration: 75 }
+            NumberAnimation { target: pane; property: "sway"; to: -8; duration: 75 }
+            NumberAnimation { target: pane; property: "sway"; to: 0; duration: 130; easing.type: Easing.OutCubic }
         }
-    }
-
-    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.5 * sheet.shown }
-
-    Rectangle {
-        id: sheet
-        property real shown: 0
-        Component.onCompleted: { shown = 1; field.forceActiveFocus() }
-        Behavior on shown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        anchors.centerIn: parent
-        width: 440; height: col.implicitHeight + 48
-        radius: BarStyle.radiusSheet
-        color: BarStyle.surface
-        opacity: shown; scale: 0.97 + 0.03 * shown
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: Qt.alpha(BarStyle.surface, Math.max(0.74, BarStyle.glassTint)); origin: Qt.point(0, 0) }
+        MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
 
         Column {
             id: col
-            x: 24; y: 24
-            width: parent.width - 48
-            spacing: 16
-
-            BarText { text: "Password needed"; font.pixelSize: 20; font.weight: Font.Bold }
-            BarText { visible: text.length > 0; width: parent.width; wrapMode: Text.Wrap; text: root.message; color: BarStyle.subtext }
+            x: 28; y: 28; width: parent.width - 56; spacing: 0
+            Item {
+                width: parent.width; height: 96
+                Eclipse { anchors.centerIn: parent; width: 72; light: root.wrong ? BarStyle.danger : BarStyle.accent }
+                BarIcon { anchors.centerIn: parent; name: root.said ? root.said[2] : "key"; size: 28; fill: 1; color: root.wrong ? BarStyle.danger : BarStyle.accent }
+            }
+            Item { width: 1; height: 12 }
+            BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: root.title; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
+            Item { width: 1; height: 4 }
+            BarText {
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: BarStyle.subtext
+                text: root.said ? "Type your password to allow it." : root.message || "Something wants to change your system."
+            }
+            Item { width: 1; height: 20 }
 
             Rectangle {
-                width: parent.width; height: 44
-                radius: BarStyle.radiusSmall
-                color: BarStyle.card
-                opacity: PolkitService.interactionAvailable ? 1 : 0.5
+                width: parent.width; height: 50; radius: 25
+                color: BarStyle.cardHigh
+                border.width: 2; border.color: root.wrong ? BarStyle.danger : field.activeFocus ? BarStyle.accent : "transparent"
+                Behavior on border.color { ColorAnimation { duration: BarStyle.motionFast } }
+                BarIcon { id: lead; x: 18; anchors.verticalCenter: parent.verticalCenter; name: "lock"; size: 18; fill: 1; color: BarStyle.subtext }
                 TextInput {
                     id: field
-                    anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
+                    anchors { fill: parent; leftMargin: 48; rightMargin: 56 }
                     verticalAlignment: TextInput.AlignVCenter
-                    focus: true
                     clip: true
-                    enabled: PolkitService.interactionAvailable
-                    echoMode: root.hidden ? TextInput.Password : TextInput.Normal
-                    color: BarStyle.text
+                    readOnly: !root.ready
+                    echoMode: root.peek || (root.flow?.responseVisible ?? false) ? TextInput.Normal : TextInput.Password
+                    passwordCharacter: "●"
+                    color: root.ready ? BarStyle.text : BarStyle.faint
                     selectionColor: BarStyle.accent
-                    font.family: BarStyle.displayFont; font.pixelSize: 15
-                    onAccepted: root.submit()
-                    Keys.onEscapePressed: PolkitService.cancel()
+                    renderType: Text.NativeRendering
+                    font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(16)
+                    onTextEdited: root.wrong = false
+                    onAccepted: root.allow()
+                    Keys.onEscapePressed: root.cancel()
                 }
                 BarText {
-                    x: 14; anchors.verticalCenter: parent.verticalCenter
-                    visible: field.text.length === 0
-                    color: BarStyle.faint
-                    text: PolkitService.interactionAvailable ? ((PolkitService.flow?.inputPrompt ?? "").trim().replace(/:$/, "") || "Password") : "Checking"
+                    x: 48; anchors.verticalCenter: parent.verticalCenter; visible: field.text.length === 0; color: BarStyle.subtext
+                    text: !root.ready ? "Checking" : (root.flow?.inputPrompt ?? "").trim().replace(/:$/, "") || "Password"
                 }
+                PanelButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } visible: field.text.length > 0 && root.ready; tone: "plain"; size: 36; radius: 18; icon: root.peek ? "visibility_off" : "visibility"; onTapped: { root.peek = !root.peek; field.forceActiveFocus() } }
+            }
+            // one line for what went wrong, or what the reader says
+            Item {
+                width: parent.width; height: note.text === "" ? 16 : note.height + 20
+                BarText { id: note; anchors.centerIn: parent; width: parent.width - 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                    text: root.wrong ? "That password is not right. Try again." : root.hint
+                    color: root.wrong || (root.flow?.supplementaryIsError ?? false) ? BarStyle.danger : BarStyle.subtext }
             }
 
             Row {
-                anchors.right: parent.right
-                spacing: 8
+                width: parent.width; spacing: 10
                 Repeater {
                     model: [{ label: "Cancel", main: false }, { label: "Allow", main: true }]
-                    delegate: Rectangle {
+                    delegate: BarButton {
                         id: btn
                         required property var modelData
-                        width: label.implicitWidth + 36; height: 38
-                        radius: BarStyle.radiusSmall
-                        color: modelData.main ? BarStyle.accent : (area.containsMouse ? BarStyle.cardHigh : BarStyle.card)
-                        BarText { id: label; anchors.centerIn: parent; text: btn.modelData.label; font.weight: Font.DemiBold; color: btn.modelData.main ? BarStyle.onAccent : BarStyle.text }
-                        MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.modelData.main ? root.submit() : PolkitService.cancel() }
+                        tone: modelData.main ? "filled" : "tonal"
+                        width: (parent.width - 10) / 2; height: 44; radius: 22
+                        opacity: !modelData.main || (root.ready && field.text.length > 0) ? 1 : 0.5
+                        onTapped: modelData.main ? root.allow() : root.cancel()
+                        BarText { anchors.centerIn: parent; text: btn.modelData.label; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: btn.ink }
                     }
                 }
+            }
+            Item { width: 1; height: 8 }
+            BarButton {
+                id: more
+                anchors.horizontalCenter: parent.horizontalCenter
+                tone: "plain"; width: moreRow.width + 24; height: 32; radius: 16
+                onTapped: { root.details = !root.details; field.forceActiveFocus() }
+                Row { id: moreRow; anchors.centerIn: parent; spacing: 4
+                    BarText { text: "Details"; color: BarStyle.subtext }
+                    BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "keyboard_arrow_down"; size: 18; color: BarStyle.subtext; rotation: root.details ? 180 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } } }
+            }
+            Column {
+                visible: root.details; width: parent.width; spacing: 4; topPadding: 6
+                BarText { width: parent.width; wrapMode: Text.Wrap; text: root.message; color: BarStyle.subtext }
+                BarText { width: parent.width; wrapMode: Text.WrapAnywhere; text: root.action; color: BarStyle.faint; font.pixelSize: BarStyle.px(12) }
             }
         }
     }

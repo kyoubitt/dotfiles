@@ -6,9 +6,8 @@ import qs.modules.common
 import qs.modules.bars
 
 // Messages in the lock panel, one line per app: who and how many. What they say is never drawn; anyone can see this.
-Column {
+LockTile {
     id: root
-    property int room: 200
     readonly property bool allowed: Config.options?.lock?.showNotifications ?? true
     readonly property var groups: {
         Notifications.revision
@@ -21,9 +20,16 @@ Column {
         return out
     }
     readonly property bool any: allowed && groups.length > 0
-    readonly property int fits: Math.max(1, Math.floor((room - 26) / 50))
-    visible: any
-    spacing: 4
+    readonly property int fits: Math.max(1, Math.floor((height - 52) / 54))
+
+    Column {
+        visible: !root.any; anchors.centerIn: parent; spacing: 14
+        Eclipse { anchors.horizontalCenter: parent.horizontalCenter }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing new"; color: BarStyle.subtext }
+    }
+    Column {
+    visible: root.any
+    x: 16; y: 12; width: parent.width - 32; spacing: 8
 
     BarText {
         readonly property int total: root.groups.reduce((s, g) => s + g.count, 0)
@@ -34,7 +40,7 @@ Column {
         delegate: Item {
             id: line
             required property var modelData
-            width: root.width; height: 46
+            width: parent.width; height: 46
             readonly property string icon: String(modelData.icon ?? "").startsWith("file:") ? modelData.icon : AppSearch.getIconSource(modelData.icon || modelData.app, "")
             Rectangle { id: face; width: 40; height: 40; radius: 20; color: BarStyle.cardHigh; anchors.verticalCenter: parent.verticalCenter
                 BarIcon { anchors.centerIn: parent; visible: img.status !== Image.Ready; name: "notifications"; size: 20; fill: 1; color: BarStyle.accent }
@@ -48,4 +54,5 @@ Column {
                 BarText { id: cn; anchors.centerIn: parent; text: line.modelData.count; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold } }
         }
     }
+}
 }

@@ -254,15 +254,10 @@ SettingsRow {
                         required property var modelData
                         tone: "outlined"
                         width: ubText.implicitWidth + 28; height: 30; radius: BarStyle.radiusSmall
-                        onTapped: { if (ub.modelData.a === "pick") picker.running = true; else Config.setNestedValue("account.avatar", "") }
+                        onTapped: { if (ub.modelData.a === "pick") row.view.picking = true; else Config.setNestedValue("account.avatar", "") }
                         BarText { id: ubText; anchors.centerIn: parent; text: ub.modelData.text; font.pixelSize: BarStyle.px(12); color: ub.ink }
                     }
                 }
-            }
-            Process {
-                id: picker
-                command: ["zenity", "--file-selection", "--title=Profile picture", "--file-filter=Images | *.png *.jpg *.jpeg *.webp", "--filename=" + Quickshell.env("HOME") + "/Pictures/"]
-                stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f.length > 0) Config.setNestedValue("account.avatar", f) } }
             }
         }
     }
@@ -533,57 +528,35 @@ SettingsRow {
             id: overviewCol
             width: row.inner; spacing: 16
             topPadding: 8; bottomPadding: 8
-            Rectangle {
-                width: parent.width; height: 128; radius: BarStyle.radiusMedium
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.rgba(BarStyle.accent.r, BarStyle.accent.g, BarStyle.accent.b, 0.28) }
-                    GradientStop { position: 1; color: Qt.rgba(BarStyle.accent.r, BarStyle.accent.g, BarStyle.accent.b, 0.04) }
-                }
-                border.width: 1; border.color: BarStyle.edge
-                LockAvatar { x: 22; anchors.verticalCenter: parent.verticalCenter; size: 84 }
-                Column {
-                    x: 126; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                    width: parent.width - 126 - 132 - 18 - 16
-                    BarText { width: parent.width; elide: Text.ElideRight; text: "Hello, " + (Config.options?.account?.name || SystemInfo.displayName); font.pixelSize: BarStyle.px(24); font.weight: Font.DemiBold }
-                    BarText { width: parent.width; elide: Text.ElideRight; text: DateTime.date; color: BarStyle.subtext }
-                    BarText { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; text: "Up " + DateTime.uptime; color: BarStyle.subtext }
-                    BarText { visible: Profiles.active !== ""; width: parent.width; elide: Text.ElideRight; text: "Profile: " + Profiles.active; color: BarStyle.accent; font.pixelSize: BarStyle.px(12) }
-                }
+            Item {
+                width: parent.width; height: 168
                 ClippingRectangle {
-                    anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                    width: 132; height: 82; radius: BarStyle.radiusSmall; color: BarStyle.surface
-                    Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 264 }
-                    TapHandler { onTapped: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"]) }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 26; color: Qt.rgba(0, 0, 0, 0.6)
-                        BarText { anchors.centerIn: parent; text: "Change wallpaper"; font.pixelSize: BarStyle.px(11); color: "white" } }
+                    anchors.fill: parent; radius: BarStyle.radiusLarge; color: BarStyle.surface
+                    Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1200 }
+                    Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.7) } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.1) } } }
+                }
+                LockAvatar { x: 26; anchors.verticalCenter: parent.verticalCenter; size: 92 }
+                Column {
+                    x: 138; width: parent.width - x - 20; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                    BarText { width: parent.width; elide: Text.ElideRight; text: "Hello, " + (Config.options?.account?.name || SystemInfo.displayName); color: "#ffffff"; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(28); font.weight: Font.Bold }
+                    BarText { text: DateTime.date + (Profiles.active !== "" ? ", " + Profiles.active : ""); color: Qt.rgba(1, 1, 1, 0.85) }
                 }
             }
-            Flow {
-                width: parent.width; spacing: 12
+            // the places most changes start from
+            Grid {
+                id: places
+                columns: 4; spacing: 10
+                readonly property real each: Math.floor((parent.width - 30) / 4)
                 Repeater {
-                    model: [
-                        { icon: "music_note", text: "Orbit", on: false, tap: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "music", "open"]) },
-                        { icon: "self_improvement", text: "Focus mode", on: BarTools.focusMode, tap: () => BarTools.toggleFocusMode() },
-                        { icon: "notifications_off", text: "Do not disturb", on: Notifications.silent, tap: () => Notifications.toggleSilent() },
-                        { icon: "bedtime", text: "Night light", on: BarTools.nightLight, tap: () => BarTools.toggleNightLight() },
-                        { icon: "coffee", text: "Caffeine", on: BarTools.caffeine, tap: () => BarTools.toggleCaffeine() },
-                        { icon: "wifi", text: "Wi-Fi", on: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled, tap: () => NetLink.iwd ? NetLink.setPowered(!NetLink.wifiEnabled) : Network.toggleWifi() },
-                        { icon: "bluetooth", text: "Bluetooth", on: BluetoothStatus.enabled, tap: () => { const a = Bluetooth.defaultAdapter; if (a) a.enabled = !a.enabled } }
-                    ]
+                    model: ["Glass", "Theme and colours", "Wallpaper", "Bar", "Lock screen", "Fingerprint", "Side panels", "Equaliser"]
                     delegate: BarButton {
                         id: sq
-                        required property var modelData
-                        tone: "tonal"; toggled: modelData.on
-                        width: sqRow.implicitWidth + 28; height: 40; radius: BarStyle.radiusSmall
-                        onTapped: sq.modelData.tap()
-                        Row {
-                            id: sqRow
-                            anchors.centerIn: parent; spacing: 8
-                            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: sq.modelData.icon; size: 18; color: sq.inkSoft }
-                            BarText { anchors.verticalCenter: parent.verticalCenter; text: sq.modelData.text; font.weight: Font.Medium; color: sq.ink }
-                        }
+                        required property string modelData
+                        readonly property var pg: app.pages.find(p => p.name === modelData)
+                        tone: "tonal"; width: places.each; height: 92; radius: BarStyle.radiusMedium
+                        onTapped: app.page = app.pages.indexOf(pg)
+                        BarIcon { x: 16; y: 16; name: sq.pg?.icon ?? "settings"; size: 24; fill: 1; color: BarStyle.accent }
+                        BarText { x: 16; anchors { bottom: parent.bottom; bottomMargin: 14 } width: parent.width - 24; elide: Text.ElideRight; text: sq.modelData; font.weight: Font.DemiBold }
                     }
                 }
             }

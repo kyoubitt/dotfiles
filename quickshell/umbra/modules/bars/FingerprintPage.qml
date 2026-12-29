@@ -68,9 +68,12 @@ Item {
             }
         }
 
-        // what is saved
-        Flow {
-            visible: root.ready && root.fp.fingers.length > 0; width: parent.width; spacing: 8
+        // what is saved: two in a row, all the same size
+        Grid {
+            id: saved
+            visible: root.ready && root.fp.fingers.length > 0; width: parent.width; columns: 2; spacing: 10
+            property string asked: ""                 // the finger Remove was pressed on once
+            Timer { id: forget; interval: 5000; onTriggered: saved.asked = "" }
             Repeater {
                 model: root.fp.fingers
                 delegate: Rectangle {
@@ -78,16 +81,19 @@ Item {
                     required property string modelData
                     required property int index
                     readonly property bool busy: root.fp.busy && root.fp.finger === modelData
-                    width: line.width + 24; height: 44; radius: 22
+                    readonly property bool sure: saved.asked === modelData
+                    width: Math.floor((saved.width - 10) / 2); height: 58; radius: BarStyle.radiusMedium
                     color: busy ? BarStyle.accentContainer : BarStyle.card
                     Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
+                    BarIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: "fingerprint"; size: 24; color: BarStyle.accent }
+                    BarText { x: 52; width: does.x - x - 6; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: chip.sure ? "Remove it?" : "Finger " + (chip.index + 1); font.weight: Font.DemiBold }
                     Row {
-                        id: line
-                        x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                        BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "fingerprint"; size: 20; color: BarStyle.accent }
-                        BarText { anchors.verticalCenter: parent.verticalCenter; text: "Finger " + (chip.index + 1); rightPadding: 6 }
-                        PanelButton { tone: "plain"; size: 32; radius: 16; icon: "touch_app"; tip: "Test"; enabled: !root.fp.busy; opacity: enabled ? 1 : 0.4; onTapped: root.fp.test(chip.modelData) }
-                        PanelButton { tone: "plain"; size: 32; radius: 16; icon: "delete"; tip: "Remove"; enabled: !root.fp.busy; opacity: enabled ? 1 : 0.4; onTapped: root.fp.remove(chip.modelData) }
+                        id: does
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 6
+                        Go { visible: !chip.sure; tone: "tonal"; label: "Test"; enabled: !root.fp.busy; opacity: enabled ? 1 : 0.4; onTapped: root.fp.test(chip.modelData) }
+                        Go { visible: chip.sure; tone: "tonal"; label: "Keep"; onTapped: saved.asked = "" }
+                        Go { tone: chip.sure ? "filled" : "tonal"; label: "Remove"; enabled: !root.fp.busy; opacity: enabled ? 1 : 0.4
+                            onTapped: { if (chip.sure) { saved.asked = ""; root.fp.remove(chip.modelData) } else { saved.asked = chip.modelData; forget.restart() } } }
                     }
                 }
             }

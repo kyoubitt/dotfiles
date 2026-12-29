@@ -1,42 +1,21 @@
-import qs
-import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.services
+import qs.modules.bars
 
-Scope {
-    id: root
-    
-    Loader {
-        // Only activate if Polkit module is available AND there's an active auth request
-        active: PolkitService.available && PolkitService.active
-        sourceComponent: Variants {
-            model: Quickshell.screens
-            delegate: PanelWindow {
-                id: panelWindow
-                required property var modelData
-                screen: modelData
-                
-                anchors {
-                    top: true
-                    left: true
-                    right: true
-                    bottom: true
-                }
-
-                color: "transparent"
-                WlrLayershell.namespace: "quickshell:polkit"
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-                WlrLayershell.layer: WlrLayer.Overlay
-                exclusionMode: ExclusionMode.Ignore
-
-                PolkitContent {
-                    anchors.fill: parent
-                }
-            }
-        }
+// The password window for admin actions: one window, on the screen you are using, only while something asks.
+LazyLoader {
+    active: PolkitService.available && PolkitService.active
+    PanelWindow {
+        id: win
+        anchors { top: true; left: true; right: true; bottom: true }
+        color: "transparent"
+        WlrLayershell.namespace: "quickshell:umbra-password"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.layer: WlrLayer.Overlay
+        exclusionMode: ExclusionMode.Ignore
+        BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? content.pane : null; radius: BarStyle.radiusPane }
+        PolkitContent { id: content; anchors.fill: parent }
     }
 }

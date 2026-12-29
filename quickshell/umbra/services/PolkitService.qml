@@ -25,6 +25,18 @@ Singleton {
     // Whether the Polkit module is available
     readonly property bool available: impl !== null
     
+    // a password that was not right
+    signal refused()
+    Connections { target: root.impl; ignoreUnknownSignals: true; function onRefused() { root.refused() } }
+
+    // Ours could not take the job: the old window does it, so there is always one
+    function fallBack(): void {
+        if (root.impl?.registered ?? false) return
+        console.warn("[PolkitService] not registered, starting polkit-gnome instead")
+        Quickshell.execDetached(["/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"])
+    }
+    Timer { id: registered; interval: 4000; onTriggered: root.fallBack() }
+
     function cancel(): void {
         if (impl) impl.cancel()
     }
@@ -43,10 +55,10 @@ Singleton {
         function finishCreation() {
             if (component.status === Component.Ready) {
                 root.impl = component.createObject(root)
-                console.log("[PolkitService] Polkit module loaded successfully")
+                registered.start()
             } else if (component.status === Component.Error) {
                 console.warn("[PolkitService] Polkit module not available - polkit agent disabled")
-                console.warn("[PolkitService] To enable, rebuild quickshell with -DSERVICE_POLKIT=ON")
+                root.fallBack()
             }
         }
 

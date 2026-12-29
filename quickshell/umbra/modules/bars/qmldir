@@ -77,6 +77,7 @@ PanelLabel 1.0 PanelLabel.qml
 PanelRow 1.0 PanelRow.qml
 PanelBody 1.0 PanelBody.qml
 Segments 1.0 Segments.qml
+StatRing 1.0 StatRing.qml
 Level 1.0 Level.qml
 OrbitPanel 1.0 OrbitPanel.qml
 Tank 1.0 Tank.qml
@@ -90,3 +91,4 @@ ClipboardPanel 1.0 ClipboardPanel.qml
 singleton Equaliser 1.0 Equaliser.qml
 EqCurve 1.0 EqCurve.qml
 MusicPanel 1.0 MusicPanel.qml
+PicturePicker 1.0 PicturePicker.qml

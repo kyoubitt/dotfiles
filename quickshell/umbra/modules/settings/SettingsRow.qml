@@ -24,15 +24,15 @@ Item {
     signal undo()
 
     readonly property real pad: 16
-    readonly property real lead: icon.length > 0 ? 34 : 0
-    readonly property real headH: Math.max(textH, icon.length > 0 ? 22 : 0)
+    readonly property real lead: icon.length > 0 ? 38 : 0
+    readonly property real headH: Math.max(textH, icon.length > 0 ? 24 : 0)
     readonly property real slotW: slot.childrenRect.width
     readonly property real slotH: slot.childrenRect.height
     readonly property real textW: (stacked ? width - 2 * pad : Math.max(120, width - 2 * pad - slotW - 16)) - lead
     readonly property real textH: (title.length > 0 ? titleText.height : 0) + (hintText.visible ? hintText.height + (title.length > 0 ? 2 : 0) : 0)
 
     width: parent ? parent.width : 400
-    height: stacked ? Math.round(14 + headH + (headH > 0 ? 12 : 0) + slotH + 14) : Math.round(Math.max(48, headH + 18, slotH + 14))
+    height: stacked ? Math.round(14 + headH + (headH > 0 ? 12 : 0) + slotH + 14) : Math.round(Math.max(56, headH + 22, slotH + 18))
 
     BarHoverFill { anchors { fill: parent; margins: 4 } hovered: row.clickable && hover.hovered; pressed: row.clickable && tap.pressed }
     Rectangle { visible: row.picked; anchors { fill: parent; margins: 3 } radius: BarStyle.radiusMedium; color: BarStyle.hoverFill; border.width: 2; border.color: BarStyle.focusRing }
@@ -54,7 +54,7 @@ Item {
     BarIcon {
         visible: row.icon.length > 0
         x: row.pad; y: row.stacked ? 14 + Math.round((row.headH - height) / 2) : Math.round((row.height - height) / 2)
-        name: row.icon; size: 20; color: BarStyle.subtext
+        name: row.icon; size: 22; color: BarStyle.subtext
     }
     Column {
         id: texts

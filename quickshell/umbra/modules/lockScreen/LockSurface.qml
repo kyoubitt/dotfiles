@@ -143,7 +143,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "black"; opacity: 0.25 * Math.max(0, Math.min(1, root.centre)) }
 
     // a click does what a key does; beside the panel it closes it
-    MouseArea { anchors.fill: parent; onClicked: { if (!root.loginView) root.showLogin(); else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
+    MouseArea { anchors.fill: parent; onClicked: { if (!root.loginView) root.showLogin(); else if (power.open) power.open = false; else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
 
     // Umbra's eclipse: large behind the clock, then where the reader is. With a reader it turns into it, else it stays.
     Eclipse {
@@ -172,67 +172,64 @@ Item {
         id: panel
         readonly property bool reads: root.lock.fingerprint !== ""
         readonly property int core: 440
-        readonly property int full: Math.min(1080, root.width - 40)
-        readonly property int side: Math.floor((full - core) / 2)
+        readonly property int pad: 20
+        readonly property int side: Math.floor((Math.min(1280, root.width - 40) - core) / 2)
+        readonly property bool hasLeft: left.any && side > 260
+        readonly property bool hasRight: right.any && side > 260
         // no room under the clock: the panel takes the middle and the clock steps back
-        readonly property int under: Math.round(clock.y + clock.height + 40)
+        readonly property int under: Math.round(clock.y + clock.height + 36)
         readonly property bool crowded: under + height + 24 > root.height
         // leaving: the sides go in, then the middle folds up
         readonly property real sides: root.wings * (1 - Math.min(1, root.unlockT / 0.45))
         readonly property real gone: { const x = Math.max(0, (root.unlockT - 0.3) / 0.7); return 2.3 * x * x * x - 1.3 * x * x }
-        width: Math.round(core + (full - core) * sides)
-        height: reads ? 392 : 260
-        Behavior on height { NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
-        x: Math.round((root.width - width) / 2)
+        readonly property real leftOut: hasLeft ? side * sides : 0
+        width: Math.round(core + leftOut + (hasRight ? side * sides : 0))
+        height: hasLeft || hasRight ? Math.min(560, root.height - 48) : reads ? 440 : 330
+        x: Math.round((root.width - core) / 2 - leftOut)
         y: Math.round((crowded ? (root.height - height) / 2 : under) + 40 * (1 - root.centre))
         opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3))
         scale: (0.92 + 0.08 * root.centre) * Math.max(0, 1 - gone)
 
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusSheet; backdrop: behind; frost: 5; origin: Qt.point(panel.x, panel.y) }
+        // always glass here, with the wallpaper soft behind it, whatever the look: there is nothing else on the screen
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(panel.x, panel.y) }
         MouseArea { anchors.fill: parent }
 
         Item {
             anchors.fill: parent; clip: true
-            readonly property real mid: width / 2
+            readonly property real mid: panel.leftOut + panel.core / 2
             LockSide {
-                x: parent.mid - panel.core / 2 - panel.side + 36; width: panel.side - 44
-                anchors.verticalCenter: parent.verticalCenter
-                opacity: Math.max(0, Math.min(1, panel.sides * 1.4 - 0.4))
+                id: left
+                visible: panel.hasLeft; go: panel.sides
+                x: parent.mid - panel.core / 2 - panel.side + panel.pad; y: panel.pad; width: panel.side - panel.pad; height: panel.height - 2 * panel.pad
             }
             Item {
                 id: right
-                x: parent.mid + panel.core / 2 + 8; width: panel.side - 44; height: parent.height
-                opacity: Math.max(0, Math.min(1, panel.sides * 1.4 - 0.4))
-                readonly property bool empty: !song.shown && !messages.any
-                Column {
-                    width: parent.width; anchors.verticalCenter: parent.verticalCenter; spacing: 22
-                    LockMusic { id: song; width: parent.width; points: root.lock.visualizerPoints }
-                    LockMessages { id: messages; width: parent.width; room: panel.height - 56 - (song.shown ? 132 : 0) }
-                }
-                Column {
-                    visible: right.empty; anchors.centerIn: parent; spacing: 14
-                    Eclipse { anchors.horizontalCenter: parent.horizontalCenter }
-                    BarText { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing new"; color: BarStyle.subtext }
-                }
+                readonly property bool any: messages.allowed || song.shown
+                visible: panel.hasRight
+                x: parent.mid + panel.core / 2; y: panel.pad; width: panel.side - panel.pad; height: panel.height - 2 * panel.pad
+                LockMessages { id: messages; visible: allowed; go: panel.sides; turn: 1; width: parent.width; height: parent.height - (song.shown ? song.height + 12 : 0) }
+                LockMusic { id: song; go: panel.sides; turn: 3; width: parent.width; height: messages.allowed ? implicitHeight : Math.min(parent.height, implicitHeight); anchors.bottom: parent.bottom; points: root.lock.visualizerPoints }
             }
         }
 
         Item {
             id: middle
-            anchors.horizontalCenter: parent.horizontalCenter; width: panel.core; height: parent.height
+            x: Math.round(panel.leftOut); width: panel.core; height: parent.height
+            // what is in it sits in the middle of the height, with or without a reader
+            readonly property int first: Math.round((height - (panel.reads ? 400 : 260)) / 2)
 
             LockAvatar {
                 id: avatar
-                anchors.horizontalCenter: parent.horizontalCenter; y: 26
-                size: 76
+                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first
+                size: 112
                 state: root.authState
             }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 110; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(20); font.weight: Font.Bold }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 122; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
 
         Item {
             id: fieldWrap
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 146; width: 340; height: 54
+            y: middle.first + 164; width: 372; height: 54
 
             property real shakeOffset: 0
             property bool showPassword: false
@@ -305,7 +302,7 @@ Item {
                         root.showLogin()
                     }
                 }
-                Keys.onEscapePressed: root.showClock()
+                Keys.onEscapePressed: { if (power.open) power.open = false; else root.showClock() }
                 // any key opens the panel; a space that was only meant to wake it is not part of the password
                 Keys.onPressed: event => {
                     if (root.loginView || event.key === Qt.Key_Escape) return
@@ -395,7 +392,7 @@ Item {
 
             // one line under the field, only when there is something to say
             BarText {
-                anchors.horizontalCenter: parent.horizontalCenter; y: 210
+                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 228
                 readonly property bool bad: root.lock.failed
                 text: root.lock.verifying ? (root.slowCheck ? "Still checking" : "Checking") : bad ? (root.lock.failCount >= 3 ? "Wrong password, " + root.lock.failCount + " times" : "Wrong password") : root.capsLock ? "Caps Lock is on" : ""
                 color: bad ? BarStyle.danger : BarStyle.subtext
@@ -417,7 +414,7 @@ Item {
         width: big; height: big
         scale: (1 + (small / big - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.gone) : 1)
         x: Math.round((root.width - width) / 2)
-        y: Math.round(restY + (panel.y + 236 + (small - big) / 2 - restY) * t)
+        y: Math.round(restY + (panel.y + middle.first + 266 + (small - big) / 2 - restY) * t)
         opacity: (st === "" ? 0 : 1) * Math.max(root.loginView ? 1 : 0, (root.settle - 0.6) / 0.4) * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))
         Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: BarStyle.ms(250) } }
         FingerReader {
@@ -432,6 +429,20 @@ Item {
             font.pixelSize: Math.round(14 / finger.scale); font.weight: Font.Medium; color: finger.t > 0.5 ? BarStyle.text : "#ffffff"
             scale: 1
         }
+    }
+
+    // before a key is pressed: a word on the weather, the battery and the messages
+    LockGlance {
+        id: glance
+        x: Math.round((root.width - width) / 2); y: root.height - height - 40
+        opacity: root.settle * (1 - Math.max(0, Math.min(1, root.centre * 1.6))) * (1 - root.unlockT)
+        visible: opacity > 0
+    }
+    LockPower {
+        id: power
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 32; bottomMargin: 32 }
+        backdrop: behind; shown: root.loginView && !root.lock.unlocking
+        onRun: kind => { if (!root.lock.pseudoLock) root.lock.power(kind); open = false }
     }
 
     // ---------------- the desktop giving way ----------------

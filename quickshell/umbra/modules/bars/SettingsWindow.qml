@@ -94,6 +94,7 @@ Scope {
                 property string query: ""
                 property string highlightId: ""
                 property var rows: ({})                // rowId -> the row, for jumping to it
+                property bool picking: false            // choosing a profile picture
                 property string focusId: ""             // the row the keyboard is on
                 property var flicks: ({})              // page index -> its Flickable
                 property string pendingId: ""
@@ -186,7 +187,7 @@ Scope {
                     id: nav
                     // a pane of its own
                     x: 10; y: 10
-                    width: 222; height: parent.height - 20; radius: BarStyle.radiusLarge
+                    width: 236; height: parent.height - 20; radius: BarStyle.radiusLarge
                     color: BarStyle.card
                     // every icon stands on the first line, every word starts on the second
                     readonly property int iconLine: 35
@@ -233,7 +234,7 @@ Scope {
                         return out
                     }
                     function shown(i: int): bool { return !entries[i].sub || entries[i].head === root.heading }
-                    readonly property var tops: { const m = []; let y = 0; entries.forEach((e, i) => { m.push(y); if (shown(i)) y += e.sub ? 34 : 42 }); m.push(y); return m }
+                    readonly property var tops: { const m = []; let y = 0; entries.forEach((e, i) => { m.push(y); if (shown(i)) y += e.sub ? 36 : 46 }); m.push(y); return m }
                     // where the page that is open sits: its own line, or its heading while that is folded
                     readonly property int here: { const i = entries.findIndex(e => e.page === root.page); return shown(i) ? i : entries.findIndex(e => !e.sub && e.head === entries[i].head) }
                     property int cursor: -1                 // the line the keyboard is on; -1 while the mouse is used
@@ -266,6 +267,9 @@ Scope {
                     }
                     Flickable {
                         id: navFlick
+                        function follow(): void { const t = nav.tops[nav.here]; if (t < contentY) contentY = Math.max(0, t - 46); else if (t + 46 > contentY + height) contentY = Math.max(0, Math.min(contentHeight - height, t + 60 - height)) }
+                        Connections { target: root; function onPageChanged() { Qt.callLater(navFlick.follow) } }
+                        Behavior on contentY { enabled: !navFlick.moving; NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
                         x: 0; y: 112; width: nav.width; height: nav.height - 118
                         contentHeight: navBody.height + 6
                         clip: true
@@ -278,7 +282,7 @@ Scope {
                             Rectangle {
                                 id: mark
                                 readonly property real goal: nav.tops[nav.here]
-                                readonly property real tall: nav.entries[nav.here].sub ? 32 : 40
+                                readonly property real tall: nav.entries[nav.here].sub ? 34 : 42
                                 property bool down: true
                                 property real a: 0
                                 property real b: 40
@@ -301,14 +305,16 @@ Scope {
                                     readonly property bool folds: modelData.page < 0
                                     readonly property bool there: nav.shown(index)
                                     readonly property bool on: nav.here === index
-                                    y: nav.tops[index]; width: navBody.width; height: sub ? 32 : 40
+                                    y: nav.tops[index]; width: navBody.width; height: sub ? 34 : 42
                                     opacity: there ? 1 : 0; visible: opacity > 0; enabled: there
                                     Behavior on y { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
                                     Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
                                     Rectangle { visible: !ent.on && (navHover.hovered || nav.cursor === ent.index); anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: BarStyle.hoverFill; z: -1 }
                                     Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.onAccent : BarStyle.accent }
-                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 18; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
-                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    // the line the pages of a heading hang from
+                                    Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 36; color: BarStyle.cardHigh }
+                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 13 : 14); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
                                     BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.onAccent : BarStyle.faint
                                         rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
                                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
@@ -359,17 +365,17 @@ Scope {
 
                             Column {
                                 id: body
-                                x: 28; y: 24; width: flick.width - 56; spacing: 14
-                                Column {
-                                    x: 4; spacing: 0; bottomPadding: 4
-                                    Row {
-                                        spacing: 4
-                                        readonly property bool deep: flick.pg.head !== flick.pg.name
-                                        BarText { visible: parent.deep; text: flick.pg.head; font.pixelSize: BarStyle.px(22); font.weight: Font.Medium; color: BarStyle.subtext }
-                                        BarIcon { visible: parent.deep; anchors.verticalCenter: parent.verticalCenter; name: "chevron_right"; size: 22; color: BarStyle.faint }
-                                        BarText { text: flick.pg.name; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
-                                    }
-                                    BarText { visible: text !== ""; text: flick.pg.blurb; color: BarStyle.subtext }
+                                x: 24; y: flick.pg.name === "Home" ? 10 : 14; width: flick.width - 48; spacing: 16
+                                Loader {
+                                    readonly property string scene: book.scenes[flick.pg.name] ?? ""
+                                    visible: flick.pg.name !== "Home"
+                                    width: parent.width; height: !visible ? 0 : scene === "" ? 58 : 196
+                                    sourceComponent: !visible ? null : scene === "" ? plainHead : scene === "glass" ? glassHead : sceneHead
+                                    Component { id: plainHead; Column { leftPadding: 4; topPadding: 4
+                                        BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(26); font.weight: Font.Bold }
+                                        BarText { text: flick.pg.blurb || flick.pg.head; color: BarStyle.subtext } } }
+                                    Component { id: sceneHead; PageScene { show: book.scenes[flick.pg.name] ?? ""; head: flick.pg.head; title: flick.pg.name; blurb: flick.pg.blurb } }
+                                    Component { id: glassHead; LookPreview { title: flick.pg.name; blurb: flick.pg.blurb; head: flick.pg.head } }
                                 }
                                 Repeater {
                                     model: flick.pg.groups.map((g, i) => ({ g: g, i: i }))
@@ -423,6 +429,13 @@ Scope {
                         }
                     }
                 }
+
+                Loader {
+                    z: 5; x: nav.x + nav.width; width: parent.width - x; height: parent.height
+                    active: view.picking
+                    sourceComponent: PicturePicker { onDone: { view.picking = false; view.forceActiveFocus() } }
+                }
+                Connections { target: root; function onPageChanged() { view.picking = false } }
 
                 // ---- Search results, over the page
                 Rectangle {

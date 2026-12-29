@@ -114,7 +114,7 @@ bg = d['special']['background']
 fg = d['special']['foreground']
 accent = d['colors']['color4']
 accent_r, accent_g, accent_b = hex_to_rgb(accent)
-surface = blend(bg, accent, 0.45)
+surface = blend(bg, fg, 0.07)     # the shell's own dark tone; the accent stays on buttons and choices
 accent_text = readable_on(accent)
 
 variation = '$variation'
@@ -160,7 +160,7 @@ def hls_from_hex(h):
     return colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
 
 accent_h, _accent_l, accent_s = hls_from_hex(accent)
-tint_s = accent_s * 0.35
+tint_s = accent_s * 0.08
 
 all_hexes = set()
 for relpath in ('gtk-3.0/gtk.css', 'gtk-3.0/gtk-dark.css', 'gtk-4.0/gtk.css', 'gtk-4.0/gtk-dark.css'):

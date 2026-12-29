@@ -16,15 +16,15 @@ QtObject {
         const n = name.toLowerCase(), real = (names[n] ?? name).toLowerCase(), i = list.findIndex(p => p.name.toLowerCase() === real)
         return i >= 0 ? i : list.findIndex(p => p.head.toLowerCase() === real)
     }
+    // the picture at the top of a page (PageScene); pages without one just have their name
+    readonly property var scenes: ({ "Theme and colours": "wallpaper", "Wallpaper": "wallpaper", "Motion": "glass", "Glass": "glass", "Text and corners": "text", "Bar": "bar", "Song": "bar", "Dock": "dock", "Side panels": "panels",
+        "Weather": "weather", "Clipboard": "clip", "Launcher": "launcher", "Screen capture": "shots", "Equaliser": "eq", "Messages": "messages", "Volume pop-up": "osd", "Lock screen": "lock", "Power menu": "power" })
     readonly property var heads: [{ name: "Home", icon: "home" }, { name: "Look", icon: "palette" }, { name: "Bar and dock", icon: "toolbar" }, { name: "Panels", icon: "side_navigation" }, { name: "Apps", icon: "apps" }, { name: "Alerts", icon: "notifications" }, { name: "Lock and power", icon: "lock" }, { name: "You", icon: "person" }]
     readonly property var list: [
         // ---- Home
         { head: "Home", name: "Home", icon: "home", blurb: "", groups: [
             { title: "", rows: [
                 { t: "overview", label: "" } ] },
-            { title: "Look", rows: [
-                { t: "looktiles", icon: "blur_on", label: "Glass", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) },
-                { t: "wallpaper", icon: "wallpaper", label: "Wallpaper", acts: [ { text: "Choose…", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"] }, { text: "Random", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"] } ] } ] },
             { title: "Changed by you", rows: [
                 { t: "changed", label: "Changed by you" } ] },
             { title: "", rows: [
@@ -34,7 +34,6 @@ QtObject {
             { title: "", rows: [
                 { t: "looktiles", icon: "blur_on", label: "Glass", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
             { title: "Fine-tune", rows: [
-                { t: "lookpreview", label: "Preview" },
                 { t: "step", icon: "opacity", hint: "Raise it if text is hard to read", label: "Darkness", path: "bars.glassTint", min: 0, max: 100, by: 5, def: 65, unit: "%" },
                 { t: "choice", icon: "water_drop", hint: "White is milk glass with dark text", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
                 { t: "toggle", icon: "blur_on", hint: "Frosted only", label: "Blur", path: "bars.glass.blur", def: true },
@@ -155,8 +154,11 @@ QtObject {
                 { t: "actions", icon: "visibility", label: "See it", hint: "The real thing, without needing your password: Enter closes it", acts: [{ text: "Show the lock screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "pseudoLock"] }] } ] },
             { title: "On it", rows: [
                 { t: "choice", icon: "schedule", label: "Clock", path: "bars.lock.clock", def: "glass", opts: [{ v: "glass", l: "Glass" }, { v: "plain", l: "Plain" }] },
+                { t: "toggle", icon: "partly_cloudy_day", label: "Show the weather", path: "bars.lock.weather", def: true },
+                { t: "toggle", icon: "memory", hint: "Processor, memory, heat and disk", label: "Show the computer", path: "bars.lock.system", def: true },
                 { t: "toggle", icon: "notifications", hint: "Who and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
-                { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true } ] },
+                { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true },
+                { t: "toggle", icon: "power_settings_new", hint: "Sleep, restart and shut down, held to confirm", label: "Power button", path: "bars.lock.power", def: true } ] },
             { title: "Login", rows: [
                 { t: "toggle", icon: "login", label: "Login screen follows the wallpaper", path: "login.followWallpaper", def: true } ] } ] },
         { head: "Lock and power", name: "Power menu", icon: "power_settings_new", blurb: "", groups: [

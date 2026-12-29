@@ -7,13 +7,23 @@ import qs.services
 // Settings > Look and Panels: a piece of the desktop in the glass as it is set right now. Click it to see how it moves.
 Item {
     id: root
-    height: 176
+    height: 196
+    property string head: ""
+    property string title: ""
+    property string blurb: ""
     ClippingRectangle {
         anchors.fill: parent; radius: BarStyle.radiusLarge; color: "#000000"
         Item {
             id: scene
             anchors.fill: parent
             Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1200 }
+        }
+        Rectangle { width: parent.width * 0.62; height: parent.height; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) } GradientStop { position: 1; color: "transparent" } } }
+        Column {
+            x: 24; anchors { bottom: parent.bottom; bottomMargin: 20 } width: parent.width * 0.5
+            BarText { text: root.head; color: Qt.rgba(1, 1, 1, 0.8); font.weight: Font.Medium }
+            BarText { text: root.title; color: "#ffffff"; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(28); font.weight: Font.Bold }
+            BarText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: root.blurb; color: Qt.rgba(1, 1, 1, 0.85) }
         }
         // the bar's tabs and a popup, as they hang from the edge
         GlassSheet { width: 104; height: 30; cornerStart: true; radius: Math.min(BarStyle.radiusSheet, 15); color: BarStyle.glassClear

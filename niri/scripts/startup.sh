@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # Runs once when niri starts.
 
-# password prompts for admin actions
-/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
-
 # wallpaper daemon, then the last wallpaper as soon as it answers
 awww-daemon &
 (
@@ -13,5 +10,5 @@ awww-daemon &
   awww img "$wall" -t fade --transition-duration 2 --transition-fps 30
 ) &
 
-# bar, panels, popups, launcher, lock screen, power menu
+# bar, panels, popups, launcher, lock screen, power menu, password window (polkit-gnome steps in if that one cannot start)
 "$(dirname "$(readlink -f "$0")")/shell.sh" start

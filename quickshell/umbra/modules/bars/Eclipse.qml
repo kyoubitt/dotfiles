@@ -7,6 +7,7 @@ Item {
     property color light: BarStyle.accent
     property bool alive: true
     property real moon: 1                 // how dark the moon is; less over a picture
+    property color dark: BarStyle.shade
     width: 84; height: width
     property real breath: 1
     SequentialAnimation on breath {
@@ -35,7 +36,7 @@ Item {
         anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
         readonly property real c: root.width / 2
         readonly property real r: root.width * 0.4
-        ShapePath { fillColor: Qt.alpha(BarStyle.shade, root.moon); strokeWidth: root.width * 0.014; strokeColor: Qt.alpha(root.light, 0.55); PathAngleArc { centerX: rim.c; centerY: rim.c; radiusX: rim.r; radiusY: rim.r; startAngle: 0; sweepAngle: 360 } }
+        ShapePath { fillColor: Qt.alpha(root.dark, root.moon); strokeWidth: root.width * 0.014; strokeColor: Qt.alpha(root.light, 0.55); PathAngleArc { centerX: rim.c; centerY: rim.c; radiusX: rim.r; radiusY: rim.r; startAngle: 0; sweepAngle: 360 } }
         ShapePath { fillColor: "transparent"; strokeWidth: root.width * 0.036; capStyle: ShapePath.RoundCap; strokeColor: Qt.tint(root.light, Qt.rgba(1, 1, 1, 0.45)); PathAngleArc { centerX: rim.c; centerY: rim.c; radiusX: rim.r; radiusY: rim.r; startAngle: -78; sweepAngle: 66 } }
     }
 }
