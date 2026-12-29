@@ -1,83 +1,157 @@
 #!/usr/bin/env python3
-"""Draws the pictures of the boot screen and of the boot menu: render.py [colour, e.g. ffa620] [folder]
-Needs python-pillow, python-numpy and Google Sans Flex. umbra-boot calls it with the colour of your wallpaper.
-The ring is the one the power menu closes to (quickshell/umbra/modules/bars/Eclipse.qml at radius 96), so the light never leaves the screen."""
-import os, sys
+"""Draws the pictures of the boot screen and of the boot menu: render.py [colour, e.g. ffa620] [folder] [wallpaper]
+Needs python-pillow, python-numpy and Google Sans Flex. umbra-boot calls it with your wallpaper and its colour.
+Everything is drawn for a screen 1080 high; umbra.script fits it to the real one. Light is kept as colour with
+transparency, so it can fade and lie over other light. sddm/umbra-login opens on the same pictures."""
+import glob, os, sys
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 light = np.array([int((sys.argv[1] if len(sys.argv) > 1 else "ffa620").lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)], float)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "umbra")
+paper = sys.argv[3] if len(sys.argv) > 3 else ""
 os.makedirs(out, exist_ok=True)
-R = 96
-white = light + (255 - light) * .45
+R = 216                                    # the eclipse
+SMALL = 96                                 # the ring the power menu closes to (quickshell/umbra/modules/bars/Eclipse.qml)
+PARTS = 24                                 # pieces the ring closes in
+START = -45                                # where it starts and ends, in degrees: the upper right, as in Umbra's sign
 FONT = "/usr/share/fonts/TTF/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf"
+white = light + (255 - light) * .45
+glow = light * max(1, 225 / max(light.max(), 1))      # a dark colour still has to shine
+hot = glow + (255 - glow) * .82
+rng = np.random.default_rng(1)
+pool, jobs = ThreadPoolExecutor(), []      # packing the pictures is what takes the time
+def store(im, name): jobs.append(pool.submit(im.save, f"{out}/{name}.png", optimize=True))
 
-def grid(size, r, cx=None, cy=None, ss=3):
-    y, x = np.mgrid[0:size[1] * ss, 0:size[0] * ss].astype(float); x = (x + .5) / ss; y = (y + .5) / ss
-    x -= size[0] / 2 if cx is None else cx; y -= size[1] / 2 if cy is None else cy
-    return x / r, y / r, np.hypot(x, y) / r
+def grid(w, h, cx=None, cy=None, ss=1):    # pixels from the middle, and how far
+    y, x = np.mgrid[0:h * ss, 0:w * ss].astype(np.float32)
+    x = (x + .5) / ss - (w / 2 if cx is None else cx); y = (y + .5) / ss - (h / 2 if cy is None else cy)
+    return x, y, np.hypot(x, y)
 
-def down(rgb, ss=3):                       # rgb is light on black
-    h, w = rgb.shape[0] // ss, rgb.shape[1] // ss
-    return rgb.reshape(h, ss, w, ss, 3).mean((1, 3))
+def down(a, ss):
+    return a.reshape(a.shape[0] // ss, ss, a.shape[1] // ss, ss, -1).mean((1, 3))
 
-def halo(d, strength=1.0):                 # the gradient round the moon
-    k = np.interp(d, [1.0, 1.0001, 1.3, 1.375, 1.875], [0, .5, .22, .13, 0]) * strength
-    return k[..., None] * light
+def smooth(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
-def eclipse(size, r, cx=None, cy=None, ss=3):
-    x, y, d = grid(size, r, cx, cy, ss); px = 1 / r
-    im = halo(d)
-    im[d < 1] = 0
-    rim = np.abs(d - 1) < .0175
-    im[rim] = im[rim] * .45 + light * .55
-    a = np.degrees(np.arctan2(y, x)); arc = (np.abs(d - 1) < .045) & (a > -78) & (a < -12)
-    for t in (-78, -12):                   # round ends
-        arc |= np.hypot(x - np.cos(np.radians(t)), y - np.sin(np.radians(t))) < .045
-    im[arc] = white
-    return down(im, ss)
+def rgba(rgb):                             # light on black -> colour and transparency
+    a = np.clip(rgb.max(2), 0, 255)
+    return np.clip(rgb / np.maximum(a, 1e-6)[..., None] * 255, 0, 255), a
 
-def save(name, rgb):
-    """Light on black, kept as light with transparency: it can fade and lie over other light."""
-    rng = np.random.default_rng(1); a = np.clip(rgb.max(2), 0, 255)
-    col = rgb / np.maximum(a, 1e-6)[..., None] * 255
-    a = np.clip(a + rng.random(a.shape) - .5, 0, 255)                       # no bands in the dark
-    Image.fromarray(np.dstack([np.clip(col, 0, 255), a]).round().astype("uint8"), "RGBA").save(f"{out}/{name}.png", optimize=True)
+def save(name, col, a):
+    a = np.clip(a + (rng.random(a.shape) - .5) * (a > .2), 0, 255).round()     # no bands in the dark
+    col = np.where(a[..., None] > 0, col, 0)
+    store(Image.fromarray(np.dstack([col, a]).round().astype("uint8"), "RGBA"), name)
 
-BOX = (440, 440)
-save("eclipse", eclipse(BOX, R))
-# the sun: a bright disc, whiter in the middle, with a wide glow
-x, y, d = grid(BOX, R)
-disc = np.clip((1 - d) * R + .5, 0, 1)[..., None] * (light + (255 - light) * np.clip(.75 - .5 * d ** 3, 0, 1)[..., None])
-glow = np.clip(1 - (d - 1) / 1.25, 0, 1)[..., None] ** 2.6 * light * .62
-save("sun", down(np.where(d[..., None] < 1, disc, glow)))
-# the moon: black, a little larger than the sun's disc so no edge of it is left
-s = 2 * R + 6; m = Image.new("L", (s * 4, s * 4)); ImageDraw.Draw(m).ellipse((0, 0, s * 4 - 1, s * 4 - 1), fill=255)
-moon = Image.new("RGBA", (s, s), (0, 0, 0, 255)); moon.putalpha(m.resize((s, s), Image.LANCZOS)); moon.save(f"{out}/moon.png", optimize=True)
+# ---- the ring: a thin white-hot line, its colour bleeding outwards
+def line(d, k=1.0):
+    o = d - R; far = np.where(o > 0, 15, 4) * k
+    return np.exp(-(o / (1.5 * k)) ** 2)[..., None] * hot + (np.exp(-np.abs(o) / far) * .55 + np.exp(-(o / (4 * k)) ** 2) * .35)[..., None] * glow
+BOX = 2 * R + 128
+x, y, d = grid(BOX, BOX, ss=2)
+col, a = rgba(down(line(d) * smooth(R + 62, R + 34, d)[..., None], 2))
+save("ring", col, a)
+# its pieces, each drawn over the one before. They overlap a little, and the lower one is made stronger there by just as
+# much as the upper one hides, so together they are the whole ring again
+x, y, d = grid(BOX, BOX)
+turn = (np.degrees(np.arctan2(y, x)) - START) % 360; one = 360 / PARTS; soft = 2.5
+for i in range(PARTS):
+    t = (turn - (i + .5) * one + 180) % 360 - 180
+    w = np.clip((one / 2 + soft - np.abs(t)) / (2 * soft), 0, 1)
+    under = np.zeros_like(t, bool)
+    if i < PARTS - 1: under |= t > 0
+    if i == 0: under |= t < 0                  # the last piece lies over the first
+    pa = a * np.where(under, w / np.maximum(1 - (1 - w) * a / 255, 1e-3), w)
+    m = np.radians(START + (i + .5) * one); l, o = round(BOX / 2 + R * np.cos(m)) - 80, round(BOX / 2 + R * np.sin(m)) - 80
+    pad = np.pad(np.dstack([col, pa]), ((80, 80), (80, 80), (0, 0)))[o + 80:o + 240, l + 80:l + 240]      # 160 x 160 round its place
+    save(f"part-{i}", pad[..., :3], pad[..., 3])
 
-def word(name, text, size=17, alpha=217, weight=450):
-    f = ImageFont.truetype(FONT, size)
-    axes = f.get_variation_axes(); pick = {"Weight": weight, "Roundness": 100}
-    f.set_variation_by_axes([pick.get(a["name"].decode() if isinstance(a["name"], bytes) else a["name"], a["default"]) for a in axes])
-    b = f.getbbox(text); im = Image.new("RGBA", (b[2] + 8, size + 14))
-    ImageDraw.Draw(im).text((4, 4), text, font=f, fill=(255, 255, 255, alpha)); im.save(f"{out}/{name}.png", optimize=True)
-for name, text in {
-    "up-1": "Waking up", "up-2": "Getting things ready", "up-3": "Almost there",
-    "off-0": "See you soon", "off-1": "Closing your apps", "off-2": "Saving everything", "off-3": "See you soon",
-    "again-0": "Back in a second", "again-3": "Back in a second", "wait": "Still waiting on something. Press Esc to see what",
-    "work": "Installing updates. Keep it plugged in",
-}.items(): word(name, text)
-K = 4
-pill = Image.new("RGBA", (360 * K, 54 * K)); g = ImageDraw.Draw(pill)
-g.rounded_rectangle((K, K, 359 * K, 53 * K), 26 * K, fill=(255, 255, 255, 24), outline=(*map(int, light), 190), width=int(1.5 * K)); pill.resize((360, 54), Image.LANCZOS).save(f"{out}/field.png")
-dot = Image.new("RGBA", (12 * K, 12 * K)); ImageDraw.Draw(dot).ellipse((K, K, 11 * K, 11 * K), fill=(255, 255, 255, 235)); dot.resize((12, 12), Image.LANCZOS).save(f"{out}/dot.png")
+# the light at its end: a small star, and the long flash across the screen when the ring closes
+x, y, d = grid(220, 220)
+star = np.exp(-(d / 5) ** 2)[..., None] * 255 + (np.exp(-d / 13) * .75 + np.exp(-(d / 34) ** 2) * .28)[..., None] * glow
+for q in (0, 90): star += (np.exp(-np.abs(x if q else y) / 1.1) * np.exp(-np.abs(y if q else x) / 22) * .7)[..., None] * hot
+save("star", *rgba(star * smooth(110, 60, d)[..., None]))
+x, y, d = grid(1500, 90)
+save("flare", *rgba((np.exp(-(np.abs(y) / (1 + 2.2 * np.exp(-np.abs(x) / 160))) ** 1.3) * np.exp(-np.abs(x) / 230) * smooth(750, 400, np.abs(x)))[..., None] * hot
+    + (np.exp(-np.abs(y) / 9) * np.exp(-np.abs(x) / 200) * .35 * smooth(45, 20, np.abs(y)) * smooth(750, 400, np.abs(x)))[..., None] * glow))
 
-# the boot menu's picture: a large dim eclipse rising from the lower edge, so the list above it stays easy to read
+# ---- the corona. Three pictures of the same waves, each a third of a wave further round: fading them in turn, like the coils
+# of a motor, makes the light flow round the ring without a single picture being turned
+C = 1000
+x, y, d = grid(C, C); ang = np.arctan2(y, x); o = np.maximum(d / R - 1, 0)
+fall = (np.exp(-o / .085) * .50 + np.exp(-o / .30) * .42 + np.exp(-o / .62) * .10) * smooth(C / 2 - 2, C / 2 - 170, d) * smooth(R - 1.5, R + 1.5, d)
+waves = [(n, rng.uniform(0, 2 * np.pi), rng.uniform(-.7, .7), s) for n, s in ((2, .40), (3, .50), (5, .50), (8, .46), (13, .40), (21, .32), (34, .24), (55, .15), (89, .08))]
+reach = .20 + .80 * smooth(.0, .6, o)          # calm at the ring, rays further out
+tint = smooth(.0, .5, o)[..., None]; colour = (glow * .72 + hot * .28) * (1 - tint) + glow * tint
+for k in range(3):
+    s = 1 + sum(p * np.cos(n * ang + f + w * o - 2 * np.pi * k / 3) for n, f, w, p in waves) * reach
+    save(f"corona-{k}", *rgba((fall * np.clip(s, 0, 3) * .78)[..., None] * colour))
+# the moon in front of it
+K = 4; s = 2 * R; m = Image.new("L", (s * K, s * K)); ImageDraw.Draw(m).ellipse((0, 0, s * K - 1, s * K - 1), fill=255)
+moon = Image.new("RGBA", (s, s), (0, 0, 0, 255)); moon.putalpha(m.resize((s, s), Image.LANCZOS)); store(moon, "moon")
+
+# ---- the small ring the power menu ends with, in the same place
+x, y, d = grid(440, 440, ss=3); d /= SMALL
+im = np.interp(d, [1.0, 1.0001, 1.3, 1.375, 1.875], [0, .5, .22, .13, 0])[..., None] * light
+im[d < 1] = 0
+rim = np.abs(d - 1) < .0175; im[rim] = im[rim] * .45 + light * .55
+q = np.degrees(np.arctan2(y, x)); arc = (np.abs(d - 1) < .045) & (q > -78) & (q < -12)
+for t in np.radians((-78, -12)): arc |= np.hypot(x / SMALL - np.cos(t), y / SMALL - np.sin(t)) < .045
+im[arc] = white
+save("eclipse", *rgba(down(im, 3)))
+
+# ---- the wallpaper, dark and soft
 W, H = 1920, 1080
-x, y, d = grid((W, H), 620, 960, 1310, 2)
-turn = np.clip(np.cos(np.arctan2(y, x) + np.radians(68)), 0, 1)           # brightest at the upper right, like the small one
-edge = np.exp(-((d - 1) / (.0022 + .004 * turn ** 6)) ** 2)[..., None] * (light * .35 + white * .75 * turn[..., None] ** 5)
-air = np.where(d < 1, 0, np.exp(-np.maximum(d - 1, 0) / .09) * .30 + np.exp(-np.maximum(d - 1, 0) / .32) * .10)[..., None] * light * (.35 + .65 * turn[..., None] ** 2)
-big = down(edge + air, 2)
-rng = np.random.default_rng(2)
-Image.fromarray(np.clip(big + rng.random((H, W, 1)) - .5, 0, 255).round().astype("uint8"), "RGB").save(f"{out}/menu.png", optimize=True)
+for f in sorted(glob.glob("/sys/class/drm/*/modes")):       # the shape of the screen, so nothing gets stretched
+    try: w, h = map(int, open(f).readline().split("x")); W = round(H * min(max(w / h, 1.2), 3.6) / 2) * 2; break
+    except ValueError: pass
+def scene(w, h, soft):
+    """The wallpaper filling w x h, blurred; soft is for a height of 1080. Bright ones are taken down so that text stays readable."""
+    try:
+        Image.MAX_IMAGE_PIXELS = None
+        im = Image.open(paper); im.draft("RGB", (w, h)); im = im.convert("RGBA") if im.mode in ("P", "LA", "PA") else im
+        if im.mode == "RGBA": im = Image.alpha_composite(Image.new("RGBA", im.size, (0, 0, 0, 255)), im)
+        im = im.convert("RGB"); k = max(w / im.width, h / im.height); cw, ch = w / k, h / k
+        im = im.resize((w // 3, h // 3), Image.BOX, ((im.width - cw) / 2, (im.height - ch) / 2, (im.width + cw) / 2, (im.height + ch) / 2))
+        im = ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(soft * h / 1080 / 3))).enhance(1.15)
+        a = np.asarray(im.resize((w, h), Image.BICUBIC), np.float32)
+        a = a * min(.62, 96 / max(np.percentile(a @ [.299, .587, .114], 97), 1))
+    except Exception:                      # no wallpaper, or none that can be read: a breath of its colour in the dark
+        x, y, d = grid(w, h); a = np.exp(-(d / h / .55) ** 2)[..., None] * glow * .14 + glow * .03
+    x, y, d = grid(w, h); return a * (1 - .45 * smooth(.35, 1.05, d / np.hypot(w, h) * 2))[..., None]
+def grain(a): return np.clip(a + rng.random(a.shape[:2] + (1,)) - .5, 0, 255).round().astype("uint8")
+back = scene(W // 3, H // 3, 26)           # stored small: it is soft anyway
+store(Image.fromarray(grain(back), "RGB"), "back")
+# the part of it that lights up first, round the ring
+x, y, d = grid(W // 3, H // 3); near = smooth(690, 200, d * 3); burst = near[..., None] ** 3 * glow * .16
+keep = slice((W // 3 - 460) // 2, (W // 3 + 460) // 2)
+save("near", np.clip(back + burst, 0, 255)[:, keep], (near * 255)[:, keep])
+
+# ---- words
+def word(name, text, size=17, alpha=217, apart=0, **axis):
+    f = ImageFont.truetype(FONT, size); pick = {"Weight": 450, "Roundness": 100, **axis}
+    names = [(n["name"].decode() if isinstance(n["name"], bytes) else n["name"], n["default"]) for n in f.get_variation_axes()]
+    f.set_variation_by_axes([pick.get(n, v) for n, v in names])
+    w = sum(f.getlength(c) + apart for c in text) - apart if apart else f.getlength(text)
+    im = Image.new("RGBA", (round(w) + 8, size + 14)); g = ImageDraw.Draw(im); at = 4
+    if not apart: g.text((4, 4), text, font=f, fill=(255, 255, 255, alpha))
+    else:
+        for c in text: g.text((at, 4), c, font=f, fill=(255, 255, 255, alpha)); at += f.getlength(c) + apart
+    store(im, name)
+wide = dict(Weight=300, Width=130, Roundness=0)
+word("title", "UMBRA", 30, 235, 21, **wide); word("off-in", "SEE YOU SOON", 17, 225, 8, **wide); word("again-in", "BACK IN A SECOND", 17, 225, 7, **wide)
+for name, text in {"off": "See you soon", "again": "Back in a second", "wait": "Still waiting on something. Press Esc to see what",
+    "work": "Installing updates. Keep it plugged in"}.items(): word(name, text)
+pill = Image.new("RGBA", (300 * K, 48 * K)); g = ImageDraw.Draw(pill)
+g.rounded_rectangle((K, K, 299 * K, 47 * K), 23 * K, fill=(255, 255, 255, 24), outline=(*map(int, glow), 190), width=int(1.5 * K)); store(pill.resize((300, 48), Image.LANCZOS), "field")
+dot = Image.new("RGBA", (12 * K, 12 * K)); ImageDraw.Draw(dot).ellipse((K, K, 11 * K, 11 * K), fill=(255, 255, 255, 235)); store(dot.resize((12, 12), Image.LANCZOS), "dot")
+
+# ---- the boot menu: the wallpaper with a large eclipse rising from the lower edge, the list above it
+x, y, d = grid(W, H, W / 2, 1330); r = 640; far = (d - r) / r
+side = np.clip(np.cos(np.arctan2(y, x) + np.radians(68)), 0, 1)             # brightest at the upper right, like the small one
+edge = np.exp(-((d - r) / (1.3 + 2.6 * side ** 6)) ** 2)[..., None] * (glow * .45 + hot * .8 * side[..., None] ** 4)
+o = np.maximum(far, 0); air = ((np.exp(-o / .035) * .34 + np.exp(-o / .16) * .22) * (.30 + .70 * side ** 2) * smooth(-1, 1, d - r))[..., None] * glow
+menu = scene(W, H, 42)
+menu *= 1 - .22 * np.exp(-((x / W / .42) ** 2 + ((y + 1330 - 440) / 420) ** 2))[..., None]     # a little darker behind the list
+menu *= smooth(r - 1, r + 1, d)[..., None]
+store(Image.fromarray(grain(menu + (255 - menu) / 255 * np.minimum(edge + air, 255)), "RGB"), "menu")
+for j in jobs: j.result()                  # a picture that could not be written stops umbra-boot

@@ -1,7 +1,9 @@
 import QtQuick
+import QtQuick.Effects
+import QtQuick.Shapes
 
-// Umbra's login screen. It opens on the ring the boot screen ends with, in the same place; then the wallpaper lights up,
-// the ring rises behind the clock and the lock screen's panel opens under it.
+// Umbra's login screen. It opens on the very picture the boot screen ends with (plymouth/umbra); then the wallpaper
+// sharpens, the eclipse rises behind the clock and the lock screen's panel opens under it.
 // It stands alone (SDDM runs it as its own user): colours and picture come from theme.conf, which
 // scripts/theme-sync.sh rewrites with every wallpaper.
 Rectangle {
@@ -67,22 +69,37 @@ Rectangle {
     Item {
         id: picture
         anchors.fill: parent
-        Image { anchors.fill: parent; source: "file://" + root.conf("Background", ""); fillMode: Image.PreserveAspectCrop; asynchronous: false; sourceSize.height: root.height }
-        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22) }
+        Image { id: paper; anchors.fill: parent; source: "file://" + root.conf("Background", ""); fillMode: Image.PreserveAspectCrop; asynchronous: false; sourceSize.height: root.height; visible: root.light >= 1 }
+        MultiEffect { anchors.fill: parent; visible: root.light < 1; source: paper; autoPaddingEnabled: false; blurEnabled: true; blurMax: 64; blur: 1 - root.light }
+        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.22 + 0.38 * (1 - root.light) }
     }
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: picture; visible: false; smooth: true }
     MouseArea { anchors.fill: parent; onClicked: (root.askName ? nameField : password).forceActiveFocus() }
 
-    // the dark the computer came up with, and its ring (radius 96, the middle of the screen: plymouth/umbra)
-    Rectangle { anchors.fill: parent; color: "#000000"; opacity: 1 - root.light; visible: opacity > 0 }
-    Eclipse {
-        id: sun
-        readonly property real big: clock.height * 1.05 / 240
-        width: 240; light: root.accent; dark: "#000000"; moon: 1 - 0.5 * root.light
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) / 2 + (clock.y + clock.height * 0.56 - root.height / 2) * root.light)
-        scale: 1 + (big - 1) * root.light
-        opacity: (1 - 0.25 * root.light) * (1 - root.leaving)
+    // ---------- what the boot screen left on the screen. It may still be of an older wallpaper: this one shines through as it
+    // sharpens, so the change is never seen. Without the boot screen the wallpaper starts out dark and soft by itself.
+    component Shot: Image {
+        property string name
+        source: name !== "ring" && !eclipse.booted ? "" : "file://" + root.conf("BootPictures", "/usr/share/plymouth/themes/umbra") + "/" + name + ".png"; asynchronous: false; smooth: true
+    }
+    Shot { id: back; name: "back"; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: 1 - Math.min(1, root.light * 1.5); visible: opacity > 0 }
+    Item {
+        id: eclipse
+        readonly property bool booted: ring.status === Image.Ready
+        readonly property real u: Math.min(1.5, root.height / 1080)
+        readonly property real small: clock.height * 0.42 / (216 * u)      // round the clock in the end
+        width: 1; height: 1
+        x: Math.round(root.width / 2); y: Math.round(root.height / 2 + (clock.y + clock.height * 0.56 - root.height / 2) * root.light)
+        scale: 1 + (small - 1) * root.light
+        opacity: 1 - root.leaving
+        Item {
+            scale: eclipse.u; opacity: 1 - Math.max(0, Math.min(1, root.light * 1.6 - 0.4)); visible: eclipse.booted && opacity > 0
+            Repeater { model: 3; Shot { required property int index; name: "corona-" + index; anchors.centerIn: parent; opacity: 0.5 + 0.5 * Math.cos(1.1 - index * 2 * Math.PI / 3) } }
+            Shot { name: "moon"; anchors.centerIn: parent }
+            Shot { id: ring; name: "ring"; anchors.centerIn: parent }
+            Shot { name: "star"; x: 216 * Math.SQRT1_2 - width / 2; y: -216 * Math.SQRT1_2 - height / 2 }
+        }
+        Eclipse { width: 540 * eclipse.u; anchors.centerIn: parent; light: root.accent; dark: "#000000"; moon: 1 - 0.5 * root.light; opacity: eclipse.booted ? 0.75 * Math.max(0, root.light * 1.6 - 0.6) : 1 - 0.25 * root.light }
     }
 
     Item {
@@ -111,7 +128,7 @@ Rectangle {
         // ---------- the panel, as on the lock screen
         GlassPane {
             id: panel
-            width: Math.round(440 * root.s); height: Math.round((root.askName ? 474 : 410) * root.s)
+            width: Math.round(440 * root.s); height: Math.round((root.askName ? 398 : 334) * root.s)
             x: Math.round((parent.width - width) / 2); y: Math.round(clock.y + clock.height + 36 * root.s + 40 * (1 - root.open))
             radius: 32 * root.s; color: Qt.alpha(root.conf("FormBackgroundColor", "#101010"), 0.62); backdrop: behind; frost: 7
             opacity: Math.max(0, Math.min(1, root.open)); scale: 0.92 + 0.08 * root.open
@@ -221,45 +238,59 @@ Rectangle {
             font.weight: Font.Medium
         }
 
-        // ---------- session and power, along the panel's lower edge
+        // ---------- session and power: the power menu's bar, small
         component Round: Item {
             id: pill
             property string icon
             property string label
             property bool hold: false           // power buttons want a short hold, like the power menu
+            property color tone: root.accent
             property real held: 0
-            readonly property bool lit: ma.containsMouse || ma.pressed
+            readonly property bool lit: ma.containsMouse || ma.pressed || brief.running
+            readonly property string says: brief.running ? "Keep holding" : label
             signal used()
-            width: Math.round(46 * root.s); height: width
-            Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.rgba(1, 1, 1, pill.lit ? 0.2 : 0.1); Behavior on color { ColorAnimation { duration: 120 } } }
-            // fills from below while it is held
-            Item { width: parent.width; height: parent.height * pill.held; anchors.bottom: parent.bottom; clip: true; Rectangle { anchors.bottom: parent.bottom; width: pill.width; height: pill.height; radius: width / 2; color: root.accent } }
-            Icon { anchors.centerIn: parent; text: pill.icon; color: pill.held > 0.5 ? root.onAccent : "white" }
+            width: Math.round(48 * root.s); height: width
+            scale: lit ? 1.16 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.alpha(pill.hold && pill.held > 0 ? pill.tone : "white", pill.lit ? 0.22 : 0); Behavior on color { ColorAnimation { duration: 120 } } }
+            Icon { anchors.centerIn: parent; text: pill.icon; font.pixelSize: Math.round(24 * root.s); color: pill.tone === root.accent ? "white" : pill.tone }
+            Shape {                             // closes while it is held
+                anchors.fill: parent; visible: pill.held > 0; preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "transparent"; strokeColor: pill.tone; strokeWidth: 3 * root.s; capStyle: ShapePath.RoundCap
+                    PathAngleArc { centerX: pill.width / 2; centerY: centerX; radiusX: pill.width / 2 - 1.5 * root.s; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * pill.held }
+                }
+            }
+            Timer { id: brief; interval: 1100 }
             MouseArea {
                 id: ma
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: if (!pill.hold) pill.used()
-                onPressed: if (pill.hold) { drain.stop(); fill.start() }
-                onReleased: if (pill.hold) { fill.stop(); drain.start() }
+                onPressed: if (pill.hold) { brief.stop(); drain.stop(); fill.start() }
+                onReleased: if (pill.hold) { if (pill.held < 1) brief.restart(); fill.stop(); drain.start() }
                 onCanceled: { fill.stop(); drain.start() }
             }
             NumberAnimation { id: fill; target: pill; property: "held"; to: 1; duration: 700; onFinished: if (pill.held >= 1) pill.used() }
             NumberAnimation { id: drain; target: pill; property: "held"; to: 0; duration: 200 }
         }
+        GlassPane {
+            id: bar
+            visible: buttons.width > 0
+            width: buttons.width + Math.round(24 * root.s); height: Math.round(68 * root.s); radius: height / 2
+            x: Math.round((parent.width - width) / 2); y: Math.round(parent.height - height - 78 * root.s + 30 * (1 - root.open))
+            color: panel.color; backdrop: behind; frost: 7; opacity: panel.opacity
+        }
         Row {
             id: buttons
-            parent: content
-            x: Math.round((parent.width - width) / 2); y: Math.round(panel.y - 40 * (1 - root.open) + panel.height - height - 24 * root.s); spacing: Math.round(12 * root.s)
+            x: Math.round((parent.width - width) / 2); y: Math.round(bar.y + (bar.height - height) / 2); spacing: Math.round(10 * root.s); opacity: panel.opacity
             Round { icon: "desktop_windows"; label: root.desktop?.shown || "Session"; visible: sessions.count > 1; onUsed: root.session = (root.session + 1) % sessions.count }
-            Round { icon: "bedtime"; label: "Hold to sleep"; visible: sddm.canSuspend; hold: true; onUsed: sddm.suspend() }
-            Round { icon: "restart_alt"; label: "Hold to restart"; visible: sddm.canReboot; hold: true; onUsed: sddm.reboot() }
-            Round { icon: "power_settings_new"; label: "Hold to shut down"; visible: sddm.canPowerOff; hold: true; onUsed: sddm.powerOff() }
+            Round { icon: "bedtime"; label: "Sleep"; visible: sddm.canSuspend; hold: true; onUsed: sddm.suspend() }
+            Round { icon: "restart_alt"; label: "Restart"; visible: sddm.canReboot; hold: true; onUsed: sddm.reboot() }
+            Round { icon: "power_settings_new"; label: "Shut down"; tone: "#ff8a80"; visible: sddm.canPowerOff; hold: true; onUsed: sddm.powerOff() }
         }
         Label {
-            parent: content
             readonly property Item on: { for (let i = 0; i < buttons.children.length; i++) if (buttons.children[i].lit) return buttons.children[i]; return null }
-            x: Math.round((parent.width - width) / 2); y: buttons.y + buttons.height + Math.round(36 * root.s)
-            text: on?.label ?? ""; opacity: on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } }
+            x: Math.round((parent.width - width) / 2); y: bar.y + bar.height + Math.round(16 * root.s)
+            text: on?.says ?? ""; font.pixelSize: Math.round(15 * root.s); font.weight: Font.Medium; opacity: on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } }
         }
     }
     Component.onCompleted: (askName ? nameField : password).forceActiveFocus()

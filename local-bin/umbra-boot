@@ -3,6 +3,7 @@
 #   umbra-boot preview   look at it in a window, nothing is changed
 #   umbra-boot install   put it in, or bring it up to the colours of the current wallpaper (asks for your password)
 #   umbra-boot undo      back to what was there before
+#   umbra-boot status    none, current, or outdated when the wallpaper or its colour has changed since
 # It keeps a copy of everything it changes, never touches a boot entry, and puts things back by itself when a step fails.
 set -uo pipefail
 self="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -22,12 +23,15 @@ except Exception: v = ""
 v = str(v or get("~/.cache/wallust/colors.json")["colors"]["color4"]).lstrip("#"); assert re.fullmatch("[0-9a-fA-F]{6}", v); print(v.lower())
 P
 }
-draw() { # the pictures in the wallpaper's colour, or the ones that came with it
+paper() { cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null; }
+made_from() { echo "$(accent) $(cat "$(paper)" "$repo/plymouth/render.py" "$repo/plymouth/umbra/umbra.script" 2> /dev/null | b2sum -l 128 | cut -d' ' -f1)"; }
+draw() { # the pictures from the wallpaper and its colour, or the ones that came with it
   local to="$1" colour; colour="$(accent)"
   mkdir -p "$to" && cp "$repo"/plymouth/umbra/* "$to"/ || die "Could not write to $to"
-  if python3 "$repo/plymouth/render.py" "$colour" "$to" 2> /dev/null; then ok "Drawn in your wallpaper's colour (#$colour)"
-  else cp "$repo"/plymouth/umbra/*.png "$to"/; colour=ffa620; warn "Could not draw it in your colour (python-pillow, python-numpy, Google Sans Flex), using the orange one"; fi
-  printf '%s' "$colour" > "$to/colour"
+  echo "  Drawing the pictures (up to half a minute)"
+  if python3 "$repo/plymouth/render.py" "$colour" "$to" "$(paper)" 2> /dev/null; then ok "Drawn from your wallpaper (#$colour)"
+  else cp "$repo"/plymouth/umbra/*.png "$to"/; colour=ffa620; warn "Could not draw it from your wallpaper (python-pillow, python-numpy, Google Sans Flex), using the orange one"; fi
+  printf '%s' "$colour" > "$to/colour"; made_from > "$to/made-from"
 }
 
 # ---------- as root ----------
@@ -203,7 +207,7 @@ root_install() {
   [[ -n "$first" ]] || { if $had; then cp "$state/conf.now" "$conf"; else rm -f "$conf"; fi; die "No kernel found"; }
   echo "  Preparing $first (up to a minute)"
   prepare "$first" umbra; case $? in
-    0) ok "$first" ;;
+    0) ok "$first"; install -m 644 "$from/made-from" "$themes/umbra/made-from" 2> /dev/null ;; # what umbra-boot status compares
     1) if $had; then cp "$state/conf.now" "$conf"; else rm -f "$conf"; fi
       die "$first could not be prepared. Its old files are back and everything starts as before. What went wrong: $state/log" ;;
     *) die "$first could not be prepared and its old files could not be put back. DON'T restart yet: they are in $keep, and $state/log says what went wrong" ;;
@@ -246,11 +250,14 @@ case "${1:-}" in
     sudo bash "$self" __install "$tmp" || exit 1
     if command -v sddm > /dev/null; then
       step "Login screen"
-      if bash "$repo/sddm/umbra-login/install.sh" "$(cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null)" > /dev/null; then ok "Umbra's login screen"; else warn "The login screen could not be installed, the old one stays"; fi
+      if bash "$repo/sddm/umbra-login/install.sh" "$(paper)" > /dev/null; then ok "Umbra's login screen"; else warn "The login screen could not be installed, the old one stays"; fi
     fi
     printf '\n%sDone.%s You see it at the next restart. Esc shows the messages while starting. Take it out with: umbra-boot undo\n' "$B" "$N" ;;
+  status)
+    if [[ "$(theme_now)" != umbra || ! -d "$themes/umbra" ]]; then echo none
+    elif [[ "$(cat "$themes/umbra/made-from" 2> /dev/null)" == "$(made_from)" ]]; then echo current; else echo outdated; fi ;;
   undo) sudo bash "$self" __undo ;;
   __install) root_install "$2" ;;
   __undo) root_undo ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$self"; [[ -z "${1:-}" ]] || exit 2 ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$self"; [[ -z "${1:-}" ]] || exit 2 ;;
 esac

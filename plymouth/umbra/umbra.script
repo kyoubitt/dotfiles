@@ -1,193 +1,236 @@
-# Umbra's boot screen. Starting: the moon slides over the sun, as far as the computer has come, and ends as the bright ring.
-# Leaving: the ring the power menu closed to stays, and its light goes out slowly.
-# Esc always shows the real messages (Plymouth does that itself).
+# Umbra's boot screen. Starting: a large eclipse in the dark. A star runs round it as far as the computer has come and leaves
+# the ring behind it; when the ring closes it flashes, and the light spreads out over your wallpaper.
+# Leaving: the ring the power menu closed to grows into the same eclipse, then the ring opens again and its light goes out.
+# Esc always shows the real messages (Plymouth does that itself). The pictures come from render.py.
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-cx = Window.GetX() + Window.GetWidth() / 2;
-cy = Window.GetY() + Window.GetHeight() / 2;
-radius = 96;
 mode = Plymouth.GetMode();
 leaving = 0;
-if (mode == "shutdown") leaving = 1;
-if (mode == "reboot") leaving = 1;
+if (mode == "shutdown" || mode == "reboot") leaving = 1;
 working = 0;
-if (mode == "updates") working = 1;
-if (mode == "system-upgrade") working = 1;
-if (mode == "firmware-upgrade") working = 1;
+if (mode == "updates" || mode == "system-upgrade" || mode == "firmware-upgrade") working = 1;
 
-fun centre(sprite, image, y, z) {
-    sprite.SetImage(image);
-    sprite.SetPosition(Math.Int(cx - image.GetWidth() / 2), Math.Int(y), z);
-}
+parts = 24;                         # as in render.py, like the three numbers below
+start = -0.785398;
+ring_r = 216;
+small_r = 96;                       # the power menu's ring, never scaled
+rest_turn = 1.1;                    # where the corona stands when the login screen takes over
+two_pi = 6.283185;
 
-sun.image = Image("sun.png");
-sun.sprite = Sprite();
-centre(sun.sprite, sun.image, cy - sun.image.GetHeight() / 2, 1);
-moon.image = Image("moon.png");
-moon.sprite = Sprite();
-moon.sprite.SetImage(moon.image);
-ring.image = Image("eclipse.png");
-ring.sprite = Sprite();
-centre(ring.sprite, ring.image, cy - ring.image.GetHeight() / 2, 3);
-
-if (leaving) {
-    if (mode == "reboot") { line[0] = Image("again-0.png"); line[3] = Image("again-3.png"); }
-    else { line[0] = Image("off-0.png"); line[3] = Image("off-3.png"); }
-    line[1] = Image("off-1.png");
-    line[2] = Image("off-2.png");
-} else if (working) {
-    line[1] = Image("work.png"); line[2] = line[1]; line[3] = line[1];
-} else {
-    line[1] = Image("up-1.png"); line[2] = Image("up-2.png"); line[3] = Image("up-3.png");
-}
-line[4] = Image("wait.png");
-
-status = Sprite();
-status_y = cy + radius + 60;        # where the power menu has its line
-shown = -1;
-fade = 0;
-level = 0;                          # how far the moon has come, 0..1
-goal = 0;
 ticks = 0;
-asking = 0;
+level = leaving;                    # how much of the ring is closed, 0..1
+goal = 0;
+dawn = 0;                           # the wallpaper coming up, 0..1
 seen = 0;                           # everything fades in once
+asking = 0;
+dim = 1;                            # darker while something is asked
+turn = rest_turn;
+wide = 0; high = 0; cx = 0; cy = 0; u = 1; radius = ring_r; whole = 0; bye = "";      # layout() fills these in
 
-fun say(n) {
-    global.fade;
-    global.shown;
-    if (shown != n) {
-        shown = n;
-        fade = 0;
-        centre(status, line[n], status_y, 4);
-        status.SetOpacity(0);
+fun clamp(v) { if (v < 0) return 0; if (v > 1) return 1; return v; }
+fun ease(v) { v = clamp(v); return v * v * (3 - 2 * v); }
+fun fit(name) {                     # a picture at the size of this screen
+    img = Image(name);
+    if (u > 0.98 && u < 1.02) return img;
+    return img.Scale(Math.Int(img.GetWidth() * u), Math.Int(img.GetHeight() * u));
+}
+fun centre(sprite, x, y, z) {
+    img = sprite.GetImage();
+    sprite.SetPosition(Math.Int(x - img.GetWidth() / 2 + 0.5), Math.Int(y - img.GetHeight() / 2 + 0.5), z);
+}
+fun put(sprite, img, x, y, z) { sprite.SetImage(img); centre(sprite, x, y, z); }
+fun new() { s = Sprite(); s.SetOpacity(0); return s; }
+
+back = new(); near = new(); moon = new(); ring = new(); star = new(); flare = new(); small = new(); title = new(); status = new();
+for (k = 0; k < 3; k++) corona[k] = new();
+for (k = 0; k < parts; k++) part[k] = new();
+field = new(); prompt = new(); answer = new(); note = new();
+most = 14;
+for (k = 0; k < most; k++) dots[k] = new();
+
+# Everything that depends on the screen. Runs again when the graphics driver takes over with another size.
+fun layout() {
+    w = Window.GetWidth();
+    h = Window.GetHeight();
+    if (w < 1 || h < 1) return;
+    if (w == wide && h == high) return;
+    wide = w; high = h;
+    cx = Window.GetX() + w / 2;
+    cy = Window.GetY() + h / 2;
+    u = h / 1080;
+    if (u > 1.5) u = 1.5;
+    radius = ring_r * u;
+    put(title, fit("title.png"), cx, cy, 8);
+    if (leaving) {
+        if (mode == "reboot") { words = Image("again.png"); bye = "again-in.png"; } else { words = Image("off.png"); bye = "off-in.png"; }
+        put(small, Image("eclipse.png"), cx, cy, 5);
+        put(title, words, cx, cy + small_r + 60 + words.GetHeight() / 2, 8);       # where the power menu has its line
+    } else if (!working) {
+        # both are soft and stored small
+        img = Image("back.png");
+        k = Math.Max(w / img.GetWidth(), h / img.GetHeight());
+        put(back, img.Scale(Math.Int(img.GetWidth() * k + 1), Math.Int(img.GetHeight() * k + 1)), cx, cy, 1);
+        img = Image("near.png");
+        put(near, img.Scale(Math.Int(img.GetWidth() * k + 1), Math.Int(img.GetHeight() * k + 1)), cx, cy, 0);
+    }
+    if (working) put(status, Image("work.png"), cx, cy + radius + 84, 8);
+    else put(status, Image("wait.png"), cx, cy + radius + 84, 8);
+    for (k = 0; k < 3; k++) put(corona[k], fit("corona-" + k + ".png"), cx, cy, 2);
+    put(moon, fit("moon.png"), cx, cy, 3);
+    whole = Image("ring.png");
+    put(ring, fit("ring.png"), cx, cy, 4);
+    for (k = 0; k < parts; k++) {
+        a = start + (k + 0.5) * two_pi / parts;
+        put(part[k], fit("part-" + k + ".png"), cx + radius * Math.Cos(a), cy + radius * Math.Sin(a), 4);
+    }
+    star.SetImage(fit("star.png"));
+    put(flare, fit("flare.png"), cx + radius * Math.Cos(start), cy + radius * Math.Sin(start), 7);
+    put(field, fit("field.png"), cx, cy + 26 * u, 9);
+    dot = Image("dot.png");
+    for (k = 0; k < most; k++) dots[k].SetImage(dot);
+    show();
+}
+
+fun glow(much) {                    # the corona. Fading its three pictures in turn makes it flow round (see render.py)
+    for (k = 0; k < 3; k++) corona[k].SetOpacity(much * (0.5 + 0.5 * Math.Cos(turn - k * two_pi / 3)));
+}
+fun close(p, much) {                # the ring as far as p, and the star at its end
+    if (p >= 1) {
+        for (k = 0; k < parts; k++) part[k].SetOpacity(0);
+        ring.SetOpacity(much);
+    } else {
+        ring.SetOpacity(0);
+        for (k = 0; k < parts; k++) part[k].SetOpacity(much * clamp((p * parts - k - 0.3) * 1.45));
+    }
+    a = start + p * two_pi;
+    centre(star, cx + radius * Math.Cos(a), cy + radius * Math.Sin(a), 6);
+    star.SetOpacity(much);
+}
+fun light() {                       # the wallpaper: first round the ring, then everywhere
+    near.SetOpacity(ease(dawn / 0.5) * (1 - ease((dawn - 0.9) * 10)));
+    back.SetOpacity(ease((dawn - 0.28) / 0.72));
+    if (dawn > 0) moon.SetOpacity(1); else moon.SetOpacity(0);
+    flare.SetOpacity(clamp(dawn * 9) * (1 - ease((dawn - 0.1) / 0.6)));
+}
+fun show() {                        # the picture as it should be right now
+    if (leaving) { if (ticks > 46) { glow(dim * (0.3 + 0.7 * level)); close(level, dim); } return; }
+    glow(seen * dim); close(level, seen * dim); light();
+}
+
+fun starting() {
+    if (seen < 1) seen = clamp(seen + 0.03);
+    # it never stands still: most of the way in the first seconds, whatever is reported
+    if (!working && goal < 0.85) goal += (0.87 - goal) * 0.006;
+    step = (goal - level) * 0.06;
+    if (goal == 1 && step < 0.008) step = 0.008;
+    if (level < 1) {
+        level = clamp(level + step);
+        if (ticks % 2 == 0 || level == 1) close(level, seen * dim);
+    } else if (dawn < 1 && !working && !asking) {
+        dawn = clamp(dawn + 0.024);
+        if (ticks % 2 == 0 || dawn == 1) light();
+    }
+    # slow enough that every fourth picture will do
+    if (ticks % 4 == 0) glow(seen * dim * (0.94 + 0.06 * Math.Cos(ticks / 60)));
+    if (!asking && ticks % 2 == 0) title.SetOpacity(ease((ticks - 25) / 40) * (1 - ease((dawn - 0.15) / 0.5)));
+    if (ticks > 2000 && dawn == 0 || working) status.SetOpacity(seen * (1 - asking));
+}
+fun going() {
+    if (ticks <= 46) {              # the small ring grows into the large one
+        p = ease((ticks - 6) / 40);
+        small.SetOpacity(1 - ease((ticks - 4) / 10));
+        title.SetOpacity(1 - ease((ticks - 4) / 12));
+        if (ticks % 2 == 0) {
+            k = (small_r + (radius - small_r) * p) / ring_r;
+            put(ring, whole.Scale(Math.Int(whole.GetWidth() * k), Math.Int(whole.GetHeight() * k)), cx, cy, 4);
+            ring.SetOpacity(ease((ticks - 2) / 10));
+        }
+        if (ticks == 46) {          # there: from now on it is the large one, with words in the middle
+            put(ring, fit("ring.png"), cx, cy, 4); close(1, dim);
+            put(title, fit(bye), cx, cy, 8);
+        }
+    } else {
+        # nobody knows how long this takes: the ring opens quickly at first, then slower and slower
+        level += (0.04 - level) * 0.008;
+        if (ticks % 2 == 0) close(level, dim);
+        if (ticks % 4 == 0 || ticks < 66) glow(dim * ease((ticks - 44) / 22) * (0.3 + 0.7 * level));
+        if (ticks < 90) flare.SetOpacity(0.7 * dim * clamp((ticks - 46) / 4) * (1 - ease((ticks - 50) / 36)));
+        if (!asking) title.SetOpacity(ease((ticks - 54) / 34));
+        if (ticks > 1000) status.SetOpacity(1 - asking);
     }
 }
-
-# the moon comes from the upper right and lands exactly on the sun
-fun place(p) {
-    left = 1 - p;
-    off = left * (0.35 + 0.65 * left) * radius * 2.15;
-    moon.sprite.SetPosition(Math.Int(cx + off * 0.94 - moon.image.GetWidth() / 2 + 0.5), Math.Int(cy - off * 0.34 - moon.image.GetHeight() / 2 + 0.5), 2);
-    bright = (p - 0.9) / 0.1;
-    if (bright < 0) bright = 0;
-    if (bright > 1) bright = 1;
-    dim = 1 - asking * 0.6;
-    ring.sprite.SetOpacity(bright * seen * dim);
-    sun.sprite.SetOpacity((1 - bright) * seen * dim);
-}
-
 # 50 times a second
 fun refresh() {
-    global.ticks;
-    global.goal;
-    global.level;
-    global.fade;
-    global.seen;
     ticks++;
-    dim = 1 - asking * 0.6;
-    if (leaving) {
-        # nobody knows how long this takes: the light goes down quickly at first, then slower and slower, never quite out
-        level = level + (0.8 - level) * 0.006;
-        ring.sprite.SetOpacity((1 - level + 0.06 * Math.Sin(ticks / 40)) * dim);
-        if (ticks > 1000) say(4);
-        else if (ticks > 260) say(3);
-        else if (ticks > 140) say(2);
-        else if (ticks > 30) say(1);
-        else if (shown < 0) { say(0); fade = 0.99; }
-    } else {
-        if (seen < 1) { seen += 0.05; if (seen > 1) seen = 1; }
-        # it never stands still: most of the way in the first seconds, whatever is reported
-        if (!working && goal < 0.85) goal += (0.87 - goal) * 0.006;
-        level += (goal - level) * 0.06;
-        place(level);
-        if (ticks > 2000 && !working) say(4);
-        else if (level > 0.75) say(3);
-        else if (level > 0.3) say(2);
-        else say(1);
-    }
-    if (fade < 1 && !asking) {
-        fade += 0.06;
-        if (fade > 1) fade = 1;
-        status.SetOpacity(fade);
-    }
+    turn += 0.0114;                 # a wave goes by in eleven seconds
+    if (leaving) going(); else starting();
 }
-if (leaving) { sun.sprite.SetOpacity(0); moon.sprite.SetOpacity(0); ring.sprite.SetOpacity(1); }
-else { sun.sprite.SetOpacity(0); ring.sprite.SetOpacity(0); place(0); }
+layout();
+if (leaving) { small.SetOpacity(1); title.SetOpacity(1); }
 Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetDisplayHotplugFunction(layout);
 
 fun progress(time, part) {
-    global.goal;
-    if (!leaving && !working && part > goal) { goal = part; if (goal > 1) goal = 1; }
+    if (leaving || working) return;
+    if (part > goal) goal = part;
+    if (part > 0.78) goal = 1;      # the last fifth is for the light
 }
 Plymouth.SetBootProgressFunction(progress);
-
-fun update_progress(percent) {
-    global.goal;
-    if (working) goal = percent / 100;
-}
+fun update_progress(percent) { if (working) goal = clamp(percent / 100); }
 Plymouth.SetSystemUpdateFunction(update_progress);
 
-# the last picture stays until the login screen takes over: always the finished ring
+# The last picture is the one the login screen opens on
 fun finish() {
-    global.seen;
-    if (!leaving) { seen = 1; place(1); status.SetOpacity(0); }
+    if (leaving || working) return;
+    normal();
+    seen = 1; level = 1; dawn = 1; turn = rest_turn;
+    title.SetOpacity(0); status.SetOpacity(0);
+    show();
 }
 Plymouth.SetQuitFunction(finish);
 
-# ---- a disk password or a question
-field.image = Image("field.png");
-field.sprite = Sprite();
-centre(field.sprite, field.image, status_y + 34, 5);
-field.sprite.SetOpacity(0);
-prompt = Sprite();
-answer = Sprite();
-dot = Image("dot.png");
-most = 18;
-for (i = 0; i < most; i++) { dots[i] = Sprite(dot); dots[i].SetOpacity(0); }
-
+# ---- a disk password or a question, asked inside the ring
 fun ask(text) {
-    global.asking;
-    asking = 1;
-    status.SetOpacity(0);
-    field.sprite.SetOpacity(1);
-    centre(prompt, Image.Text(text, 0.85, 0.85, 0.87), status_y, 5);
+    asking = 1; dim = 0.45;
+    title.SetOpacity(0); status.SetOpacity(0); field.SetOpacity(1);
+    img = Image.Text(text, 0.85, 0.85, 0.87);
+    if (img.GetWidth() < radius * 1.6) put(prompt, img, cx, cy - 26 * u, 9);
+    else put(prompt, img, cx, cy + radius + 60, 9);
     prompt.SetOpacity(1);
+    show();
 }
 fun password(text, count) {
     ask(text);
     if (count > most) count = most;
-    for (i = 0; i < most; i++) {
-        dots[i].SetPosition(Math.Int(cx - count * 9 + i * 18 + 3), Math.Int(status_y + 34 + 21), 6);
-        if (i < count) dots[i].SetOpacity(1); else dots[i].SetOpacity(0);
+    for (k = 0; k < most; k++) {
+        centre(dots[k], cx + (k - (count - 1) / 2) * 17 * u, cy + 26 * u, 10);
+        if (k < count) dots[k].SetOpacity(1); else dots[k].SetOpacity(0);
     }
 }
 Plymouth.SetDisplayPasswordFunction(password);
 fun question(text, entry) {
     ask(text);
-    centre(answer, Image.Text(entry, 1, 1, 1), status_y + 34 + 17, 6);
+    img = Image.Text(entry, 1, 1, 1);
+    room = Math.Int(260 * u);       # the end of a long answer
+    if (img.GetWidth() > room) img = img.Crop(img.GetWidth() - room, 0, room, img.GetHeight());
+    put(answer, img, cx, cy + 26 * u, 10);
     answer.SetOpacity(1);
 }
 Plymouth.SetDisplayQuestionFunction(question);
 fun normal() {
-    global.asking;
-    global.fade;
-    if (asking) {
-        asking = 0;
-        fade = 0;
-        field.sprite.SetOpacity(0);
-        prompt.SetOpacity(0);
-        answer.SetOpacity(0);
-        for (i = 0; i < most; i++) dots[i].SetOpacity(0);
-    }
+    if (!asking) return;
+    asking = 0; dim = 1;
+    field.SetOpacity(0); prompt.SetOpacity(0); answer.SetOpacity(0);
+    for (k = 0; k < most; k++) dots[k].SetOpacity(0);
+    show();
 }
 Plymouth.SetDisplayNormalFunction(normal);
 
 # ---- messages meant for people, such as a disk check
-note = Sprite();
 fun message(text) {
-    centre(note, Image.Text(text, 0.62, 0.62, 0.66), Window.GetY() + Window.GetHeight() * 0.92, 5);
+    put(note, Image.Text(text, 0.62, 0.62, 0.66), cx, Window.GetY() + high * 0.93, 9);
     note.SetOpacity(1);
 }
 Plymouth.SetDisplayMessageFunction(message);

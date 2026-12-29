@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Umbra
-Description=The moon slides over the sun while booting, and the light goes out on the way out
+Description=An eclipse closes its ring while booting, and the light goes out on the way out
 ModuleName=script
 
 [script]
