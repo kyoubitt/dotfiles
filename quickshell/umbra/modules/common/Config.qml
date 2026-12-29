@@ -265,7 +265,7 @@ Singleton {
                     property string font: ""               // empty: the terminal's
                 }
                 property JsonObject extras: JsonObject {   // Settings > Extras: each off costs nothing
-                    property JsonObject tabs: JsonObject { property string look: "slices" }       // Alt+Tab: slices, list or none
+                    property JsonObject tabs: JsonObject { property string look: "flip" }       // Alt+Tab: flip, slices, list or none
                     property JsonObject focus: JsonObject {
                         property bool show: true
                         property int minutes: 25

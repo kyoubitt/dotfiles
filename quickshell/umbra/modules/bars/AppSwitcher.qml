@@ -10,7 +10,8 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// The window switcher, most recently used first: the chosen window large in the middle and the others as slices beside it.
+// The window switcher, most recently used first: the windows stand behind each other like cards in a box, the chosen one
+// in front; moving along flips it away and brings the next one forward.
 //  - Alt+Tab (niri bind -> `ipc call switcher next`): each press moves along, releasing Alt switches.
 //  - `ipc call switcher toggle` (the "Windows" buttons): stays open for the mouse. Click
 //    switches, wheel moves, middle click closes a window, click outside leaves.
@@ -23,10 +24,11 @@ Scope {
     property bool sticky: false
     property int index: 0
     property var entries: []
+    property int turn: 0                    // like index, but it counts on past the ends, so the stack turns the way it was asked to
 
-    // Settings > Extras: "slices" the pictures, "list" only names, "none" nothing at all, it just switches
-    readonly property string look: Config.options?.bars?.extras?.tabs?.look ?? "slices"
-    readonly property bool previews: look === "slices"
+    // Settings > Extras: "flip" and "slices" show pictures, "list" only names, "none" nothing at all, it just switches
+    readonly property string look: Config.options?.bars?.extras?.tabs?.look ?? "flip"
+    readonly property bool previews: look === "slices" || look === "flip"
     readonly property int staleMs: 45000
 
     function iconFor(w: var): string { return AppSearch.windowIcon(w?.app_id ?? "", w?.title ?? "") }
@@ -57,6 +59,7 @@ Scope {
         root.entries = list
         root.sticky = sticky
         root.index = Math.max(0, Math.min(list.length - 1, start < 0 ? list.length + start : start))
+        root.turn = root.index
         root.revealed = true
         root.open = true
         root.refreshPreviews(list)
@@ -64,7 +67,7 @@ Scope {
     }
     function step(by: int): void {
         const n = root.entries.length
-        if (n > 0) root.index = (root.index + by + n) % n
+        if (n > 0) { root.index = (root.index + by + n) % n; root.turn += by }
         if (!root.sticky) idle.restart()
     }
     // Like niri's own switcher: the first press only selects the previous window and Alt's release lands on
@@ -82,6 +85,7 @@ Scope {
         root.entries = list
         root.sticky = false
         root.index = by > 0 ? 1 : list.length - 1
+        root.turn = root.index
         root.revealed = false
         root.open = true
         revealTimer.restart()
@@ -109,6 +113,7 @@ Scope {
         if (next.length === 0) { root.cancel(); return }
         root.entries = next
         root.index = Math.min(root.index, next.length - 1)
+        root.turn = root.index
     }
 
     // If the release of Alt is never seen (a very quick tap), an untouched list still lands somewhere.
@@ -162,7 +167,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 color: "black"
-                opacity: root.revealed ? ({ list: 0.22, none: 0 })[root.look] ?? 0.58 : 0
+                opacity: root.revealed ? ({ list: 0.22, none: 0, flip: 0.7 })[root.look] ?? 0.58 : 0
                 Behavior on opacity { NumberAnimation { duration: BarStyle.ms(160) } }
             }
             MouseArea { anchors.fill: parent; enabled: root.revealed; onClicked: root.cancel(); onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1) }
@@ -184,7 +189,96 @@ Scope {
             }
             onVisibleChanged: if (visible) keys.forceActiveFocus()
 
-            Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: root.look === "list" ? listLook : sliceLook }
+            Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: root.look === "list" ? listLook : root.look === "slices" ? sliceLook : flipLook }
+
+            // ---- Flip: turned cards one behind the other, the chosen one in front
+            Component {
+                id: flipLook
+                Item {
+                    id: box
+                    readonly property int n: root.entries.length
+                    readonly property real k: Math.min(1, win.width / 1920, win.height / 1080)
+                    readonly property real tall: Math.round(590 * k)
+                    // where the front is; every card is so many steps behind it
+                    property real at: root.turn
+                    Behavior on at { enabled: root.revealed; NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutCubic } }
+                    property real rise: root.revealed ? 1 : 0
+                    Behavior on rise { NumberAnimation { duration: BarStyle.ms(240); easing.type: Easing.OutCubic } }
+
+                    Repeater {
+                        model: ScriptModel { values: root.entries; objectProp: "id" }
+                        delegate: Item {
+                            id: leaf
+                            required property var modelData
+                            required property int index
+                            // -1 to 0: flipping away past the viewer. 0: in front. 1, 2, ...: behind it
+                            readonly property real d: { const m = ((index - box.at) % box.n + box.n) % box.n; return m > box.n - 1 + 0.001 ? m - box.n : m }
+                            readonly property bool leaving: d < -0.001
+                            readonly property real deep: Math.max(0, d) * box.rise
+                            readonly property bool picked: root.index === index
+                            readonly property real aspect: { const s = modelData.layout?.window_size ?? [16, 9]; return Math.max(0.62, Math.min(1.72, s[0] / Math.max(1, s[1]))) }
+                            readonly property real size: leaving ? 1 - d * 0.5 : Math.pow(0.86, deep)
+                            property real back: 1                         // one that comes round to the end fades in there
+                            NumberAnimation { id: arrive; target: leaf; property: "back"; from: 0; to: 1; duration: BarStyle.ms(160) }
+                            onLeavingChanged: if (!leaving && d > 0.5) arrive.restart()
+
+                            height: box.tall; width: Math.round(height * aspect)
+                            x: Math.round(box.width * 0.5 - width / 2 - Math.min(3, box.n - 1) * 62 * box.k * box.rise)
+                            y: Math.round(box.height * 0.5 - height / 2 + 6 * box.k)
+                            z: leaving ? 100 : 50 - d
+                            visible: opacity > 0.01
+                            opacity: leaving ? Math.max(0, 1 + d * 1.5) : back * Math.max(0, Math.min(1, 6.5 - d)) * (picked ? 1 : box.rise)
+                            transform: [
+                                Rotation { origin.x: leaf.width * 0.5; origin.y: leaf.height / 2; axis { x: 0; y: 1; z: 0 } angle: leaf.leaving ? leaf.d * 70 : -34 * Math.min(1, leaf.deep) },
+                                Scale { origin.x: leaf.width / 2; origin.y: leaf.height / 2; xScale: leaf.size; yScale: leaf.size },
+                                Translate {
+                                    x: box.k * (leaf.leaving ? leaf.d * 620 : 470 * (1 - Math.pow(0.7, leaf.deep)) / 0.7 + 60 * Math.min(1, leaf.deep))
+                                    y: box.k * (leaf.leaving ? -leaf.d * 40 : -62 * (1 - Math.pow(0.8, leaf.deep)) / 0.8)
+                                }
+                            ]
+                            // drawn flat first, with a clear edge around it: a turned card keeps smooth sides
+                            layer.enabled: deep > 0.001 || leaving
+                            layer.smooth: true
+                            layer.sourceRect: Qt.rect(-3, -3, width + 6, height + 6)
+
+                            ClippingRectangle {
+                                anchors.fill: parent
+                                radius: BarStyle.radiusPane; color: BarStyle.surface
+                                SmartAppIcon { anchors.centerIn: parent; visible: shot.status !== Image.Ready; icon: root.iconFor(leaf.modelData); iconSize: 128 }
+                                Image {
+                                    id: shot
+                                    anchors.fill: parent
+                                    source: leaf.d < 7 ? (WindowPreviewService.getPreviewUrl(leaf.modelData.id) ?? "") : ""; sourceSize.width: 960
+                                    fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop; asynchronous: true; cache: false; retainWhileLoading: true
+                                }
+                                // further back is darker, and light falls on the near side of a turned card
+                                Rectangle { anchors.fill: parent; color: "black"; opacity: Math.min(0.55, 0.12 * leaf.deep) - (hover.hovered && !leaf.picked ? 0.1 : 0) }
+                                Rectangle {
+                                    anchors.fill: parent; opacity: Math.min(1, leaf.deep) + (leaf.leaving ? -leaf.d : 0)
+                                    gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.1) } GradientStop { position: 0.35; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.35) } }
+                                }
+                                SmartAppIcon { visible: opacity > 0; opacity: Math.min(1, leaf.deep); anchors { right: parent.right; bottom: parent.bottom; margins: 22 } icon: root.iconFor(leaf.modelData); iconSize: 56 }
+                            }
+                            Rectangle { anchors.fill: parent; radius: BarStyle.radiusPane; color: "transparent"; border.width: leaf.picked ? 2 : 1; border.color: leaf.picked ? BarStyle.accent : Qt.rgba(1, 1, 1, 0.16) }
+                            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: { root.index = leaf.index; root.commit() } }
+                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.closeWindow(leaf.index) }
+                        }
+                    }
+                    // what it is
+                    Row {
+                        id: what
+                        readonly property var w: root.entries[root.index] ?? null
+                        x: Math.round((box.width - width) / 2 - Math.min(3, box.n - 1) * 62 * box.k)      // under the front one
+                        y: Math.round(box.height / 2 + box.tall / 2 + 36 * box.k); spacing: 14; opacity: box.rise
+                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(what.w); iconSize: 38 }
+                        BarText {
+                            anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 760 * box.k); elide: Text.ElideRight; textFormat: Text.PlainText
+                            text: root.nameOf(what.w); font.pixelSize: BarStyle.px(23); font.weight: Font.Bold; color: "#ffffff"
+                        }
+                    }
+                }
+            }
 
             // ---- Slices: the chosen window large in the middle, the others lean away beside it as slim slices
             Component {

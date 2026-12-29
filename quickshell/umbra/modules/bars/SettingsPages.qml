@@ -188,7 +188,7 @@ QtObject {
         // ---- Extras: a group for each, its switch first
         { head: "Extras", name: "Extras", icon: "extension", blurb: "Bigger things, each with its own switch", groups: [
             { title: "Alt+Tab", rows: [
-                { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "slices", opts: [{ v: "slices", l: "Pictures" }, { v: "list", l: "List" }, { v: "none", l: "Nothing" }] } ] },
+                { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "flip", opts: [{ v: "flip", l: "Flip" }, { v: "slices", l: "Slices" }, { v: "list", l: "List" }, { v: "none", l: "Nothing" }] } ] },
             { title: "Focus", rows: [
                 { t: "toggle", icon: "self_improvement", label: "Focus", hint: "Quiet minutes, from the quick panel, the tools or the launcher. The clock shows how long is left", path: "bars.extras.focus.show", def: true },
                 { t: "step", icon: "timer", label: "Usual length", path: "bars.extras.focus.minutes", min: 5, max: 180, by: 5, def: 25, unit: " min" },

@@ -1,11 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 
-// The editor window: a finished picture to mark up, laid out like Satty (tools across the top, colours and
-// the place to save along the bottom). Used for window shots and for the recent-shots pencil; region and
+// The editor window: a finished picture to mark up. The window takes the picture's shape, a small picture is shown larger,
+// and its own colours, blurred, fill the room around it. Tools float above, colours and saving below. Used for window shots and for the recent-shots pencil; region and
 // screen shots are edited right on the capture overlay instead. `ipc call screenshot edit <png>`.
 Scope {
     id: root
@@ -33,10 +34,14 @@ Scope {
         component: FloatingWindow {
             id: win
             title: "umbra-screenshot"
-            implicitWidth: 1280
-            implicitHeight: 820
-            color: Qt.darker(BarStyle.surface, 1.35)
-            visible: true
+            // as large as the picture needs, within what fits the screen and the tools
+            readonly property int edge: 40
+            readonly property int bars: 76
+            readonly property real grown: Math.max(1, Math.min(4, 860 / iw, 420 / ih))
+            implicitWidth: Math.round(Math.max(980, Math.min(1440, iw * grown + 2 * edge)))
+            implicitHeight: Math.round(Math.max(400, Math.min(860, ih * grown + 2 * bars + 2 * edge)))
+            color: BarStyle.surface
+            visible: base.status !== Image.Loading
             onVisibleChanged: if (!visible && root.open) root.dismiss()
 
             property string fname: Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".png"
@@ -110,16 +115,27 @@ Scope {
                 }
             }
 
+            // ---- Behind it: the picture itself, far out of focus
+            Image {
+                anchors.fill: parent; source: base.source; sourceSize.width: 320; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                layer.enabled: true
+                layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.5; autoPaddingEnabled: false; saturation: 0.1; brightness: -0.05 }
+            }
+            Rectangle { anchors.fill: parent; color: BarStyle.surface; opacity: 0.42 }
+
             // ---- The picture
             Item {
                 id: stage
-                x: 0; y: topBar.height
-                width: parent.width; height: parent.height - topBar.height - bottomBar.height
-                clip: true
+                y: win.bars
+                width: parent.width; height: parent.height - 2 * win.bars
 
+                RectangularShadow {
+                    x: fitter.x; y: fitter.y + 10; width: fitter.width * fitter.fit; height: fitter.height * fitter.fit
+                    blur: 48; spread: 2; color: Qt.rgba(0, 0, 0, 0.55)
+                }
                 Item {
                     id: fitter
-                    readonly property real fit: Math.min((stage.width - 40) / win.cw, (stage.height - 40) / win.ch, 1)
+                    readonly property real fit: Math.min((stage.width - 2 * win.edge) / win.cw, stage.height / win.ch, 4)
                     width: win.cw; height: win.ch
                     scale: fit
                     transformOrigin: Item.TopLeft
@@ -150,99 +166,63 @@ Scope {
                 }
             }
 
-            // ---- Top bar: tools and the quick actions
-            Rectangle {
-                id: topBar
-                width: parent.width; height: 46
-                color: BarStyle.surface
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 4
-                    AnnotationTools { ann: marks; withCrop: true }
-                    Item { width: 9; height: 36; Rectangle { anchors.centerIn: parent; width: 1; height: 24; color: BarStyle.border } }
-                    ShotButton { icon: "content_copy"; tip: "Copy  (Enter)"; onTapped: win.doCopy() }
-                    ShotButton { icon: "save"; tip: "Save  (Ctrl+S)"; onTapped: win.saveDefault() }
-                    ShotButton { icon: "save_as"; tip: "Save as…  (Ctrl+Shift+S)"; onTapped: win.saveAs() }
-                }
-                BarText { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; text: Math.round(win.cw) + "×" + Math.round(win.ch); color: BarStyle.subtext; font.pixelSize: BarStyle.px(13) }
+            // a fine line around it, so a dark picture has an edge
+            Rectangle { x: fitter.x - 1; y: stage.y + fitter.y - 1; width: fitter.width * fitter.fit + 2; height: fitter.height * fitter.fit + 2; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.14) }
+
+            component Bar: Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: 52; radius: 26
+                color: Qt.alpha(BarStyle.surface, 0.86)
+                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.1)
             }
 
-            // ---- Bottom bar: style on the left, the place to save on the right
-            Rectangle {
-                id: bottomBar
-                y: parent.height - height
-                width: parent.width; height: 60
-                color: BarStyle.surface
+            // ---- Above: the tools
+            Bar {
+                y: 14; width: tools.width + 16
+                AnnotationTools { id: tools; anchors.centerIn: parent; ann: marks; withCrop: true }
+            }
 
+            // ---- Below: how it draws on the left, where it goes on the right
+            Bar {
+                y: parent.height - height - 14; width: parent.width - 28
                 Row {
-                    x: 18
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
+                    x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 10
+                    visible: marks.tool !== "crop"
                     AnnotationStyle { ann: marks }
-                    Row {
-                        visible: marks.tool === "crop"
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-                        ShotButton { icon: "close"; tip: "Cancel crop"; onTapped: marks.cropDraft = null }
-                        ShotButton {
-                            icon: "check"; tip: "Apply crop"; enabledBtn: marks.cropDraft !== null && marks.cropDraft.w > 8 && marks.cropDraft.h > 8
-                            onTapped: { const d = marks.cropDraft; marks.applyCrop(Qt.rect(Math.round(d.x), Math.round(d.y), Math.round(d.w), Math.round(d.h))) }
-                        }
-                    }
+                }
+                Row {
+                    x: 20; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                    visible: marks.tool === "crop"
+                    readonly property bool ready: marks.cropDraft !== null && marks.cropDraft.w > 8 && marks.cropDraft.h > 8
+                    BarText { anchors.verticalCenter: parent.verticalCenter; text: parent.ready ? Math.round(marks.cropDraft.w) + " × " + Math.round(marks.cropDraft.h) : "Drag over the part to keep"; color: BarStyle.subtext }
+                    EditorChip { visible: parent.ready; icon: "check"; label: "Crop"; primary: true; onTapped: { const d = marks.cropDraft; marks.applyCrop(Qt.rect(Math.round(d.x), Math.round(d.y), Math.round(d.w), Math.round(d.h))) } }
+                    EditorChip { visible: marks.cropDraft !== null; label: "Cancel"; onTapped: marks.cropDraft = null }
                 }
 
                 Row {
-                    anchors.right: parent.right; anchors.rightMargin: 18
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     spacing: 8
-                    Rectangle {
-                        width: 270; height: 40; radius: BarStyle.radiusSmall
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: BarStyle.plateHover
-                        border.width: nameIn.activeFocus ? 2 : 0; border.color: BarStyle.accent
-                        BarIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "folder"; size: 18; color: BarStyle.subtext }
+                    Item {
+                        width: 226; height: 36
+                        Rectangle { anchors.fill: parent; radius: 18; color: Qt.rgba(1, 1, 1, nameIn.activeFocus ? 0.12 : nameHover.hovered ? 0.08 : 0); border.width: nameIn.activeFocus ? 1 : 0; border.color: BarStyle.accent }
                         TextInput {
                             id: nameIn
-                            x: 40; width: parent.width - 52; height: parent.height
-                            verticalAlignment: TextInput.AlignVCenter
-                            color: BarStyle.text
-                            font.pixelSize: BarStyle.px(13)
-                            clip: true
-                            selectByMouse: true
+                            x: 14; width: parent.width - 28; height: parent.height
+                            verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: activeFocus ? TextInput.AlignLeft : TextInput.AlignRight
+                            color: activeFocus || nameHover.hovered ? BarStyle.text : BarStyle.subtext
+                            font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(13)
+                            clip: true; selectByMouse: true
                             text: win.fname
                             onTextEdited: win.fname = text
                             onAccepted: win.saveDefault()
                             Keys.onEscapePressed: keys.forceActiveFocus()
                         }
-                        BarTip { text: "Saves to " + root.shotsDir.replace(Quickshell.env("HOME"), "~"); external: nameHover.hovered }
+                        BarTip { text: "Name, saved in " + root.shotsDir.replace(Quickshell.env("HOME"), "~") + "  (" + Math.round(win.cw) + " × " + Math.round(win.ch) + ")"; external: nameHover.hovered && !nameIn.activeFocus }
                         HoverHandler { id: nameHover }
                     }
-                    Rectangle {
-                        width: saveRow.implicitWidth + 32; height: 40; radius: BarStyle.radiusSmall
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: saveArea.pressed ? BarStyle.border : BarStyle.accent
-                        scale: saveArea.pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(70) } }
-                        Row {
-                            id: saveRow; anchors.centerIn: parent; spacing: 7
-                            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "save"; size: 19; color: BarStyle.onAccent }
-                            BarText { anchors.verticalCenter: parent.verticalCenter; text: "Save"; font.weight: Font.DemiBold; color: BarStyle.onAccent }
-                        }
-                        MouseArea { id: saveArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.saveDefault() }
-                    }
-                    Rectangle {
-                        width: copyRow.implicitWidth + 32; height: 40; radius: BarStyle.radiusSmall
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: copyArea.pressed ? BarStyle.border : BarStyle.plateHover
-                        scale: copyArea.pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(70) } }
-                        Row {
-                            id: copyRow; anchors.centerIn: parent; spacing: 7
-                            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "content_copy"; size: 19; color: BarStyle.text }
-                            BarText { anchors.verticalCenter: parent.verticalCenter; text: "Copy"; font.weight: Font.DemiBold }
-                        }
-                        MouseArea { id: copyArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.doCopy() }
-                    }
+                    ShotButton { icon: "folder_open"; tip: "Save somewhere else  (Ctrl+Shift+S)"; onTapped: win.saveAs() }
+                    EditorChip { size: 36; iconSize: 18; icon: "save"; label: "Save"; onTapped: win.saveDefault() }
+                    EditorChip { size: 36; iconSize: 18; icon: "content_copy"; label: "Copy"; primary: true; onTapped: win.doCopy() }
                 }
             }
         }

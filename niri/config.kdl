@@ -425,10 +425,11 @@ window-rule {
 
 window-rule {
     // The screenshot editor (modules/bars/ScreenshotEditor.qml): a floating window in the middle, not a tile.
+    // It asks for the size its picture needs.
     match title="^umbra-screenshot$"
     open-floating true
-    default-column-width { fixed 1280; }
-    default-window-height { fixed 820; }
+    default-column-width {}
+    default-window-height {}
 }
 
 window-rule {
