@@ -7,7 +7,7 @@ aside="$HOME/.umbra-reset-$(date +%Y%m%d_%H%M%S)"
 read -r -p "Reset all Umbra settings? The old ones go to $aside [y/N] " reply
 [[ "$reply" =~ ^[Yy]$ ]] || exit 0
 
-for item in .config/umbra-shell .local/state/quickshell .cache/quickshell .cache/wallust .cache/umbra .cache/awww/last-wallpaper; do
+for item in .config/umbra-shell .local/state/quickshell .cache/quickshell .cache/wallust .cache/umbra .local/state/umbra/last-wallpaper; do
   if [[ -e "$HOME/$item" ]]; then
     mkdir -p "$aside/${item%/*}"
     mv "$HOME/$item" "$aside/$item"

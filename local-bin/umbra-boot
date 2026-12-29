@@ -23,14 +23,18 @@ except Exception: v = ""
 v = str(v or get("~/.cache/wallust/colors.json")["colors"]["color4"]).lstrip("#"); assert re.fullmatch("[0-9a-fA-F]{6}", v); print(v.lower())
 P
 }
-paper() { cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null; }
+paper() { # the wallpaper on the desktop
+  local w; w="$(cat "$HOME/.local/state/umbra/last-wallpaper" 2> /dev/null)"
+  [[ -f "$w" ]] || w="$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.config/umbra-shell/config.json")))["background"]["wallpaperPath"])' 2> /dev/null)"
+  if [[ -f "$w" ]]; then echo "$w"; fi
+}
 made_from() { echo "$(accent) $(cat "$(paper)" "$repo/plymouth/render.py" "$repo/plymouth/umbra/umbra.script" 2> /dev/null | b2sum -l 128 | cut -d' ' -f1)"; }
 draw() { # the pictures from the wallpaper and its colour, or the ones that came with it
   local to="$1" colour; colour="$(accent)"
   mkdir -p "$to" && cp "$repo"/plymouth/umbra/* "$to"/ || die "Could not write to $to"
   echo "  Drawing the pictures (up to half a minute)"
   if python3 "$repo/plymouth/render.py" "$colour" "$to" "$(paper)" 2> /dev/null; then ok "Drawn from your wallpaper (#$colour)"
-  else cp "$repo"/plymouth/umbra/*.png "$to"/; colour=ffa620; warn "Could not draw it from your wallpaper (python-pillow, python-numpy, Google Sans Flex), using the orange one"; fi
+  else rm -f "$to/card"; cp "$repo"/plymouth/umbra/*.png "$to"/; colour=ffa620; warn "Could not draw it from your wallpaper (python-pillow, python-numpy, Google Sans Flex), using the orange one"; fi
   printf '%s' "$colour" > "$to/colour"; made_from > "$to/made-from"
 }
 
@@ -91,7 +95,7 @@ theme_now() { sed -n 's/^Theme=//p' "$conf" 2> /dev/null | tail -1; }
 # All that is done to limine.conf: the lines above the first entry. What follows must come out byte for byte the same.
 limine_look() { python3 - "$@" <<'P'
 import os, re, sys
-do, esp, state, colour, font = sys.argv[1:6]
+do, esp, state, colour, font, card = sys.argv[1:7]
 path, kept = f"{esp}/limine.conf", f"{state}/limine-header"
 KEYS = """interface_branding interface_branding_colour interface_branding_color interface_help_hidden interface_help_colour interface_help_color
 interface_help_colour_bright interface_help_color_bright wallpaper wallpaper_style backdrop term_palette term_palette_bright term_background term_foreground
@@ -110,9 +114,12 @@ if do == "install":
     # our letters when they are there. A font that can't be read only means Limine's own, never a computer that doesn't start
     own = font == "own" and os.path.getsize(f"{esp}/umbra/menu.font") == 8192
     letters = "term_font: boot():/umbra/menu.font\nterm_font_size: 8x32\nterm_font_scale: 2x1\nterm_font_spacing: 0" if own else "term_font_scale: 2x2"
-    look = f"""interface_branding: Umbra
+    # with a card the name is drawn in the picture. The margin is the one render.py measures the card with
+    look = f"""interface_branding:{"" if card else " Umbra"}
 interface_branding_colour: {pale}
 interface_help_hidden: yes
+interface_help_colour: a8a8b0
+interface_help_colour_bright: {pale}
 terse: yes
 wallpaper: boot():/umbra/menu.png
 wallpaper_style: stretched
@@ -176,7 +183,7 @@ limine_change() { # limine_change install|undo
   # shellcheck disable=SC1091
   if [[ -f /usr/lib/limine/limine-mutex ]]; then source /usr/lib/limine/limine-mutex && mutex_lock umbra-boot || { warn "Something else is changing the boot menu right now. Try again later"; rm -rf "$back"; return 0; }; fi
   local good=true why=""
-  why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" "$(letters_ok && echo own)" 2>&1)" || good=false
+  why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" "$(letters_ok && echo own)" "${card:-}" 2>&1)" || good=false
   if ! $good; then revert "${why:-Could not change limine.conf}"
   else
     if $enrol; then
@@ -199,6 +206,7 @@ root_common() {
 root_install() {
   local from="$1" first second=() k before; root_common install
   colour="$(cat "$from/colour")"; [[ "$colour" =~ ^[0-9a-f]{6}$ ]] || colour=ffa620
+  card="$(cat "$from/card" 2> /dev/null)"; [[ "$card" =~ ^[0-9]+$ ]] || card=""
   command -v plymouth > /dev/null && command -v lsinitcpio > /dev/null || die "Plymouth and mkinitcpio are needed for this"
   grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2> /dev/null || die "mkinitcpio doesn't use Plymouth yet: add plymouth to HOOKS in /etc/mkinitcpio.conf (before filesystems), then run this again"
   local free; free="$(df -Pm /boot | awk 'NR==2 {print $4}')"; [[ "$free" -ge 200 ]] || die "Only $free MB free on /boot, 200 are needed"
@@ -251,7 +259,7 @@ case "${1:-}" in
     tmp="${XDG_CACHE_HOME:-$HOME/.cache}/umbra-boot"; rm -rf "$tmp"; draw "$tmp"
     qml="$(command -v qml6 || echo /usr/lib/qt6/bin/qml)"
     echo "  Space goes on, Esc closes"
-    exec "$qml" "$repo/plymouth/preview.qml" -- "$tmp" > /dev/null 2>&1 ;;
+    exec "$qml" "$repo/plymouth/preview.qml" -- "$(cat "$tmp/card" 2> /dev/null)" "$tmp" > /dev/null 2>&1 ;;
   install)
     [[ $EUID -ne 0 ]] || die "Run it as yourself, it asks for your password when needed"
     step "Pictures"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; draw "$tmp"

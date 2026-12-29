@@ -100,18 +100,21 @@ im[arc] = white
 save("eclipse", *rgba(down(im, 3)))
 
 # ---- the wallpaper, dark and soft
-W, H = 1920, 1080
+W, H = 1920, 1080; tall = 0                # tall: the real height of the screen, 0 when it is not known
 for f in sorted(glob.glob("/sys/class/drm/*/modes")):       # the shape of the screen, so nothing gets stretched
-    try: w, h = map(int, open(f).readline().split("x")); W = round(H * min(max(w / h, 1.2), 3.6) / 2) * 2; break
+    try: w, h = map(int, open(f).readline().split("x")); W = round(H * min(max(w / h, 1.2), 3.6) / 2) * 2; tall = h; break
     except ValueError: pass
+def wall(w, h, small=1):
+    """The wallpaper filling w x h, drawn 1/small as large."""
+    Image.MAX_IMAGE_PIXELS = None
+    im = Image.open(paper); im.draft("RGB", (w, h)); im = im.convert("RGBA") if im.mode in ("P", "LA", "PA") else im
+    if im.mode == "RGBA": im = Image.alpha_composite(Image.new("RGBA", im.size, (0, 0, 0, 255)), im)
+    im = im.convert("RGB"); k = max(w / im.width, h / im.height); cw, ch = w / k, h / k
+    return im.resize((w // small, h // small), Image.BOX if small > 1 else Image.LANCZOS, ((im.width - cw) / 2, (im.height - ch) / 2, (im.width + cw) / 2, (im.height + ch) / 2))
 def scene(w, h, soft):
-    """The wallpaper filling w x h, blurred; soft is for a height of 1080. Bright ones are taken down so that text stays readable."""
+    """The same, blurred; soft is for a height of 1080. Bright ones are taken down so that text stays readable."""
     try:
-        Image.MAX_IMAGE_PIXELS = None
-        im = Image.open(paper); im.draft("RGB", (w, h)); im = im.convert("RGBA") if im.mode in ("P", "LA", "PA") else im
-        if im.mode == "RGBA": im = Image.alpha_composite(Image.new("RGBA", im.size, (0, 0, 0, 255)), im)
-        im = im.convert("RGB"); k = max(w / im.width, h / im.height); cw, ch = w / k, h / k
-        im = im.resize((w // 3, h // 3), Image.BOX, ((im.width - cw) / 2, (im.height - ch) / 2, (im.width + cw) / 2, (im.height + ch) / 2))
+        im = wall(w, h, 3)
         im = ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(soft * h / 1080 / 3))).enhance(1.15)
         a = np.asarray(im.resize((w, h), Image.BICUBIC), np.float32)
         a = a * min(.62, 96 / max(np.percentile(a @ [.299, .587, .114], 97), 1))
@@ -132,7 +135,9 @@ def word(name, text, size=17, alpha=217, **axis):
     names = [(n["name"].decode() if isinstance(n["name"], bytes) else n["name"], n["default"]) for n in f.get_variation_axes()]
     f.set_variation_by_axes([pick.get(n, v) for n, v in names])
     im = Image.new("RGBA", (round(f.getlength(text)) + 8, round(size * 1.35) + 8))
-    ImageDraw.Draw(im).text((4, 4), text, font=f, fill=(255, 255, 255, alpha)); store(im, name)
+    ImageDraw.Draw(im).text((4, 4), text, font=f, fill=(255, 255, 255, alpha))
+    if name: store(im, name)
+    return im
 word("title", "Umbra", 40, 240, Weight=500); word("off-in", "See you soon", 26, 235, Weight=500); word("again-in", "Back in a second", 26, 235, Weight=500)
 for name, text in {"off": "See you soon", "again": "Back in a second", "wait": "Still waiting on something. Press Esc to see what",
     "work": "Installing updates. Keep it plugged in"}.items(): word(name, text)
@@ -140,15 +145,38 @@ pill = Image.new("RGBA", (300 * K, 48 * K)); g = ImageDraw.Draw(pill)
 g.rounded_rectangle((K, K, 299 * K, 47 * K), 23 * K, fill=(255, 255, 255, 24), outline=(*map(int, glow), 190), width=int(1.5 * K)); store(pill.resize((300, 48), Image.LANCZOS), "field")
 dot = Image.new("RGBA", (12 * K, 12 * K)); ImageDraw.Draw(dot).ellipse((K, K, 11 * K, 11 * K), fill=(255, 255, 255, 235)); store(dot.resize((12, 12), Image.LANCZOS), "dot")
 
-# ---- the boot menu: the wallpaper with a large eclipse rising from the lower edge, the list above it
-x, y, d = grid(W, H, W / 2, 1330); r = 640; far = (d - r) / r
-side = np.clip(np.cos(np.arctan2(y, x) + np.radians(68)), 0, 1)             # brightest at the upper right, like the small one
-edge = np.exp(-((d - r) / (1.3 + 2.6 * side ** 6)) ** 2)[..., None] * (glow * .45 + hot * .8 * side[..., None] ** 4)
-o = np.maximum(far, 0); air = ((np.exp(-o / .035) * .34 + np.exp(-o / .16) * .22) * (.30 + .70 * side ** 2) * smooth(-1, 1, d - r))[..., None] * glow
-menu = scene(W, H, 42)
-menu *= 1 - .22 * np.exp(-((x / W / .42) ** 2 + ((y + 1330 - 440) / 420) ** 2))[..., None]     # a little darker behind the list
-menu *= smooth(r - 1, r + 1, d)[..., None]
-store(Image.fromarray(grain(menu + (255 - menu) / 255 * np.minimum(edge + air, 255)), "RGB"), "menu")
+# ---- the boot menu: the wallpaper, a card of dark glass on it, and the eclipse at the top of the card. Limine puts its list
+# in the middle of the screen by itself and the countdown in the last row but one, so the card is measured from its rows.
+# Too small a screen, one with very small letters, or one we know nothing about: an eclipse from the lower edge and no card
+CELL, MARGIN = 32, 120                     # a row of letters and term_margin in umbra-boot, in real pixels
+try: sharp = np.asarray(wall(W, H), np.float32) if 752 <= tall <= 1600 else None
+except Exception: sharp = None
+if sharp is not None:
+    s = H / tall; rows = (tall - 2 * MARGIN) // CELL; first = MARGIN + (tall - 2 * MARGIN) % CELL / 2
+    top, end, half = (MARGIN - 40) * s, (first + (rows - 1) * CELL + 36) * s, 412 * s      # room for 47 letters
+    x, y, d = grid(W, H, W / 2, (top + end) / 2)
+    q = np.hypot(np.maximum(np.abs(x) - half + 36, 0), np.maximum(np.abs(y) - (end - top) / 2 + 36, 0)) - 36       # how far from the card
+    soft = np.asarray(Image.fromarray(sharp.astype("uint8")).resize((W // 4, H // 4), Image.BOX).filter(ImageFilter.GaussianBlur(9)).resize((W, H), Image.BICUBIC), np.float32)
+    dark = light / max(light.max(), 1) * 13 + 5                       # what the panels of the shell are made of, a breath of the colour in it
+    menu = sharp * (1 - .30 * np.exp(-np.maximum(q, 0) / 26) * (q > 0))[..., None]
+    menu += (soft * .26 + dark * .74 - menu) * np.clip(.5 - q, 0, 1)[..., None]
+    r = min(98, (rows - 16) * 8 + 50) * s; x, y, d = grid(W, H, W / 2, top + r + 44 * s); o = (d - r) / s
+    turn = np.clip(np.cos(np.arctan2(y, x) + np.radians(45)), 0, 1)                         # brightest at the upper right, like the small one
+    ring = np.exp(-(o / (1.2 + 1.3 * turn ** 4)) ** 2)[..., None] * (glow * .5 + hot * .6 * turn[..., None] ** 3)
+    ring += (np.exp(-np.maximum(o, 0) / 12) * (.16 + .30 * turn ** 2) * smooth(-1, 1, o) * smooth(40, 24, o))[..., None] * glow
+    menu = menu * smooth(-1, 1, o)[..., None]; menu += (255 - menu) / 255 * np.minimum(ring, 255)
+    im = Image.fromarray(grain(menu), "RGB"); name = word("", "Umbra", round(r * .38), 240, Weight=500)
+    im.paste(name, (round((W - name.width) / 2), round(top + r + 44 * s - name.height / 2)), name); store(im, "menu")
+else:
+    x, y, d = grid(W, H, W / 2, 1330); r = 640; far = (d - r) / r
+    side = np.clip(np.cos(np.arctan2(y, x) + np.radians(68)), 0, 1)
+    edge = np.exp(-((d - r) / (1.3 + 2.6 * side ** 6)) ** 2)[..., None] * (glow * .45 + hot * .8 * side[..., None] ** 4)
+    o = np.maximum(far, 0); air = ((np.exp(-o / .035) * .34 + np.exp(-o / .16) * .22) * (.30 + .70 * side ** 2) * smooth(-1, 1, d - r))[..., None] * glow
+    menu = scene(W, H, 42)
+    menu *= 1 - .22 * np.exp(-((x / W / .42) ** 2 + ((y + 1330 - 440) / 420) ** 2))[..., None]     # a little darker behind the list
+    menu *= smooth(r - 1, r + 1, d)[..., None]
+    store(Image.fromarray(grain(menu + (255 - menu) / 255 * np.minimum(edge + air, 255)), "RGB"), "menu")
+open(f"{out}/card", "w").write(str(tall if sharp is not None else ""))      # umbra-boot: with a card the name is in the picture
 # the letters Limine will use (menu.font, made by font.c), side by side for umbra-boot preview
 try:
     dots = np.unpackbits(np.fromfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "umbra/menu.font"), np.uint8).reshape(256, 32, 1), axis=2)

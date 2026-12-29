@@ -6,6 +6,7 @@ import QtQuick.Effects
 Window {
     id: win
     readonly property string dir: "file://" + Qt.application.arguments[Qt.application.arguments.length - 1] + "/"
+    readonly property int card: Number(Qt.application.arguments[Qt.application.arguments.length - 2]) || 0     // the height of the screen the card was measured for
     property int part: 0                          // 0 menu, 1 starting, 2 shutting down
     property real ticks: 0                        // 50 a second, as in Plymouth
     property real level: 0
@@ -52,11 +53,22 @@ Window {
                     }
                 }
             }
-            Line { anchors.horizontalCenter: parent.horizontalCenter; y: 156; text: "Umbra"; color: "#ecd2ba" }
-            Line { x: 728; y: 444; text: "[-] CachyOS" }
-            Line { x: 744; y: 476; text: "\xc3\xc4\xc4\x10" }
-            Rectangle { x: 808; y: 476; width: sel.width + 32; height: 32; color: "#e6e6ea"; Line { id: sel; x: 16; text: "linux-cachyos"; color: "black" } }
-            Line { x: 744; y: 508; text: "\xc0\xc4\xc4\x10 linux-cachyos-lts" }
+            // where Limine puts it: in the middle, the countdown in the last row but one. In real pixels, so on a screen of
+            // another height everything here is as much larger or smaller
+            Item {
+                id: list
+                readonly property int tall: win.card > 0 ? win.card : 1080
+                readonly property int rows: Math.floor((tall - 240) / 32)
+                readonly property int start: 120 + ((tall - 240) % 32) / 2
+                function row(n: int): int { return start + (Math.floor((rows - 3) / 2) + n) * 32 }
+                anchors.centerIn: parent; width: 1920; height: tall; scale: 1080 / tall
+                Line { visible: win.card === 0; anchors.horizontalCenter: parent.horizontalCenter; y: list.start + 32; text: "Umbra"; color: "#ecd2ba" }
+                Line { x: 744; y: list.row(0); text: "[-] CachyOS" }
+                Line { x: 760; y: list.row(1); text: "\xc3\xc4\xc4\x10" }
+                Rectangle { x: 824; y: list.row(1); width: sel.width + 32; height: 32; color: "#e6e6ea"; Line { id: sel; x: 16; text: "linux-cachyos"; color: "black" } }
+                Line { x: 760; y: list.row(2); text: "\xc0\xc4\xc4\x10 linux-cachyos-lts" }
+                Line { anchors.horizontalCenter: parent.horizontalCenter; y: list.start + (list.rows - 2) * 32; text: "Booting automatically in 5s..."; color: "#a8a8b0" }
+            }
         }
         Item {
             id: sky

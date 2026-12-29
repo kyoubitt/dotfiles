@@ -10,7 +10,7 @@ CONFIG="$HOME/.config"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 BACKUP="$HOME/.config_backup_$STAMP"
 LOG="$HOME/.cache/umbra-install-$STAMP.log"
-LAST_WALLPAPER="$HOME/.cache/awww/last-wallpaper"
+LAST_WALLPAPER="$HOME/.local/state/umbra/last-wallpaper"
 
 # Work from the checkout this script is in. Without one (curl | bash) the repo is cloned here:
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2> /dev/null && pwd)"

@@ -198,8 +198,9 @@ set_wallpaper_path() {
     # since quickshell's own Background module only renders its own overlay
     # and doesn't touch the real wallpaper daemon.
     if command -v awww >/dev/null 2>&1; then
-        mkdir -p "$HOME/.cache/awww"
-        echo "$path" > "$HOME/.cache/awww/last-wallpaper"
+        # not in ~/.cache/awww: awww clears out that folder
+        mkdir -p "$HOME/.local/state/umbra"
+        echo "$path" > "$HOME/.local/state/umbra/last-wallpaper"
         # --transition-duration doesn't override step-driven timing here: actual
         # time is (255 / transition-step) / transition-fps regardless of what
         # duration claims. transition-step defaults to 90, which finishes in ~3
