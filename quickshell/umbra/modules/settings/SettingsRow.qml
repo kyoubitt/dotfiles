@@ -62,12 +62,12 @@ Item {
         y: row.stacked ? 14 + Math.round((row.headH - row.textH) / 2) : Math.round((row.height - row.textH) / 2)
         width: row.textW
         spacing: 2
-        BarText { id: titleText; visible: row.title.length > 0; width: parent.width; elide: Text.ElideRight; text: row.title }
+        BarText { id: titleText; visible: row.title.length > 0; width: parent.width; elide: Text.ElideRight; text: row.title; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium }
         BarText {
             id: hintText
             visible: text.length > 0
             width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-            font.pixelSize: BarStyle.px(12); color: BarStyle.subtext
+            font.pixelSize: BarStyle.px(13); color: BarStyle.subtext
             text: row.hint
         }
     }

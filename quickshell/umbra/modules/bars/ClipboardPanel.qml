@@ -93,13 +93,13 @@ Item {
         id: search
         x: 18; y: 58; width: parent.width - 36; height: 38; radius: 19; color: BarStyle.card
         BarIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
-        BarText { x: 44; anchors.verticalCenter: parent.verticalCenter; visible: input.text.length === 0; text: "Search"; color: BarStyle.faint }
+        BarText { x: 44; anchors.verticalCenter: parent.verticalCenter; visible: input.text.length === 0; text: "Search"; font.pixelSize: BarStyle.px(14); color: BarStyle.faint }
         TextInput {
             id: input
             x: 44; width: parent.width - 60; height: parent.height
             verticalAlignment: TextInput.AlignVCenter
             color: BarStyle.text
-            font.family: wipeLabel.font.family; font.pixelSize: BarStyle.fontSize
+            font.family: wipeLabel.font.family; font.pixelSize: BarStyle.px(14)
             clip: true
             onTextChanged: { root.query = text; root.sel = 0; list.positionViewAtBeginning() }
             Keys.onPressed: event => {
@@ -142,30 +142,30 @@ Item {
             readonly property string entryId: modelData.kind === "entry" ? Cliphist.idOf(modelData.entry) : ""
             readonly property string preview: modelData.kind === "pin" ? modelData.text.replace(/\s+/g, " ") : modelData.entry.replace(/^\d+\t/, "").replace(/\s+/g, " ")
             width: list.width
-            height: isImage ? 96 : 40
+            height: isImage ? 104 : 46
             radius: BarStyle.radiusMedium
             color: picked || rowHover.hovered ? BarStyle.card : "transparent"
             Behavior on color { ColorAnimation { duration: BarStyle.ms(90) } }
             Component.onCompleted: if (isImage) Cliphist.requestContent(modelData.entry)
 
             BarIcon {
-                x: 21; anchors.verticalCenter: parent.verticalCenter
+                x: 14; anchors.verticalCenter: parent.verticalCenter
                 name: row.modelData.kind === "pin" ? "push_pin" : (row.isImage ? "image" : "notes")
                 fill: row.modelData.kind === "pin" ? 1 : 0
-                size: 18
+                size: 20
                 color: row.modelData.kind === "pin" ? BarStyle.accent : BarStyle.subtext
             }
             BarText {
                 visible: !row.isImage
-                x: 52; anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 52 - (rowHover.hovered || BarState.touch ? 70 : 8)
+                x: 46; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 46 - (rowHover.hovered || BarState.touch ? 70 : 8)
                 elide: Text.ElideRight
-                text: row.preview
+                text: row.preview; font.pixelSize: BarStyle.px(14)
             }
             Rectangle {
                 visible: row.isImage
-                x: 52; y: 6
-                width: thumb.implicitHeight > 0 ? Math.min(parent.width - 52 - 78, Math.round((height - 4) * thumb.implicitWidth / thumb.implicitHeight) + 4) : 0
+                x: 46; y: 6
+                width: thumb.implicitHeight > 0 ? Math.min(parent.width - 46 - 78, Math.round((height - 4) * thumb.implicitWidth / thumb.implicitHeight) + 4) : 0
                 height: parent.height - 12
                 radius: 8; color: BarStyle.border
                 Image {
@@ -206,6 +206,6 @@ Item {
     BarText {
         visible: root.rows.length === 0
         anchors.horizontalCenter: parent.horizontalCenter; y: 172
-        text: root.query.length > 0 ? "No match" : "Nothing copied yet"; color: BarStyle.subtext
+        text: root.query.length > 0 ? "No match" : "Nothing copied yet"; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: BarStyle.subtext
     }
 }

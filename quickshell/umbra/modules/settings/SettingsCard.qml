@@ -1,7 +1,7 @@
 import QtQuick
 import qs.modules.bars
 
-// A group of settings: a small heading and one card; the rows go in as children, stacked.
+// A group of settings: its name and the rows under it, stacked, on the glass of the window.
 Item {
     id: group
 
@@ -9,24 +9,17 @@ Item {
     default property alias rows: col.data
 
     width: parent ? parent.width : 400
-    height: (title.length > 0 ? 28 : 0) + col.height
+    height: (title.length > 0 ? 34 : 0) + col.height
 
     BarText {
         visible: group.title.length > 0
-        x: 6; y: 2
+        x: 14; y: 2
         text: group.title
-        color: BarStyle.subtext
-    }
-    Rectangle {
-        y: group.title.length > 0 ? 28 : 0
-        width: group.width; height: col.height
-        radius: BarStyle.radiusLarge
-        color: BarStyle.card
-        border.width: 1; border.color: BarStyle.edge
+        font.pixelSize: BarStyle.px(17); font.weight: Font.Bold
     }
     Column {
         id: col
-        y: group.title.length > 0 ? 28 : 0
+        y: group.title.length > 0 ? 34 : 0
         width: group.width
     }
 }

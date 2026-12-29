@@ -23,20 +23,21 @@ Column {
         signal tapped()
         signal more()
         width: root.width; height: 56; radius: BarStyle.radiusMedium
-        color: BarStyle.card
+        color: "transparent"
         BarHoverFill { anchors.fill: parent; radius: parent.radius; hovered: wh.hovered; pressed: wm.pressed }
         HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
         MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else wide.tapped() } }
+        SoftLight { x: -12; y: -12; width: 80; height: 80; on: wide.on }
         Rectangle {
-            x: 9; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: 19
-            color: wide.on ? BarStyle.accent : BarStyle.cardHigh
+            x: 6; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: 22
+            color: wide.on ? BarStyle.accent : BarStyle.card
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            BarIcon { anchors.centerIn: parent; name: wide.icon; size: 20; fill: 1; color: wide.on ? BarStyle.onAccent : BarStyle.subtext }
+            BarIcon { anchors.centerIn: parent; name: wide.icon; size: 23; fill: 1; color: wide.on ? BarStyle.onAccent : BarStyle.subtext }
         }
         Column {
-            x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 48
-            BarText { width: parent.width; elide: Text.ElideRight; text: wide.title; font.weight: Font.DemiBold }
-            BarText { width: parent.width; elide: Text.ElideRight; text: wide.sub; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
+            x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 48
+            BarText { width: parent.width; elide: Text.ElideRight; text: wide.title; font.pixelSize: BarStyle.px(16); font.weight: Font.Bold }
+            BarText { width: parent.width; elide: Text.ElideRight; text: wide.sub; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext }
         }
         PanelButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } tone: "plain"; radius: 18; icon: "chevron_right"; tip: "More"; onTapped: wide.more() }
     }
@@ -47,18 +48,19 @@ Column {
         property bool on: false
         signal tapped()
         signal more()
-        width: Math.floor(root.width / 4); height: 74
+        width: Math.floor(root.width / 4); height: 80
+        SoftLight { anchors.horizontalCenter: parent.horizontalCenter; y: -18; width: 92; height: 92; on: rd.on }
         BarButton {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 52; height: 52; radius: 26; toggled: rd.on
+            width: 56; height: 56; radius: 28; tone: "plain"; toggled: rd.on
             onTapped: rd.tapped(); onSecondary: rd.more()
-            BarIcon { anchors.centerIn: parent; name: rd.icon; size: 22; fill: rd.on ? 1 : 0; color: parent.parent.ink }
+            BarIcon { anchors.centerIn: parent; name: rd.icon; size: 26; fill: rd.on ? 1 : 0; color: parent.parent.ink }
         }
-        BarText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: rd.title; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
+        BarText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: rd.title; font.pixelSize: BarStyle.px(12); font.weight: rd.on ? Font.DemiBold : Font.Medium; color: rd.on ? BarStyle.text : BarStyle.subtext }
     }
 
     Column {
-        width: parent.width; spacing: 8
+        width: parent.width; spacing: 2
         Wide {
             icon: NetLink.iwd ? NetLink.icon : Network.materialSymbol; title: "Wi-Fi"
             on: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled
@@ -76,7 +78,7 @@ Column {
         }
     }
     Grid {
-        columns: 4; rowSpacing: 12
+        columns: 4; rowSpacing: 8
         Round { icon: Notifications.silent ? "notifications_off" : "notifications"; title: Notifications.silent ? "Muted" : "Messages"; on: Notifications.silent; onTapped: Notifications.toggleSilent(); onMore: BarState.settingsPage("Alerts") }
         Round { icon: "bedtime"; title: "Night light"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
         Round { icon: "coffee"; title: "Stay awake"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }

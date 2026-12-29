@@ -26,6 +26,8 @@ Item {
     }
     readonly property bool urgent: String(root.notif?.urgency ?? "").toLowerCase() === "critical"
     readonly property string body: String(root.notif?.body ?? "").replace(/<img[^>]*>/gi, "").replace(/\n/g, "<br>").trim()
+    // a saved picture may be gone by the time the message is read again
+    readonly property bool pictured: root.picture !== "" && pic.status !== Image.Error
     signal act(string id)
     signal closed()
 
@@ -35,12 +37,12 @@ Item {
     ClippingRectangle {
         id: face
         width: 48; height: 48; radius: BarStyle.radiusMedium
-        color: root.picture !== "" ? "transparent" : BarStyle.cardHigh
+        color: root.pictured ? "transparent" : BarStyle.cardHigh
         Image { id: pic; anchors.fill: parent; source: root.picture; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(96, 96); asynchronous: true }
-        Image { id: app; visible: root.picture === "" && status === Image.Ready; anchors.centerIn: parent; width: 30; height: 30; sourceSize: Qt.size(60, 60); source: root.picture === "" ? root.icon : "" }
-        BarIcon { visible: root.picture === "" && app.status !== Image.Ready; anchors.centerIn: parent; name: root.colours ? "palette" : root.urgent ? "priority_high" : "notifications"; size: 24; fill: 1; color: root.urgent ? BarStyle.danger : BarStyle.accent }
+        Image { id: app; visible: !root.pictured && status === Image.Ready; anchors.centerIn: parent; width: 30; height: 30; sourceSize: Qt.size(60, 60); source: !root.pictured ? root.icon : "" }
+        BarIcon { visible: !root.pictured && app.status !== Image.Ready; anchors.centerIn: parent; name: root.colours ? "palette" : root.urgent ? "priority_high" : "notifications"; size: 24; fill: 1; color: root.urgent ? BarStyle.danger : BarStyle.accent }
     }
-    Image { visible: root.picture !== "" && status === Image.Ready; x: 32; y: 32; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: root.picture !== "" ? root.icon : "" }
+    Image { visible: root.pictured && status === Image.Ready; x: 32; y: 32; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: root.pictured ? root.icon : "" }
 
     Column {
         id: words

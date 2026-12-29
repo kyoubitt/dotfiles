@@ -47,13 +47,14 @@ Item {
                 id: tank
                 width: 148; height: 148
                 Rectangle { anchors.fill: parent; radius: width / 2; color: BarStyle.card }
+                SoftLight { z: -1; anchors.centerIn: parent; width: 216; height: 216; on: root.plugged; tone: root.tone; strength: 0.26 }
                 Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; moving: root.plugged && !root.full }
                 GlassPane { anchors.fill: parent; radius: width / 2; bevel: 40; color: "transparent" }
                 // the number twice: light over the glass, dark where the liquid is
                 component Figure: Column {
                     property color ink
                     width: 148; topPadding: 74 - number.height / 2
-                    BarText { id: number; anchors.horizontalCenter: parent.horizontalCenter; text: root.ready ? Math.round(root.shown * 100) : "–"; color: ink; font.pixelSize: BarStyle.px(44); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                    BarText { id: number; anchors.horizontalCenter: parent.horizontalCenter; text: root.ready ? Math.round(root.shown * 100) : "–"; color: ink; font.pixelSize: BarStyle.px(50); font.weight: Font.Bold; font.features: { "tnum": 1 } }
                     BarIcon { anchors.horizontalCenter: parent.horizontalCenter; visible: root.plugged; name: "bolt"; size: 20; fill: 1; color: ink }
                 }
                 Figure { ink: BarStyle.text }
@@ -65,7 +66,7 @@ Item {
             }
             Column {
                 x: 168; anchors.verticalCenter: tank.verticalCenter; width: parent.width - x; spacing: 2
-                BarText { width: parent.width; wrapMode: Text.Wrap; text: root.headline; font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold }
+                BarText { width: parent.width; wrapMode: Text.Wrap; text: root.headline; font.pixelSize: BarStyle.px(23); font.weight: Font.Bold }
                 BarText { visible: root.watts >= 0.05; text: (root.plugged ? "Filling at " : "Using ") + root.watts.toFixed(1) + " W"; color: BarStyle.subtext }
                 BarText { visible: root.health > 0; text: "Health " + root.health + "%"; color: BarStyle.subtext }
                 BarText { visible: root.wattHours && root.was > 0; text: root.amount(root.now) + " of " + root.amount(root.was) + " Wh"; color: BarStyle.subtext }

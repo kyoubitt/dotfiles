@@ -79,6 +79,7 @@ PanelLabel 1.0 PanelLabel.qml
 PanelRow 1.0 PanelRow.qml
 PanelBody 1.0 PanelBody.qml
 Segments 1.0 Segments.qml
+SoftLight 1.0 SoftLight.qml
 StatRing 1.0 StatRing.qml
 Level 1.0 Level.qml
 OrbitPanel 1.0 OrbitPanel.qml

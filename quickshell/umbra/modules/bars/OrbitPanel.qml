@@ -48,7 +48,7 @@ Item {
         NumberAnimation { to: -0.05; duration: 5200; easing.type: Easing.InOutSine }
     }
 
-    BarText { x: 22; y: 18; text: root.title; font.pixelSize: BarStyle.px(17); font.weight: Font.DemiBold }
+    BarText { x: 22; y: 18; text: root.title; font.pixelSize: BarStyle.px(21); font.weight: Font.Bold }
     BarSwitch { visible: root.present; anchors { right: parent.right; rightMargin: 20 } y: 15; checked: root.on; onToggled: root.power() }
 
     Item {
@@ -101,7 +101,7 @@ Item {
                 Column {
                     x: 48; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter
                     BarText { width: parent.width; elide: Text.ElideRight; text: pill.modelData.name; font.weight: Font.DemiBold }
-                    BarText { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: pill.modelData.note; font.pixelSize: BarStyle.px(11); color: pill.modelData.failed ? BarStyle.danger : BarStyle.subtext }
+                    BarText { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: pill.modelData.note; font.pixelSize: BarStyle.px(12); color: pill.modelData.failed ? BarStyle.danger : BarStyle.subtext }
                 }
                 HoverHandler { id: hv; cursorShape: Qt.PointingHandCursor }
                 MouseArea {
@@ -168,9 +168,9 @@ Item {
                         NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine }
                     }
                 }
-                BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: BarStyle.px(15); font.weight: Font.Bold
+                BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: BarStyle.px(17); font.weight: Font.Bold
                     text: !root.present ? "No adapter" : !root.on ? "Off" : root.busy !== "" ? root.busy : root.joined ? root.joined.name : root.empty }
-                BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext; visible: text !== ""
+                BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext; visible: text !== ""
                     text: !root.present ? "" : !root.on ? "Press to turn on" : root.busy !== "" ? "Connecting" : !root.joined ? "" : hold.level > 0.02 ? "Hold to disconnect" : bh.hovered ? "Hold to disconnect" : root.joined.note }
             }
 

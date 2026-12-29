@@ -13,7 +13,7 @@ Item {
     readonly property real contentHeight: rules ? Math.min(640, 62 + ruleBox.contentHeight + pad) : Math.min(640, 62 + (list.count === 0 ? 190 : list.contentHeight + pad))
     Component.onCompleted: { Notifications.ensureInitialized(); Notifications.markAllRead() }
 
-    BarText { x: root.pad + 4; y: 18; text: root.rules ? "Who may interrupt" : "Messages"; font.pixelSize: BarStyle.px(17); font.weight: Font.DemiBold }
+    BarText { x: root.pad + 4; y: 18; text: root.rules ? "Who may interrupt" : "Messages"; font.pixelSize: BarStyle.px(21); font.weight: Font.Bold }
     Row {
         anchors { right: parent.right; rightMargin: root.pad - 4 } y: 14; spacing: 4
         BarButton {
@@ -36,7 +36,7 @@ Item {
         id: list
         visible: !root.rules
         x: root.pad; y: 62; width: parent.width - 2 * root.pad; height: parent.height - y
-        clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds; bottomMargin: root.pad
+        clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds; bottomMargin: root.pad
         property string open: ""
         // [{ key, app, all: newest first }]
         readonly property var groups: {
@@ -66,7 +66,7 @@ Item {
             NumberAnimation { id: back; target: entry; property: "pull"; to: 0; duration: BarStyle.motionNormal; easing.type: BarStyle.settle }
             Rectangle {
                 x: entry.pull; width: parent.width; height: parent.height
-                radius: BarStyle.radiusLarge; color: over.hovered ? BarStyle.cardHigh : BarStyle.card
+                radius: BarStyle.radiusLarge; color: over.hovered ? BarStyle.card : "transparent"
                 Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
                 NotificationCard {
                     id: card
@@ -100,7 +100,7 @@ Item {
     Column {
         visible: list.count === 0 && !root.rules
         anchors.horizontalCenter: parent.horizontalCenter; y: 74; spacing: 12
-Eclipse { anchors.horizontalCenter: parent.horizontalCenter }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Notifications.silent ? "Muted" : "Nothing new"; color: BarStyle.subtext }
+        Eclipse { anchors.horizontalCenter: parent.horizontalCenter }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Notifications.silent ? "Muted" : "Nothing new"; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: BarStyle.subtext }
     }
 }

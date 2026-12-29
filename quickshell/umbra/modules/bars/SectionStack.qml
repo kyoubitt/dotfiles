@@ -14,7 +14,7 @@ Item {
     property var hidden: []
     // name -> Component producing the section.
     property var comps: ({})
-    property real spacing: 10
+    property real spacing: 4
     signal moved(var list)
 
     readonly property var visibleNames: root.order.filter(n => !root.hidden.includes(n))
@@ -137,10 +137,14 @@ Item {
             // and the grabbed one is never a tall card covering the others.
             Binding { target: sec.item; property: "collapsed"; value: root.dragName !== ""; when: sec.item !== null }
 
+            HoverHandler { id: secHv }
             // Grab here and drag up or down.
             Item {
                 z: 5
-                x: sec.width - 64; y: 12; width: 24; height: 24
+                x: sec.width - 66; y: 15; width: 24; height: 24
+                // only there for a pointer that is on the section, or a finger
+                opacity: secHv.hovered || grip.pressed || BarState.touch ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
                 BarIcon { anchors.centerIn: parent; name: "drag_indicator"; size: 18; color: grip.pressed || gripHv.hovered ? BarStyle.text : BarStyle.subtext }
                 HoverHandler { id: gripHv }
                 MouseArea {

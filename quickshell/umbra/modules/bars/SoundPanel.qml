@@ -35,7 +35,7 @@ Item {
             onMoved: v => root.put(root.out, v); onPressed: Ilya.Audio.toggleMute(root.out)
             Column {
                 anchors.centerIn: parent
-                BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(parent.parent.parent.shown * 100); font.pixelSize: BarStyle.px(42); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(parent.parent.parent.shown * 100); font.pixelSize: BarStyle.px(50); font.weight: Font.Bold; font.features: { "tnum": 1 } }
                 BarIcon { readonly property var d: parent.parent.parent; anchors.horizontalCenter: parent.horizontalCenter; size: 22; fill: 1; name: d.off || d.shown <= 0 ? "volume_off" : d.shown < 0.5 ? "volume_down" : "volume_up"; color: d.off ? BarStyle.warning : BarStyle.subtext }
             }
         }
@@ -50,20 +50,21 @@ Item {
                     readonly property string name: Ilya.Audio.friendlyName(modelData)
                     width: Math.min(104, Math.floor((body.width - 36) / Math.max(1, Ilya.Audio.outputs.length))); spacing: 6
                     BarButton {
-                        anchors.horizontalCenter: parent.horizontalCenter; width: 50; height: 50; radius: 25
+                        SoftLight { z: -1; anchors.centerIn: parent; width: 92; height: 92; on: parent.parent.toggled }
+                        anchors.horizontalCenter: parent.horizontalCenter; width: 54; height: 54; radius: 27; tone: "plain"
                         toggled: dev.modelData.name === root.out?.name; onTapped: Ilya.Audio.setDefaultOutput(dev.modelData)
                         BarIcon { anchors.centerIn: parent; name: root.deviceIcon(dev.name); size: 22; fill: parent.parent.toggled ? 1 : 0; color: parent.parent.ink }
                     }
-                    BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: dev.name; font.pixelSize: BarStyle.px(12); color: dev.modelData.name === root.out?.name ? BarStyle.text : BarStyle.subtext }
+                    BarText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: dev.name; font.pixelSize: BarStyle.px(13); font.weight: dev.modelData.name === root.out?.name ? Font.DemiBold : Font.Normal; color: dev.modelData.name === root.out?.name ? BarStyle.text : BarStyle.subtext }
                 }
             }
         }
         Column {
-            visible: !!root.mic; width: parent.width; spacing: 2
+            visible: !!root.mic; width: parent.width; spacing: 6
             PanelLabel { text: "Microphone" }
             Level {
                 readonly property var a: root.mic?.audio ?? null
-                value: a?.volume ?? 0; off: a?.muted ?? false; icon: off ? "mic_off" : "mic"; tone: BarStyle.text
+                value: a?.volume ?? 0; off: a?.muted ?? false; icon: off ? "mic_off" : "mic"
                 onMoved: v => root.put(root.mic, v); onIconTapped: Ilya.Audio.toggleMute(root.mic)
             }
             Repeater {
@@ -77,13 +78,13 @@ Item {
             }
         }
         Column {
-            visible: Ilya.Audio.apps.length > 0; width: parent.width; spacing: 0
+            visible: Ilya.Audio.apps.length > 0; width: parent.width; spacing: 8
             PanelLabel { text: "Apps" }
             Repeater {
                 model: ScriptModel { values: [...Ilya.Audio.apps] }
                 delegate: Level {
                     required property var modelData
-                    label: Ilya.Audio.getNodeAppName(modelData); image: root.appIcon(modelData); icon: "graphic_eq"; tone: BarStyle.text
+                    label: Ilya.Audio.getNodeAppName(modelData); image: root.appIcon(modelData); icon: "graphic_eq"
                     value: modelData.audio?.volume ?? 0; off: modelData.audio?.muted ?? false
                     onMoved: v => root.put(modelData, v); onIconTapped: Ilya.Audio.toggleMute(modelData)
                 }

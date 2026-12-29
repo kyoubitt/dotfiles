@@ -314,7 +314,7 @@ Scope {
                                     // the line the pages of a heading hang from
                                     Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 36; color: BarStyle.cardHigh }
                                     BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
-                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 13 : 14); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 14 : 15); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
                                     BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.onAccent : BarStyle.faint
                                         rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
                                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
@@ -365,14 +365,14 @@ Scope {
 
                             Column {
                                 id: body
-                                x: 24; y: flick.pg.name === "Home" ? 10 : 14; width: flick.width - 48; spacing: 16
+                                x: 24; y: flick.pg.name === "Home" ? 10 : 14; width: flick.width - 48; spacing: 24
                                 Loader {
                                     readonly property string scene: book.scenes[flick.pg.name] ?? ""
                                     visible: flick.pg.name !== "Home"
                                     width: parent.width; height: !visible ? 0 : scene === "" ? 58 : 196
                                     sourceComponent: !visible ? null : scene === "" ? plainHead : scene === "glass" ? glassHead : sceneHead
                                     Component { id: plainHead; Column { leftPadding: 4; topPadding: 4
-                                        BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(26); font.weight: Font.Bold }
+                                        BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(30); font.weight: Font.Bold }
                                         BarText { text: flick.pg.blurb || flick.pg.head; color: BarStyle.subtext } } }
                                     Component { id: sceneHead; PageScene { show: book.scenes[flick.pg.name] ?? ""; head: flick.pg.head; title: flick.pg.name; blurb: flick.pg.blurb } }
                                     Component { id: glassHead; LookPreview { title: flick.pg.name; blurb: flick.pg.blurb; head: flick.pg.head } }

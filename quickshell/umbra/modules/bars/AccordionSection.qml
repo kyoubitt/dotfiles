@@ -1,8 +1,8 @@
 import QtQuick
 import qs.modules.common
 
-// A collapsible section on a card (the same surface as BarCard): icon tile, title and a one-line summary in the header,
-// the body opening below it with the panel's emphasized easing. Open or closed is remembered in `bars.sidebars.expanded`.
+// A section that folds: icon, name and one line of summary, the body opening below. It stands on the glass itself; the
+// icon takes the accent and its light while it is open. Open or closed is remembered in `bars.sidebars.expanded`.
 Rectangle {
     id: root
 
@@ -18,7 +18,7 @@ Rectangle {
     readonly property var expandedList: Config.options?.bars?.sidebars?.expanded ?? []
     readonly property bool open: expandedList.includes(name)
     readonly property bool expanded: open && !collapsed && !empty
-    readonly property int headHeight: 52
+    readonly property int headHeight: 54
 
     // The body's own implicit height, not its bounding box: that one depends on this item's size. A body that only sets
     // a height (a list) has no implicit one, so its height stands in.
@@ -29,7 +29,7 @@ Rectangle {
     }
     implicitHeight: headHeight + (expanded ? bodyHeight + 12 : 0)
     radius: BarStyle.radiusMedium
-    color: BarStyle.card
+    color: "transparent"
     clip: true
     Behavior on implicitHeight { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: BarStyle.easeEmphasized } }
 
@@ -43,24 +43,23 @@ Rectangle {
         tone: "plain"
         width: parent.width; height: root.headHeight; radius: root.radius
         onTapped: if (!root.empty) root.toggle()
-        Rectangle {
+        Item {
             id: tile
-            x: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 32; height: 32; radius: BarStyle.radiusSmall
-            color: root.open && !root.empty ? BarStyle.accent : BarStyle.cardHigh
-            Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            BarIcon { anchors.centerIn: parent; name: root.icon; size: 18; fill: 1; color: root.open && !root.empty ? BarStyle.onAccent : BarStyle.subtext }
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            width: 32; height: 32
+            SoftLight { anchors.centerIn: parent; width: 48; height: 48; strength: 0.5; on: root.open && !root.empty }
+            BarIcon { anchors.centerIn: parent; name: root.icon; size: 24; fill: 1; color: root.open && !root.empty ? BarStyle.accent : BarStyle.text }
         }
         Column {
-            x: tile.x + tile.width + 14; anchors.verticalCenter: parent.verticalCenter
+            x: tile.x + tile.width + 12; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 70
-            BarText { text: root.title; font.weight: Font.Bold; width: parent.width; elide: Text.ElideRight }
-            BarText { visible: (!root.open || root.empty) && root.summary.length > 0; text: root.summary; textFormat: Text.PlainText; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
+            BarText { text: root.title; font.pixelSize: BarStyle.px(15); font.weight: Font.Bold; width: parent.width; elide: Text.ElideRight }
+            BarText { visible: (!root.open || root.empty) && root.summary.length > 0; text: root.summary; textFormat: Text.PlainText; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
         }
         BarIcon {
             visible: !root.empty
             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-            name: "expand_more"; size: 20; color: BarStyle.subtext
+            name: "expand_more"; size: 22; color: BarStyle.subtext
             rotation: root.open ? 180 : 0
             Behavior on rotation { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: BarStyle.easeEmphasized } }
         }
