@@ -1,24 +1,31 @@
 # Umbra
 
-My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a minimal [Quickshell](https://quickshell.org) desktop: near-black sheets that grow out of the screen edge, one monospace font, and one accent colour taken from your wallpaper.
+My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quickshell](https://quickshell.org) desktop made of glass, with an eclipse as its sign and every colour taken from your wallpaper.
 
-![Today: calendar, weather and the clock, open from the bar](docs/today.jpg)
+![Lock screen](docs/lock.jpg)
 
 | | |
 | --- | --- |
-| ![Lock screen](docs/lock.jpg) | ![Launcher](docs/launcher.jpg) |
-| ![A message growing out of the bar](docs/notification.jpg) | ![Fingerprint setup in Settings](docs/fingerprint.jpg) |
-| ![Music and equalizer](docs/music.jpg) | ![Wallpapers](docs/wallpapers.jpg) |
+| ![Weather around the clock](docs/today.jpg) | ![Music and equaliser](docs/music.jpg) |
+| ![Left panel](docs/left.jpg) | ![Launcher](docs/launcher.jpg) |
+| ![Settings](docs/settings.jpg) | ![Umbra Files](docs/files.jpg) |
+| ![Power menu](docs/power.jpg) | ![Boot menu, boot screen and login](docs/boot.jpg) |
+
+# DONT EXPECT UPDATES
+- I dont use niri, nor arch anymore.
 
 ## What's in it
 
-- **Top bar**: three small tabs. Each one stretches open into its own panel: music on the left, Today (calendar, events, and the weather hour by hour in a ring around the clock: scroll it to change the day) in the middle, Wi-Fi, volume and battery on the right.
-- **Bar popups**: volume (drag the level capsule), battery (charge, health, power profile), system (CPU, memory, GPU, disk, network), Wi-Fi and Bluetooth, music with a working 10-band equalizer.
-- **Notifications** grow out of the middle tab: hover holds them, scroll flips through them, swipe or middle-click throws them away. Settings > Notifications puts them in a corner instead.
-- **Dock, launcher, clipboard, wallpapers, desktop widgets, side panels.**
-- **Lock screen**: the clock in a panel from the top edge that stretches down over the login. Unlock with your password or a finger (Settings > Fingerprint). The **power menu** (hold to confirm) and the **SDDM login theme** match, and all three follow the wallpaper.
-- **Screenshots**: `Print`, drag, then copy or save. The pen opens the drawing tools.
-- **Settings** window for the shell, and **Orbit**, a Spotify client in QML.
+- **Glass** in three looks: Clear, Frosted and Dark. The colours come from the wallpaper, in the shell, the terminal and the apps.
+- **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser.
+- **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
+- **Launcher** for apps, files, settings, sums and emoji.
+- **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
+- **Screenshots and recording**: area, window or screen. Pens for pictures; countdown, sound, pause, cutting and GIFs for videos.
+- **Umbra Files**: a file manager of its own (C++ and Qt Quick) with tabs, previews, undo, drives and drag and drop.
+- **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse.
+- **Touch**: swipe panels in from the edges, hold for the right-click menu.
+- **Orbit**, a Spotify client in QML.
 
 ## Installing
 
@@ -39,6 +46,18 @@ umbra doctor            # check that everything is in place
 
 The shell's settings start as a copy of `umbra-shell/config.json` and live in `~/.config/umbra-shell/config.json` afterwards. Switch off "Login screen follows the wallpaper" in Settings to keep the login screen as it is.
 
+### Boot screen
+
+The installer leaves the boot screens alone. They have their own command:
+
+```bash
+umbra-boot preview   # look at it in a window, nothing is changed
+umbra-boot install   # put it in (again, to take on the colours of a new wallpaper)
+umbra-boot undo      # back to what was there before
+```
+
+It checks every new boot image before trusting it, puts the old files back when something is off, and never touches a boot entry. It needs mkinitcpio with the `plymouth` hook; the boot menu part is for Limine and is skipped without it.
+
 ## Using it
 
 | Keys | |
@@ -46,9 +65,9 @@ The shell's settings start as a copy of `umbra-shell/config.json` and live in `~
 | `Mod+A` | launcher |
 | `Mod+V` | clipboard history |
 | `Mod+W` | wallpapers |
-| `Print` | screenshot |
-| `Mod+D` | left panel: quick settings |
-| `Mod+N` | right panel: notifications, timer, notes, tools |
+| `Print` | screenshot or recording |
+| `Mod+D` | left panel |
+| `Mod+N` | right panel |
 | `Mod+Shift+E` | power menu |
 | `Mod+Shift+Q` | lock |
 | `Mod+Shift+M` | Orbit |
@@ -57,9 +76,9 @@ The same from a terminal: `umbra lock`, `umbra power`, `umbra left`, `umbra wall
 
 Settings live in `~/.config/umbra-shell/config.json` and in the Settings window. Weather finds your location from your network address; set `bar.weather.city` (or the Location field in Settings) if that is wrong.
 
-## Equalizer
+## Equaliser
 
-The music popup's equalizer is `quickshell/umbra/modules/bars/ilya/media/umbra-audio`, a small PipeWire filter-chain (10 bands, balance, mono, swap, and the dynamics modes through the LSP compressor, `sudo pacman -S lsp-plugins`). It starts when you first use it and becomes the default output until stopped (`umbra-audio stop`).
+`quickshell/umbra/modules/bars/umbra-eq` is a small PipeWire filter: ten bands, left and right balance, mono and swapped sides. It only runs while the equaliser is switched on in the music panel.
 
 ## Orbit (music)
 
@@ -73,6 +92,8 @@ The music popup's equalizer is `quickshell/umbra/modules/bars/ilya/media/umbra-a
 | `umbra-shell/config.json` | the default settings |
 | `niri/` | window manager: keys, window rules, start-up |
 | `wallust/`, `matugen/`, `scripts/theme-sync.sh` | colours from the wallpaper, for every app |
+| `apps/files/` | Umbra Files (`apps/files/build.sh` builds and installs it) |
+| `plymouth/`, `local-bin/umbra-boot` | boot menu, boot and shutdown screen |
 | `sddm/umbra-login/` | the login screen |
 | `scripts/umbra` | the `umbra` command |
 | `tests/check.sh` | checks scripts, QML, JSON and the niri config; GitHub runs it on every push |
@@ -84,8 +105,8 @@ This repo is MIT ([LICENSE](LICENSE)), except for the parts that came from other
 | Part | From | Licence |
 | --- | --- | --- |
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
+| `quickshell/umbra/modules/bars/shaders/eq_lightning.frag` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro. The lock screen, password window and equaliser take after it | AGPL-3.0 |
 | `quickshell/umbra/modules/iris/` and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
 | `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |
-| `sddm/umbra-login/` | Darkkal44's Material You theme, changed | MIT |
 
 The shell runs as one program, so if you share it whole, the AGPL-3.0 terms apply to it. The wallpapers belong to their artists.
