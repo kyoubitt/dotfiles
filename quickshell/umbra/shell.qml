@@ -37,6 +37,10 @@ ShellRoot {
     property var _windowPreviewService: WindowPreviewService
     property var _weatherService: Weather
     property var _powerProfilePersistence: PowerProfilePersistence
+    property var _focus: Focus             // may have to carry on, or tidy up, after a restart
+    // extras: not even made while they are off
+    property var _phone: Config.options?.bars?.extras?.phone?.on ? Phone : null
+    property var _dayWallpaper: Config.options?.bars?.extras?.day?.on ? DayWallpaper : null
 
     Component.onCompleted: {
         root._log("[Shell] Initializing singletons");

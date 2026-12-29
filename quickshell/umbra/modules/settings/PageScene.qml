@@ -143,6 +143,20 @@ Item {
             Rectangle { anchors { fill: parent; margins: 10 } radius: 65; color: "transparent"; border.width: 5; border.color: BarStyle.cardHigh }
             Column { anchors.centerIn: parent; BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: Icons.getWeatherIcon(Weather.data.wCode, false) ?? "cloud"; size: 38; fill: 1; color: BarStyle.accent } BarText { anchors.horizontalCenter: parent.horizontalCenter; text: String(Weather.data.temp).replace(/[CF]$/, ""); font.pixelSize: 24; font.weight: Font.Bold } }
         }
+        // the sun over the day, and a phone
+        Item {
+            visible: root.show === "extras"; x: parent.width - 320; y: 38; width: 280; height: 140
+            Repeater { model: ["wb_twilight", "light_mode", "routine", "bedtime"]
+                Glass { required property string modelData; required property int index; x: index * 46; y: [34, 8, 8, 34][index]; width: 40; height: 40; radius: 20
+                    readonly property bool now: DayWallpaper.on && Math.max(0, ["morning", "day", "evening", "night"].indexOf(DayWallpaper.slot)) === index
+                    color: now ? BarStyle.accent : Qt.alpha(BarStyle.surface, Math.max(0.55, BarStyle.glassTint)); opacity: root.get("bars.extras.day.on", false) ? 1 : 0.6
+                    BarIcon { anchors.centerIn: parent; name: parent.modelData; size: 20; fill: 1; color: parent.now ? BarStyle.onAccent : BarStyle.text } } }
+            Glass { x: 206; width: 70; height: 128; radius: 14; opacity: root.get("bars.extras.phone.on", false) ? 1 : 0.6
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 18; height: 4; radius: 2; color: BarStyle.faint }
+                BarIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 34; name: "ring_volume"; size: 26; fill: 1; color: BarStyle.accent }
+                Rectangle { x: 12; y: 84; width: 46; height: 8; radius: 4; color: BarStyle.cardHigh; Rectangle { width: 34; height: 8; radius: 4; color: BarStyle.accent } }
+                Rectangle { x: 12; y: 100; width: 46; height: 14; radius: 7; color: BarStyle.cardHigh } }
+        }
         Glass {
             visible: root.show === "text"; width: 240; height: 116; radius: BarStyle.radiusSheet; x: parent.width - width - 56; y: 46
             BarText { x: 20; y: 16; text: "Aa"; font.pixelSize: BarStyle.px(38); font.weight: Font.Bold } BarText { x: 20; y: 72; text: "The moon slides over the sun"; color: BarStyle.subtext }

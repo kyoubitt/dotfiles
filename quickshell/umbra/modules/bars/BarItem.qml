@@ -238,6 +238,19 @@ Item {
             Row {
                 id: clockRow
                 anchors.centerIn: parent; spacing: 12
+                // focusing: a ring that empties
+                Canvas {
+                    id: focusRing
+                    visible: Focus.on; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18
+                    readonly property real level: Focus.level
+                    readonly property color ink: Focus.paused ? root.inkSoft : BarStyle.accent
+                    onLevelChanged: requestPaint(); onInkChanged: requestPaint(); onVisibleChanged: requestPaint()
+                    onPaint: {
+                        const c = getContext("2d"); c.reset(); c.lineWidth = 3; c.lineCap = "round"
+                        c.strokeStyle = Qt.alpha(ink, 0.25); c.beginPath(); c.arc(9, 9, 7, 0, 2 * Math.PI); c.stroke()
+                        c.strokeStyle = ink; c.beginPath(); c.arc(9, 9, 7, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.max(0.01, level)); c.stroke()
+                    }
+                }
                 BarText { visible: parent.parent.opts.clockShowDate ?? true; anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDate(DateTime.clock.date, "ddd d"); color: root.inkSoft }
                 BarText { anchors.verticalCenter: parent.verticalCenter; text: DateTime.time; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: root.ink }
                 BarText { visible: (parent.parent.opts.showWeather ?? true) && text !== "" && !text.startsWith("--"); anchors.verticalCenter: parent.verticalCenter; text: String(Weather.data?.temp ?? "").replace(/[CF]$/, ""); color: root.inkSoft }

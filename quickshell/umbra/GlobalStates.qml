@@ -111,7 +111,6 @@ Singleton {
     property var irisDockSlide: null
     property bool irisBubbleDrag: false
     property bool settingsOpen: false
-    property bool focusMode: false             // DND, caffeine and night light on; bar and dock tucked away
     // Bar popup: { kind, x } or null. Opened by a bar item, drawn by BarPopupHost.
     property var barPopup: null
     property var irisAbsorbed: ({})

@@ -320,15 +320,7 @@ Singleton {
         const focusedWindowId = data.id
 
         if (focusedWindowId !== null && focusedWindowId !== undefined) {
-            const newOrder = []
-            for (let i = 0; i < mruWindowIds.length; i++) {
-                const id = mruWindowIds[i]
-                if (id !== focusedWindowId) {
-                    newOrder.push(id)
-                }
-            }
-            newOrder.unshift(focusedWindowId)
-            mruWindowIds = newOrder
+            mruWindowIds = [focusedWindowId].concat(mruWindowIds.filter(id => id !== focusedWindowId))
         }
 
         let focusedWindow = null
@@ -442,6 +434,11 @@ Singleton {
     }
 
     function handleWindowsChanged(data) {
+        // the shell just started: niri knows when each window was last used
+        if (mruWindowIds.length === 0) {
+            const at = w => (w.focus_timestamp?.secs ?? 0) + (w.focus_timestamp?.nanos ?? 0) / 1e9
+            mruWindowIds = data.windows.slice().sort((a, b) => (b.is_focused - a.is_focused) || at(b) - at(a)).map(w => w.id)
+        }
         scheduleWindowsUpdate(data.windows)
     }
 
@@ -460,7 +457,9 @@ Singleton {
             return
 
         const window = data.window
-        const currentList = _windowsDirty ? _pendingWindows : windows
+        // a new window that has the focus is only told about here; nothing else has it then
+        if (window.is_focused && mruWindowIds[0] !== window.id) mruWindowIds = [window.id].concat(mruWindowIds.filter(id => id !== window.id))
+        const currentList = (_windowsDirty ? _pendingWindows : windows).map(w => window.is_focused && w.is_focused && w.id !== window.id ? Object.assign({}, w, { is_focused: false }) : w)
         const existingIndex = currentList.findIndex(w => w.id === window.id)
         let updatedWindows
 

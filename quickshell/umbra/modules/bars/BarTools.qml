@@ -91,40 +91,6 @@ Singleton {
     }
     // a few quick looks after starting or stopping, then twice a second while it runs
     Timer { id: recordLook; property int quick: 2; interval: quick > 0 ? 200 : 500; repeat: true; running: quick > 0 || root.recording; onTriggered: { if (quick > 0) quick--; recordFileView.reload() } }
-    // Do not disturb while a focus lap runs; undone after, but only if this turned it on.
-    property bool focusSilenced: false
-    readonly property bool focusing: TimerService.pomodoroRunning && !TimerService.pomodoroPaused && !TimerService.pomodoroBreak
-    onFocusingChanged: {
-        if (focusing && (Config.options?.bars?.sidebars?.focusDnd ?? true) && !Notifications.silent) {
-            focusSilenced = true
-            Notifications.toggleSilent()
-        } else if (!focusing && focusSilenced) {
-            focusSilenced = false
-            if (Notifications.silent) Notifications.toggleSilent()
-        }
-    }
-    // Focus mode: do not disturb, caffeine and night light on in one tap. Leaving it puts back
-    // exactly what was on before, so a night light you already had stays.
-    property bool focusMode: false
-    property var focusBefore: ({ silent: false, caffeine: false, night: false })
-    function setFocusMode(on: bool): void {
-        if (on === root.focusMode) return
-        if (on) {
-            root.focusBefore = { silent: Notifications.silent, caffeine: root.caffeine, night: root.nightLight }
-            if (!Notifications.silent) Notifications.toggleSilent()
-            if (!root.caffeine) root.toggleCaffeine()
-            if (!root.nightLight) root.toggleNightLight()
-        } else {
-            if (Notifications.silent !== root.focusBefore.silent) Notifications.toggleSilent()
-            if (root.caffeine !== root.focusBefore.caffeine) root.toggleCaffeine()
-            if (root.nightLight !== root.focusBefore.night) root.toggleNightLight()
-        }
-        root.focusMode = on
-        GlobalStates.focusMode = on
-        BarState.closeAll()
-        Quickshell.execDetached(["notify-send", "-a", "Focus", on ? "Focus mode on" : "Focus mode off", on ? "Do not disturb, caffeine and night light are on" : "Everything is back as it was"])
-    }
-    function toggleFocusMode(): void { root.setFocusMode(!root.focusMode) }
     function toggleCaffeine(): void { inhibit.running = !inhibit.running }
     function toggleNightLight(): void { Hyprsunset.toggle() }
     function clock(sec: int): string { return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) }

@@ -55,7 +55,7 @@ Rectangle {
             x: tile.x + tile.width + 14; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 70
             BarText { text: root.title; font.weight: Font.Bold; width: parent.width; elide: Text.ElideRight }
-            BarText { visible: (!root.open || root.empty) && root.summary.length > 0; text: root.summary; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
+            BarText { visible: (!root.open || root.empty) && root.summary.length > 0; text: root.summary; textFormat: Text.PlainText; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
         }
         BarIcon {
             visible: !root.empty

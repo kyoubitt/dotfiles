@@ -264,6 +264,28 @@ Singleton {
                     property int text: 100                 // %
                     property string font: ""               // empty: the terminal's
                 }
+                property JsonObject extras: JsonObject {   // Settings > Extras: each off costs nothing
+                    property JsonObject tabs: JsonObject { property string look: "slices" }       // Alt+Tab: slices, list or none
+                    property JsonObject focus: JsonObject {
+                        property bool show: true
+                        property int minutes: 25
+                        property bool quiet: true
+                        property bool dim: true
+                        property bool awake: true
+                        property bool night: false
+                    }
+                    property JsonObject phone: JsonObject {
+                        property bool on: false
+                        property string device: ""         // which one, when several are paired
+                    }
+                    property JsonObject day: JsonObject {  // wallpapers by time of day: a picture or a folder each
+                        property bool on: false
+                        property string morning: ""
+                        property string day: ""
+                        property string evening: ""
+                        property string night: ""
+                    }
+                }
                 property JsonObject song: JsonObject {     // the song in the left pill
                     property bool cover: true
                     property bool bars: true
@@ -353,8 +375,6 @@ Singleton {
                     property list<string> leftOrder: []
                     property list<string> rightHidden: []
                     property list<string> leftHidden: []
-                    // A focus (pomodoro) lap turns do not disturb on, and off again after.
-                    property bool focusDnd: true
                 }
                 property JsonObject top: JsonObject {
                     property bool enable: false
@@ -973,7 +993,6 @@ Singleton {
             property JsonObject sounds: JsonObject {
                 property bool battery: false
                 property bool timer: false
-                property bool pomodoro: false
                 property string theme: "freedesktop"
                 property bool notifications: false
             }
@@ -983,12 +1002,6 @@ Singleton {
                 property string format: "hh:mm"
                 property string shortDateFormat: "dd/MM"
                 property string dateFormat: "ddd, dd/MM"
-                property JsonObject pomodoro: JsonObject {
-                    property int breakTime: 300
-                    property int cyclesBeforeLongBreak: 4
-                    property int focus: 1500
-                    property int longBreak: 900
-                }
                 property bool secondPrecision: false
             }
             

@@ -168,13 +168,6 @@ Singleton {
             property JsonObject timer: JsonObject {
                 property bool pinnedToBar: false
                 property int tab: 0
-                property JsonObject pomodoro: JsonObject {
-                    property bool running: false
-                    property bool paused: false
-                    property int start: 0
-                    property bool isBreak: false
-                    property int cycle: 0
-                }
                 property JsonObject stopwatch: JsonObject {
                     property bool running: false
                     property bool paused: false

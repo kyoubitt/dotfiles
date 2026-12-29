@@ -96,7 +96,7 @@ Column {
             onMore: root.details("battery")
             Process { id: setter }
         }
-        Round { icon: "self_improvement"; title: "Focus"; on: BarTools.focusMode; onTapped: BarTools.toggleFocusMode() }
+        Round { visible: Focus.offered; icon: "self_improvement"; title: Focus.on ? BarTools.clock(Focus.left) : "Focus"; on: Focus.on; onTapped: Focus.toggle(); onMore: { BarState.closeAll(); BarState.settingsPage("Extras") } }
     }
     // what needs the panel out of the picture first; it belongs to the shell, so it runs although the panel is closing
     Timer { id: away; property var go: null; interval: 320; onTriggered: { if (go) go(); go = null } }

@@ -20,6 +20,8 @@ AccordionSection 1.0 AccordionSection.qml
 TasksSection 1.0 TasksSection.qml
 NotesSection 1.0 NotesSection.qml
 TimerSection 1.0 TimerSection.qml
+FocusDim 1.0 FocusDim.qml
+PhoneSection 1.0 PhoneSection.qml
 WidgetBoard 1.0 WidgetBoard.qml
 BarEditor 1.0 BarEditor.qml
 BarButton 1.0 BarButton.qml

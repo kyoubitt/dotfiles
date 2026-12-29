@@ -1,5 +1,6 @@
 import QtQuick
 import qs.services
+import qs.modules.common
 
 // Countdown and stopwatch, backed by the shell's TimerService (so they keep running with the panel closed).
 Column {
@@ -20,11 +21,11 @@ Column {
     Row {
         spacing: 6
         Repeater {
-            model: [{ id: "countdown", label: "Timer" }, { id: "stopwatch", label: "Stopwatch" }, { id: "focus", label: "Focus" }]
+            model: [{ id: "countdown", label: "Timer" }, { id: "stopwatch", label: "Stopwatch" }].concat(Focus.offered ? [{ id: "focus", label: "Focus" }] : [])
             delegate: Rectangle {
                 required property var modelData
                 readonly property bool on: root.tab === modelData.id
-                width: (root.width - 12) / 3; height: 30; radius: BarStyle.radiusSmall
+                width: (root.width - 12) / (Focus.offered ? 3 : 2); height: 30; radius: BarStyle.radiusSmall
                 color: on ? BarStyle.accent : BarStyle.cardHigh
                 Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
                 BarText { anchors.centerIn: parent; text: modelData.label; font.pixelSize: BarStyle.px(12); color: parent.on ? BarStyle.onAccent : BarStyle.text }
@@ -80,36 +81,25 @@ Column {
         }
     }
 
-    // Focus (pomodoro): work and break laps from the shell's TimerService. Do not disturb follows it (see BarTools).
+    // Focus: the same one as in the quick panel and the launcher
     Column {
         visible: root.tab === "focus"
         width: parent.width
-        spacing: 10
-        BarText {
+        spacing: 12
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(Focus.left); font.pixelSize: BarStyle.px(40); font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); color: Focus.on && !Focus.paused ? BarStyle.accent : BarStyle.text }
+        Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: !TimerService.pomodoroRunning ? "Ready" : (TimerService.pomodoroBreak ? (TimerService.pomodoroLongBreak ? "Long break" : "Break") : "Focus") + (TimerService.pomodoroPaused ? "  ·  paused" : "")
-            color: TimerService.pomodoroRunning && !TimerService.pomodoroBreak ? BarStyle.accent : BarStyle.subtext
-            font.pixelSize: BarStyle.px(12)
-        }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.pomodoroSecondsLeft); font.pixelSize: BarStyle.px(40); font.weight: Font.DemiBold }
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 6
-            Repeater {
-                model: TimerService.cyclesBeforeLongBreak
-                delegate: Rectangle {
-                    required property int index
-                    width: 8; height: 8; radius: 4
-                    color: index < TimerService.pomodoroCycle ? BarStyle.accent : BarStyle.border
-                }
-            }
+            width: parent.width - 40; height: 4; radius: 2; color: BarStyle.cardHigh
+            Rectangle { width: parent.width * Focus.level; height: 4; radius: 2; color: BarStyle.accent; Behavior on width { NumberAnimation { duration: BarStyle.ms(400) } } }
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
-            Btn { icon: TimerService.pomodoroRunning && !TimerService.pomodoroPaused ? "pause" : "play_arrow"; primary: true; onTapped: TimerService.togglePomodoro() }
-            Btn { icon: "restart_alt"; onTapped: TimerService.stopPomodoro() }
+            Btn { icon: "remove"; opacity: Focus.on ? 0.4 : 1; onTapped: if (!Focus.on) Config.options.bars.extras.focus.minutes = Math.max(5, Focus.usual - 5) }
+            Btn { icon: Focus.on && !Focus.paused ? "pause" : "play_arrow"; primary: true; onTapped: Focus.on ? Focus.pause() : Focus.start(Focus.usual) }
+            Btn { icon: "add"; onTapped: Focus.on ? Focus.more(5) : Config.options.bars.extras.focus.minutes = Math.min(180, Focus.usual + 5) }
+            Btn { visible: Focus.on; icon: "stop"; onTapped: Focus.stop() }
         }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(TimerService.focusTime / 60) + " min focus  ·  " + Math.round(TimerService.breakTime / 60) + " min break"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: Focus.on ? (Focus.paused ? "Paused" : "Messages wait until you are done") : "Quiet minutes"; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
     }
 }

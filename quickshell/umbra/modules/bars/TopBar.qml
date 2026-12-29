@@ -38,15 +38,9 @@ Scope {
     LazyLoader { active: Config.ready && !["corner", "waffle"].includes(Config.options?.bars?.notifications?.engine ?? "bar"); component: NotificationIsland {} }
     LazyLoader { active: Config.ready && Config.options?.bars?.notifications?.engine === "corner"; component: INiRNotif.NotificationPopup {} }
     NotifRuleSweep {}
+    FocusDim {}
 
     property string debug: ""
-
-    IpcHandler {
-        target: "focus"
-        function toggle(): void { BarTools.toggleFocusMode() }
-        function on(): void { BarTools.setFocusMode(true) }
-        function off(): void { BarTools.setFocusMode(false) }
-    }
 
     IpcHandler {
         target: "bar"

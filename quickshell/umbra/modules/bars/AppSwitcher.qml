@@ -10,12 +10,12 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// The window switcher: a card with a thumbnail for every open window, most recently used first.
+// The window switcher, most recently used first: the chosen window large in the middle and the others as slices beside it.
 //  - Alt+Tab (niri bind -> `ipc call switcher next`): each press moves along, releasing Alt switches.
-//  - `ipc call switcher toggle` (the "Windows" buttons): stays open for the mouse. Hover selects,
-//    click switches, wheel moves, middle click or the x closes a window, click outside leaves.
+//  - `ipc call switcher toggle` (the "Windows" buttons): stays open for the mouse. Click
+//    switches, wheel moves, middle click closes a window, click outside leaves.
 // Thumbnails are taken when the switcher opens (windows with a stale one only); until one arrives
-// the card shows the app icon.
+// there is the app icon.
 Scope {
     id: root
 
@@ -24,7 +24,9 @@ Scope {
     property int index: 0
     property var entries: []
 
-    readonly property bool previews: Config.options?.bars?.switcher?.previews ?? true
+    // Settings > Extras: "slices" the pictures, "list" only names, "none" nothing at all, it just switches
+    readonly property string look: Config.options?.bars?.extras?.tabs?.look ?? "slices"
+    readonly property bool previews: look === "slices"
     readonly property int staleMs: 45000
 
     function iconFor(app: string): string { return AppSearch.lookupDesktopEntry(app)?.icon || AppSearch.guessIcon(app) }
@@ -153,17 +155,16 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             anchors { left: true; right: true; top: true; bottom: true }
             WlrLayershell.namespace: "quickshell:umbra-switcher"
-            BackgroundEffect.blurRegion: Region { item: BarStyle.blur && (root.revealed) ? panel : null; radius: BarStyle.radiusPane }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Rectangle {
                 anchors.fill: parent
                 color: "black"
-                opacity: root.revealed ? 0.22 : 0
-                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
+                opacity: root.revealed ? ({ list: 0.22, none: 0 })[root.look] ?? 0.58 : 0
+                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(160) } }
             }
-            MouseArea { anchors.fill: parent; enabled: root.revealed; onClicked: root.cancel() }
+            MouseArea { anchors.fill: parent; enabled: root.revealed; onClicked: root.cancel(); onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1) }
 
             Item {
                 id: keys
@@ -171,8 +172,8 @@ Scope {
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape) { root.cancel(); event.accepted = true }
                     else if (event.key === Qt.Key_Tab) { root.step((event.modifiers & Qt.ShiftModifier) ? -1 : 1); event.accepted = true }
-                    else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Left) { root.step(-1); event.accepted = true }
-                    else if (event.key === Qt.Key_Right) { root.step(1); event.accepted = true }
+                    else if ([Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Up].includes(event.key)) { root.step(-1); event.accepted = true }
+                    else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down) { root.step(1); event.accepted = true }
                     else if (event.key === Qt.Key_Delete || event.key === Qt.Key_W) { root.closeWindow(root.index); event.accepted = true }
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.commit(); event.accepted = true }
                 }
@@ -182,117 +183,137 @@ Scope {
             }
             onVisibleChanged: if (visible) keys.forceActiveFocus()
 
-            // A flat strip: thumbnails with the app icon and title under each, on a solid accent chip when picked.
-            Rectangle {
-                id: panel
-                readonly property int cardW: 300
-                readonly property int cardH: 224
-                readonly property int gap: 10
-                readonly property int pad: 18
-                width: Math.min(win.width - 100, root.entries.length * (cardW + gap) - gap + 2 * pad)
-                height: cardH + 2 * pad
-                x: Math.round((win.width - width) / 2)
-                y: Math.round((win.height - height) / 2 - 20)
-                radius: BarStyle.radiusPane
-                color: "transparent"
-                GlassPane { anchors.fill: parent }
-                opacity: root.revealed ? 1 : 0
-                scale: root.revealed ? 1 : 0.97
-                transformOrigin: Item.Center
-                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
-                Behavior on scale { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
-                Behavior on width { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
-                MouseArea { anchors.fill: parent; onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1) }
+            Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: root.look === "list" ? listLook : sliceLook }
 
-                ListView {
-                    id: list
-                    x: panel.pad; y: panel.pad
-                    width: parent.width - 2 * panel.pad
-                    height: panel.cardH
-                    orientation: ListView.Horizontal
-                    spacing: panel.gap
-                    clip: true
-                    interactive: false
-                    model: root.entries
-                    currentIndex: root.index
-                    highlightFollowsCurrentItem: true
-                    highlightMoveDuration: 150
-                    highlightMoveVelocity: -1
-                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            // ---- Slices: the chosen window large in the middle, the others lean away beside it as slim slices
+            Component {
+                id: sliceLook
+                Item {
+                    id: stage
+                    readonly property int n: root.entries.length
+                    readonly property real k: Math.min(1, win.width / 1920, win.height / 1000)
+                    readonly property real big: Math.round(540 * k)
+                    readonly property real slim: Math.round(112 * k)
+                    function wide(w: var): real { const s = w?.layout?.window_size ?? [16, 9]; return Math.round(Math.max(big * 0.72, Math.min(big * 1.72, big * s[0] / Math.max(1, s[1])))) }
+                    readonly property real mid: wide(root.entries[root.index])
+                    opacity: root.revealed ? 1 : 0
+                    scale: root.revealed ? 1 : 0.95
+                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(130) } }
+                    Behavior on scale { NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
 
-                    // One highlight that slides from card to card.
-                    highlight: Rectangle {
-                        radius: BarStyle.radiusMedium
-                        color: BarStyle.accent
-                    }
+                    Repeater {
+                        model: ScriptModel { values: root.entries; objectProp: "id" }
+                        delegate: Item {
+                            id: card
+                            required property var modelData
+                            required property int index
+                            // how far from the middle, the short way round
+                            readonly property int off: { const h = Math.floor(stage.n / 2); return ((index - root.index + stage.n + h) % stage.n) - h }
+                            readonly property int far: Math.abs(off)
+                            readonly property bool picked: off === 0
+                            readonly property string preview: root.previews && far < 6 ? (WindowPreviewService.getPreviewUrl(modelData.id) ?? "") : ""
+                            readonly property bool moving: root.revealed     // the first picture is simply there
+                            property real lean: picked ? 0 : off < 0 ? 0.13 : -0.13
+                            z: 20 - far
+                            width: picked ? stage.mid : stage.slim
+                            height: picked ? stage.big : Math.round(stage.big * (0.86 - 0.05 * far))
+                            x: Math.round(stage.width / 2 - width / 2 + (picked ? 0 : Math.sign(off) * (stage.mid / 2 + 40 * stage.k + stage.slim / 2 + (far - 1) * (stage.slim + 16 * stage.k))))
+                            y: Math.round(stage.height / 2 - 30 * stage.k - height / 2)
+                            opacity: far > 4 ? 0 : 1
+                            visible: opacity > 0
+                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, card.lean, 0, -card.lean * card.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                            component Glide: NumberAnimation { duration: BarStyle.ms(230); easing.type: Easing.OutCubic }
+                            Behavior on x { enabled: card.moving; Glide {} }
+                            Behavior on y { enabled: card.moving; Glide {} }
+                            Behavior on width { enabled: card.moving; Glide {} }
+                            Behavior on height { enabled: card.moving; Glide {} }
+                            Behavior on lean { enabled: card.moving; Glide {} }
+                            Behavior on opacity { enabled: card.moving; Glide {} }
 
-                    delegate: Item {
-                        id: card
-                        required property var modelData
-                        required property int index
-                        readonly property bool picked: root.index === index
-                        readonly property string preview: root.previews ? (WindowPreviewService.getPreviewUrl(modelData.id) ?? "") : ""
-                        // Cards arrive one after another.
-                        property bool arrived: false
-                        Timer { running: true; interval: Math.min(card.index, 8) * 20; onTriggered: card.arrived = true }
-
-                        width: panel.cardW
-                        height: list.height
-                        opacity: arrived ? (1) : 0
-                        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
-
-                        // Thumbnail, or the app icon until there is one.
-                        ClippingRectangle {
-                            x: 10; y: 10
-                            width: parent.width - 20; height: parent.height - 56
-                            radius: BarStyle.radiusSmall
-                            color: BarStyle.plate
-                            SmartAppIcon {
-                                anchors.centerIn: parent
-                                icon: root.iconFor(card.modelData.app_id ?? "")
-                                iconSize: 72
-                                opacity: shot.status === Image.Ready ? 0 : 0.9
-                                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
-                            }
-                            Image {
-                                id: shot
+                            ClippingRectangle {
                                 anchors.fill: parent
-                                source: card.preview
-                                sourceSize.width: 600
-                                fillMode: Image.PreserveAspectCrop
-                                verticalAlignment: Image.AlignTop
-                                asynchronous: true
-                                cache: false
-                                opacity: status === Image.Ready ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(150) } }
+                                radius: card.picked ? BarStyle.radiusPane : BarStyle.radiusMedium
+                                color: BarStyle.surface
+                                SmartAppIcon {
+                                    anchors.centerIn: parent
+                                    visible: shot.status !== Image.Ready
+                                    icon: root.iconFor(card.modelData.app_id ?? ""); iconSize: card.picked ? 112 : 48
+                                }
+                                Image {
+                                    id: shot
+                                    // as large as in the middle all the time, so a slice is a cut through the window and not a small copy
+                                    anchors.centerIn: parent
+                                    width: Math.max(parent.width, Math.round(parent.height * (stage.wide(card.modelData) / stage.big))); height: parent.height
+                                    source: card.preview; sourceSize.width: 900
+                                    fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop
+                                    asynchronous: true; cache: false
+                                    opacity: status === Image.Ready ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(150) } }
+                                }
+                                Rectangle { anchors.fill: parent; color: "black"; opacity: card.picked ? 0 : hover.hovered ? 0.05 : 0.12 + 0.1 * card.far; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(160) } } }
+                                SmartAppIcon {
+                                    visible: !card.picked && shot.status === Image.Ready
+                                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
+                                    icon: root.iconFor(card.modelData.app_id ?? ""); iconSize: Math.round(40 * stage.k)
+                                }
                             }
+                            Rectangle { anchors.fill: parent; radius: card.picked ? BarStyle.radiusPane : BarStyle.radiusMedium; color: "transparent"; border.width: card.picked ? 2 : 1; border.color: card.picked ? BarStyle.accent : Qt.rgba(1, 1, 1, 0.12) }
+                            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: { root.index = card.index; root.commit() } }
+                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.closeWindow(card.index) }
                         }
-                        // The app and the window's name, centred under the thumbnail.
-                        Row {
-                            y: parent.height - 36
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: 7
-                            SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(card.modelData.app_id ?? ""); iconSize: 22 }
-                            BarText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, card.width - 20 - 27 - 6)
-                                elide: Text.ElideRight
-                                text: card.modelData.title || card.modelData.app_id || "Window"
-                                font.pixelSize: BarStyle.px(13)
-                                color: card.picked ? BarStyle.onAccent : BarStyle.text
+                    }
+                    // what it is, under the middle one
+                    Row {
+                        readonly property var w: root.entries[root.index] ?? null
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: Math.round(stage.height / 2 + stage.big / 2 + 2); spacing: 12
+                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(parent.w?.app_id ?? ""); iconSize: 30 }
+                        BarText {
+                            anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 640 * stage.k); elide: Text.ElideRight; textFormat: Text.PlainText
+                            text: parent.w?.title || parent.w?.app_id || "Window"; font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: "#ffffff"
+                        }
+                    }
+                }
+            }
+
+            // ---- List: a line for each window
+            Component {
+                id: listLook
+                Item {
+                    Rectangle {
+                        id: panel
+                        readonly property int line: 48
+                        anchors.centerIn: parent
+                        width: Math.min(win.width - 80, 620); height: Math.min(win.height - 160, root.entries.length * line + 20)
+                        radius: BarStyle.radiusPane; color: "transparent"
+                        opacity: root.revealed ? 1 : 0
+                        scale: root.revealed ? 1 : 0.97
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
+                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
+                        GlassPane { anchors.fill: parent }
+                        ListView {
+                            anchors { fill: parent; margins: 10 }
+                            clip: true; model: root.entries; currentIndex: root.index; boundsBehavior: Flickable.StopAtBounds
+                            highlightMoveDuration: BarStyle.ms(130); highlightMoveVelocity: -1
+                            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                            highlight: Rectangle { radius: BarStyle.radiusMedium; color: BarStyle.accent }
+                            delegate: Item {
+                                id: line
+                                required property var modelData
+                                required property int index
+                                width: ListView.view.width; height: panel.line
+                                SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData.app_id ?? ""); iconSize: 28 }
+                                BarText { x: 54; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
+                                    text: line.modelData.title || line.modelData.app_id || "Window"; color: root.index === line.index ? BarStyle.onAccent : BarStyle.text }
+                                MouseArea {
+                                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                    // moving the pointer selects; a pointer that merely sits there does not
+                                    onPositionChanged: if (root.index !== line.index) root.index = line.index
+                                    onClicked: mouse => { if (mouse.button === Qt.LeftButton) { root.index = line.index; root.commit() } else root.closeWindow(line.index) }
+                                    onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
+                                }
                             }
-                        }
-                        MouseArea {
-                            id: cardArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                            // Moving the pointer selects; a pointer that merely sits where the switcher opened does not.
-                            onPositionChanged: if (root.index !== card.index) root.index = card.index
-                            onClicked: mouse => { if (mouse.button === Qt.LeftButton) { root.index = card.index; root.commit() } }
-                            onPressed: mouse => { if (mouse.button === Qt.MiddleButton) root.closeWindow(card.index) }
-                            onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
                         }
                     }
                 }

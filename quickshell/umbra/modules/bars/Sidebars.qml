@@ -19,7 +19,8 @@ Scope {
 
     readonly property var options: Config.options?.bars?.sidebars ?? ({})
     // The movable sections under the fixed part of the quick panel, in the saved order.
-    readonly property var leftNames: ["computer", "walls", "shots", "tasks"]
+    readonly property var leftNames: ["phone", "computer", "walls", "shots", "tasks"]
+    readonly property bool phoneOn: Config.options?.bars?.extras?.phone?.on ?? false
     readonly property var leftOrder: {
         const saved = Config.options?.bars?.sidebars?.leftOrder ?? []
         return saved.filter(n => root.leftNames.includes(n)).concat(root.leftNames.filter(n => !saved.includes(n)))
@@ -244,13 +245,22 @@ Scope {
                                     WallpaperSection { width: parent.width; watching: win.on && !win.onRight && parent.parent.expanded }
                                 }
                             }
+                            Component {
+                                id: cPhone
+                                AccordionSection {
+                                    width: stack.width
+                                    name: "phone"; icon: "smartphone"; title: "Phone"
+                                    summary: Phone.summary
+                                    PhoneSection { width: parent.width; watching: win.on && !win.onRight && parent.parent.expanded }
+                                }
+                            }
                             SectionStack {
                                 id: stack
                                 width: parent.width
                                 names: root.leftNames
                                 order: root.leftOrder
-                                hidden: Config.options?.bars?.sidebars?.leftHidden ?? []
-                                comps: ({ computer: cComputer, walls: cWalls, shots: cShots, tasks: cTasks })
+                                hidden: [...(Config.options?.bars?.sidebars?.leftHidden ?? [])].concat(root.phoneOn ? [] : ["phone"])
+                                comps: ({ phone: root.phoneOn ? cPhone : null, computer: cComputer, walls: cWalls, shots: cShots, tasks: cTasks })
                                 onMoved: list => Config.options.bars.sidebars.leftOrder = list
                             }
                         }

@@ -18,8 +18,8 @@ QtObject {
     }
     // the picture at the top of a page (PageScene); pages without one just have their name
     readonly property var scenes: ({ "Theme and colours": "wallpaper", "Wallpaper": "wallpaper", "Motion": "glass", "Glass": "glass", "Text and corners": "text", "Bar": "bar", "Song": "bar", "Dock": "dock", "Side panels": "panels",
-        "Weather": "weather", "Clipboard": "clip", "Launcher": "launcher", "Screen capture": "shots", "Equaliser": "eq", "Messages": "messages", "Volume pop-up": "osd", "Lock screen": "lock", "Power menu": "power" })
-    readonly property var heads: [{ name: "Home", icon: "home" }, { name: "Look", icon: "palette" }, { name: "Bar and dock", icon: "toolbar" }, { name: "Panels", icon: "side_navigation" }, { name: "Apps", icon: "apps" }, { name: "Alerts", icon: "notifications" }, { name: "Lock and power", icon: "lock" }, { name: "You", icon: "person" }]
+        "Weather": "weather", "Clipboard": "clip", "Launcher": "launcher", "Screen capture": "shots", "Equaliser": "eq", "Messages": "messages", "Volume pop-up": "osd", "Lock screen": "lock", "Power menu": "power", "Extras": "extras" })
+    readonly property var heads: [{ name: "Home", icon: "home" }, { name: "Look", icon: "palette" }, { name: "Bar and dock", icon: "toolbar" }, { name: "Panels", icon: "side_navigation" }, { name: "Apps", icon: "apps" }, { name: "Alerts", icon: "notifications" }, { name: "Lock and power", icon: "lock" }, { name: "Extras", icon: "extension" }, { name: "You", icon: "person" }]
     readonly property var list: [
         // ---- Home
         { head: "Home", name: "Home", icon: "home", blurb: "", groups: [
@@ -93,7 +93,7 @@ QtObject {
                 { t: "choice", art: "edges", icon: "swap_horiz", label: "Edges", path: "bars.sidebars.edgeSide", opts: ["left", "right", "both"], def: "both" },
                 { t: "toggle", icon: "swipe", hint: "From the bottom for the apps", label: "Swipe in with a finger", path: "bars.sidebars.touchEdges", def: true } ] },
             { title: "What is in them", rows: [
-                { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: [{ v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }] },
+                { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: (Config.options?.bars?.extras?.phone?.on ? [{ v: "phone", l: "Phone" }] : []).concat([{ v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }]) },
                 { t: "flags", icon: "dock_to_left", label: "Right panel", path: "bars.sidebars.rightHidden", def: [], opts: [{ v: "timer", l: "Timer" }, { v: "calculator", l: "Calculator" }, { v: "converter", l: "Converter" }, { v: "notes", l: "Notes" }] } ] } ] },
         { head: "Panels", name: "Weather", icon: "partly_cloudy_day", blurb: "The panel under the clock", groups: [
             { title: "", rows: [
@@ -105,7 +105,6 @@ QtObject {
                 { t: "actions", icon: "content_paste", label: "History", acts: [{ text: "Open", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "barpopup", "open", "clipboard"] }] } ] } ] },
         { head: "Panels", name: "Tools", icon: "handyman", blurb: "", groups: [
             { title: "", rows: [
-                { t: "toggle", icon: "do_not_disturb_on", label: "Focus timer turns Do not disturb on", path: "bars.sidebars.focusDnd", def: true },
                 { t: "toggle", icon: "help", label: "Ask before closing important apps", path: "closeConfirm.enabled", def: false } ] } ] },
         { head: "Panels", name: "Desktop widgets", icon: "widgets", blurb: "", groups: [
             { title: "", rows: [
@@ -184,6 +183,25 @@ QtObject {
             { title: "", rows: [
                 { t: "flags", icon: "power_settings_new", label: "Buttons", path: "bars.power.hidden", def: [], opts: [{ v: "logout", l: "Log out" }, { v: "lock", l: "Lock" }, { v: "sleep", l: "Sleep" }, { v: "restart", l: "Restart" }, { v: "off", l: "Shut down" }] },
                 { t: "step", icon: "timer", label: "Hold a button for", path: "bars.power.hold", min: 300, max: 1500, by: 50, def: 650, unit: " ms" } ] } ] },
+        { head: "Lock and power", name: "Starting up", icon: "wb_twilight", blurb: "", groups: [
+            { title: "", rows: [ { t: "boot", icon: "wb_twilight", label: "Boot screens", hint: "Your wallpaper and the eclipse from the first second to the login. Asks for your password in a terminal" } ] } ] },
+        // ---- Extras: a group for each, its switch first
+        { head: "Extras", name: "Extras", icon: "extension", blurb: "Bigger things, each with its own switch", groups: [
+            { title: "Alt+Tab", rows: [
+                { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "slices", opts: [{ v: "slices", l: "Pictures" }, { v: "list", l: "List" }, { v: "none", l: "Nothing" }] } ] },
+            { title: "Focus", rows: [
+                { t: "toggle", icon: "self_improvement", label: "Focus", hint: "Quiet minutes, from the quick panel, the tools or the launcher. The clock shows how long is left", path: "bars.extras.focus.show", def: true },
+                { t: "step", icon: "timer", label: "Usual length", path: "bars.extras.focus.minutes", min: 5, max: 180, by: 5, def: 25, unit: " min" },
+                { t: "toggle", icon: "notifications_paused", label: "Messages wait", hint: "Urgent ones still come through", path: "bars.extras.focus.quiet", def: true },
+                { t: "toggle", icon: "wallpaper", label: "Dim the wallpaper", path: "bars.extras.focus.dim", def: true },
+                { t: "toggle", icon: "coffee", label: "Keep the screen on", path: "bars.extras.focus.awake", def: true },
+                { t: "toggle", icon: "bedtime", label: "Night light", path: "bars.extras.focus.night", def: false } ] },
+            { title: "Time of day", rows: [
+                { t: "toggle", icon: "routine", label: "Wallpaper by time of day", hint: "Changes at sunrise and sunset, with all colours. One you pick yourself stays until the next change", path: "bars.extras.day.on", def: false },
+                { t: "dayslots", icon: "imagesmode", label: "Pictures", hint: "A picture or a folder for each" } ] },
+            { title: "Phone", rows: [
+                { t: "toggle", icon: "smartphone", label: "Phone in the left panel", hint: "Battery, ring it, send files and the clipboard. Its messages show up like all others", path: "bars.extras.phone.on", def: false } ]
+                .concat(Config.options?.bars?.extras?.phone?.on ? [{ t: "phone", icon: "phonelink_setup", label: "Your phone" }] : []) } ] },
         // ---- You
         { head: "You", name: "Profile", icon: "person", blurb: "", groups: [
             { title: "", rows: [

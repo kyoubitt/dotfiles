@@ -29,6 +29,7 @@ Singleton {
         return root.thumbReady[h] ? "file://" + root.thumbDir + "/" + h + ".jpg" : ""
     }
     property bool loading: false
+    property bool ready: false             // favourites and history are read; saving before that would empty them
     property string sortMode: "colour"     // colour, name or newest
     readonly property var sortModes: ["colour", "name", "newest"]
     property string fixedKind: "random"    // random or one of `kinds`
@@ -111,6 +112,8 @@ Singleton {
                 root.fixedKind = d.kind ?? "random"
                 root.sortMode = d.sort ?? "colour"
             } catch (e) {}
+            root.ready = true
         }
+        onLoadFailed: root.ready = true
     }
 }

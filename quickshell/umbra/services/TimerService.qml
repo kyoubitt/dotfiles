@@ -9,62 +9,10 @@ import Quickshell.Io
 import QtQuick
 
 /**
- * Simple Pomodoro time manager.
+ * Countdown and stopwatch. Focus has its own service (Focus.qml).
  */
 Singleton {
     id: root
-
-    // Pomodoro config - use explicit properties to ensure reactivity
-    property int focusTime: 1500
-    property int breakTime: 300
-    property int longBreakTime: 900
-    property int cyclesBeforeLongBreak: 4
-
-    // Helper to sync all pomodoro values from Config
-    function _syncPomodoroConfig() {
-        root.focusTime = Config.options?.time?.pomodoro?.focus ?? 1500
-        root.breakTime = Config.options?.time?.pomodoro?.breakTime ?? 300
-        root.longBreakTime = Config.options?.time?.pomodoro?.longBreak ?? 900
-        root.cyclesBeforeLongBreak = Config.options?.time?.pomodoro?.cyclesBeforeLongBreak ?? 4
-    }
-
-    // Sync pomodoro config on ANY config change (reliable - survives object recreation after file reload)
-    Connections {
-        target: Config
-        function onConfigChanged() { root._syncPomodoroConfig() }
-        function onReadyChanged() {
-            if (Config.ready) root._syncPomodoroConfig()
-        }
-    }
-
-    Component.onCompleted: {
-        if (Config.ready) root._syncPomodoroConfig()
-    }
-
-    property bool pomodoroRunning: Persistent.states?.timer?.pomodoro?.running ?? false
-    property bool pomodoroPaused: Persistent.states?.timer?.pomodoro?.paused ?? false
-    property bool pomodoroBreak: Persistent.states?.timer?.pomodoro?.isBreak ?? false
-    property bool pomodoroLongBreak: pomodoroBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak)
-    property int pomodoroLapDuration: pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime
-    property int pomodoroSecondsLeft: pomodoroLapDuration
-    property int pomodoroCycle: Persistent.states?.timer?.pomodoro?.cycle ?? 0
-
-    // When focusTime changes and timer is not running, reset pomodoroSecondsLeft
-    onFocusTimeChanged: {
-        if (!pomodoroRunning && !pomodoroBreak) {
-            pomodoroSecondsLeft = focusTime
-        }
-    }
-    onBreakTimeChanged: {
-        if (!pomodoroRunning && pomodoroBreak && !pomodoroLongBreak) {
-            pomodoroSecondsLeft = breakTime
-        }
-    }
-    onLongBreakTimeChanged: {
-        if (!pomodoroRunning && pomodoroLongBreak) {
-            pomodoroSecondsLeft = longBreakTime
-        }
-    }
 
     property bool stopwatchRunning: Persistent.states?.timer?.stopwatch?.running ?? false
     property bool stopwatchPaused: Persistent.states?.timer?.stopwatch?.paused ?? false
@@ -94,7 +42,7 @@ Singleton {
         }
     }
 
-    function getCurrentTimeInSeconds() {  // Pomodoro uses Seconds
+    function getCurrentTimeInSeconds() {
         return Math.floor(Date.now() / 1000);
     }
 
@@ -102,76 +50,16 @@ Singleton {
         return Math.floor(Date.now() / 10);
     }
 
-    // Pomodoro
-    function refreshPomodoro() {
-        // Work <-> break ?
-        if (getCurrentTimeInSeconds() >= Persistent.states.timer.pomodoro.start + pomodoroLapDuration) {
-            // Reset counts
-            Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
-            Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
-
-            // Send notification
-            let notificationMessage;
-            if (Persistent.states.timer.pomodoro.isBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak)) {
-                notificationMessage = Translation.tr(`🌿 Long break: %1 minutes`).arg(Math.floor(longBreakTime / 60));
-            } else if (Persistent.states.timer.pomodoro.isBreak) {
-                notificationMessage = Translation.tr(`☕ Break: %1 minutes`).arg(Math.floor(breakTime / 60));
-            } else {
-                notificationMessage = Translation.tr(`🔴 Focus: %1 minutes`).arg(Math.floor(focusTime / 60));
-            }
-
-            Quickshell.execDetached(["/usr/bin/notify-send", "Pomodoro", notificationMessage, "-a", "Shell"]);
-            if (Config.options?.sounds?.pomodoro ?? false) {
-                Audio.playEvent("pomodoroDone")
-            }
-
-            if (!pomodoroBreak) {
-                Persistent.states.timer.pomodoro.cycle = (Persistent.states.timer.pomodoro.cycle + 1) % root.cyclesBeforeLongBreak;
-            }
-        }
-
-        pomodoroSecondsLeft = pomodoroLapDuration - (getCurrentTimeInSeconds() - Persistent.states.timer.pomodoro.start);
-    }
-
     function refreshSecondTimers(): void {
         if (!Persistent.ready) return;
-        if (root.pomodoroRunning && !root.pomodoroPaused) root.refreshPomodoro();
         if (root.countdownRunning && !root.countdownPaused) root.refreshCountdown();
     }
 
     SystemClock {
         precision: SystemClock.Seconds
-        enabled: Persistent.ready && ((root.pomodoroRunning && !root.pomodoroPaused)
-            || (root.countdownRunning && !root.countdownPaused))
+        enabled: Persistent.ready && root.countdownRunning && !root.countdownPaused
         // Let start/resume finish writing its timestamp before the first refresh.
         onDateChanged: Qt.callLater(root.refreshSecondTimers)
-    }
-
-    function togglePomodoro() {
-        if (pomodoroRunning) {
-            Persistent.states.timer.pomodoro.paused = !pomodoroPaused;
-            if (!pomodoroPaused) {
-                // Resuming - adjust start time
-                Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
-            }
-        } else {
-            Persistent.states.timer.pomodoro.running = true;
-            Persistent.states.timer.pomodoro.paused = false;
-            Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
-        }
-    }
-
-    function stopPomodoro() {
-        resetPomodoro();
-    }
-
-    function resetPomodoro() {
-        Persistent.states.timer.pomodoro.running = false;
-        Persistent.states.timer.pomodoro.paused = false;
-        Persistent.states.timer.pomodoro.isBreak = false;
-        Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
-        Persistent.states.timer.pomodoro.cycle = 0;
-        refreshPomodoro();
     }
 
     // Stopwatch

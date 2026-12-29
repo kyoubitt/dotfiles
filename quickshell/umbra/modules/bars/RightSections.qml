@@ -21,7 +21,7 @@ Column {
         AccordionSection {
             width: root.width
             name: "timer"; icon: "timer"; title: "Timer and focus"
-            summary: TimerService.pomodoroRunning ? "Focus session running" : (TimerService.countdownRunning ? "Running" : (TimerService.stopwatchRunning ? "Stopwatch running" : "Countdown, stopwatch, focus"))
+            summary: Focus.on ? "Focus, " + BarTools.clock(Focus.left) + " left" : (TimerService.countdownRunning ? "Running" : (TimerService.stopwatchRunning ? "Stopwatch running" : "Countdown, stopwatch, focus"))
             TimerSection { width: parent.width }
         }
     }

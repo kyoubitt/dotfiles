@@ -13,14 +13,13 @@ IrisWidgetFace {
     readonly property var timers: [
         {
             key: "focus",
-            glyph: TimerService.pomodoroBreak ? "coffee" : "target",
-            label: TimerService.pomodoroLongBreak ? Translation.tr("Long break")
-                : TimerService.pomodoroBreak ? Translation.tr("Break") : Translation.tr("Focus"),
-            value: root.widget.formatSeconds(TimerService.pomodoroSecondsLeft),
-            running: TimerService.pomodoroRunning,
-            paused: TimerService.pomodoroPaused,
-            progress: 1 - TimerService.pomodoroSecondsLeft / Math.max(1, TimerService.pomodoroLapDuration),
-            tint: TimerService.pomodoroBreak ? IrisStyle.identity.green : root.highlight
+            glyph: "target",
+            label: Translation.tr("Focus"),
+            value: root.widget.formatSeconds(Focus.left),
+            running: Focus.on,
+            paused: Focus.paused,
+            progress: 1 - Focus.level,
+            tint: root.highlight
         },
         {
             key: "stopwatch",
@@ -50,12 +49,12 @@ IrisWidgetFace {
     }
 
     function toggle(key: string): void {
-        if (key === "focus") TimerService.togglePomodoro()
+        if (key === "focus") { if (Focus.on) Focus.pause(); else Focus.start(Focus.usual) }
         else if (key === "stopwatch") TimerService.toggleStopwatch()
         else TimerService.toggleCountdown()
     }
     function reset(key: string): void {
-        if (key === "focus") TimerService.resetPomodoro()
+        if (key === "focus") Focus.stop()
         else if (key === "stopwatch") TimerService.stopwatchReset()
         else TimerService.resetCountdown()
     }

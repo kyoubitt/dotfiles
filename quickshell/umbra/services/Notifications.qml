@@ -347,7 +347,9 @@ Singleton {
             }
 
             // Popup
-            if (!root.popupInhibited) {
+            // while focusing the urgent ones come through, and so does the one that says you are done
+            const through = root.silent && ((Focus.on && notification.urgency === NotificationUrgency.Critical) || notification.appName === "Focus");
+            if (!root.popupInhibited || through) {
                 newNotifObject.popup = true;
                 // on screen at once; the grouping for the lists can wait for the timer
                 root.popupList = [...root.popupList.filter(n => n && n.popup), newNotifObject];

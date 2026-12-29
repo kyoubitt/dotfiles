@@ -68,6 +68,8 @@ Singleton {
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
 
+    readonly property bool applying: applyProc.running
+
     signal changed()
     signal folderChanged()
     signal thumbnailGenerated(directory: string)
@@ -93,7 +95,7 @@ Singleton {
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return
-        applyProc.command = ["bash", "-c", `'${Directories.wallpaperSwitchScriptPath}' --image '${path}' --mode '${darkMode ? "dark" : "light"}' > /tmp/switchwall-debug.log 2>&1`]
+        applyProc.command = ["bash", "-c", 'exec "$1" --image "$2" --mode "$3" > /tmp/switchwall-debug.log 2>&1', "_", Directories.wallpaperSwitchScriptPath, path, darkMode ? "dark" : "light"]
         applyProc.running = true
         root.changed()
     }

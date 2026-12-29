@@ -17,7 +17,6 @@ QtObject {
         { n: "Caffeine", w: "keep awake stay on sleep", i: "coffee", d: onOff(BarTools.caffeine), f: () => BarTools.toggleCaffeine() },
         { n: "Do not disturb", w: "mute messages notifications silent quiet dnd", i: "notifications_off", d: onOff(Notifications.silent), f: () => Notifications.toggleSilent() },
         { n: "Night light", w: "warm blue eyes", i: "bedtime", d: onOff(BarTools.nightLight), f: () => BarTools.toggleNightLight() },
-        { n: "Focus mode", w: "work quiet concentrate", i: "self_improvement", d: onOff(BarTools.focusMode), f: () => BarTools.toggleFocusMode() },
         { n: "Game mode", w: "gaming performance", i: "sports_esports", f: () => ipc("gamemode", "toggle") },
         { n: "System monitor", w: "cpu processor memory ram temperature graphics task manager processes", i: "monitoring", f: () => ipc("barpopup", "open", "sysmon") },
         { n: "Take a screenshot", w: "capture picture screen shot area window", i: "screenshot_region", f: () => ipc("screenshot", "region") },
@@ -41,7 +40,8 @@ QtObject {
         { n: "Arrange desktop widgets", w: "cards board", i: "widgets", f: () => ipc("widgetboard", "open") },
         { n: "Settings", w: "options preferences", i: "settings", f: () => ipc("settings", "open") },
         { n: "Restart the shell", w: "umbra reload bar stuck", i: "restart_alt", f: () => Quickshell.execDetached(["sh", "-c", "exec \"$HOME/.config/scripts/umbra\" restart"]) }
-    ]
+    ].concat(!Focus.offered ? [] : Focus.on ? [{ n: "Stop focusing", w: "focus mode work quiet end", i: "self_improvement", d: BarTools.clock(Focus.left) + " left", f: () => Focus.stop() }]
+        : [Focus.usual, 25, 50].filter((m, i, all) => all.indexOf(m) === i).map(m => ({ n: "Focus for " + m + " minutes", w: "focus mode work quiet concentrate timer pomodoro", i: "self_improvement", d: "Messages wait until you are done", f: () => Focus.start(m) })))
     // the launcher has to be out of the picture first
     readonly property Timer later: Timer { id: soon; interval: 350; onTriggered: root.ipc("screenshot", "video") }
 
