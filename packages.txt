@@ -47,6 +47,9 @@ dust                                what takes up space
 mission-center                      task manager
 minizip                             zip support for other programs
 hyprpicker                          picks a colour off the screen
+tesseract                           copies the text out of a screenshot
+tesseract-data-eng                  the same, for English
+zbar                                reads QR codes in a screenshot
 grim                                screenshots
 slurp                               choosing an area
 wf-recorder                         screen recording

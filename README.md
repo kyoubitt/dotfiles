@@ -23,7 +23,7 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 - **Workspaces and windows**: `Mod+Escape` shows every workspace as a card, with windows you can drag between them and a search. Alt+Tab shows the window you are going to large in the middle.
 - **Launcher** for apps, files, settings, sums and emoji.
 - **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
-- **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures; countdown, sound, pause, cutting and GIFs for videos.
+- **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures, copy the text in them, QR codes, pick a colour; countdown, sound, pause, cutting and GIFs for videos.
 - **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
 - **Extras**, each with its own switch: Focus (messages wait, the clock counts down), another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
 - **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse over your wallpaper.

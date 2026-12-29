@@ -24,6 +24,7 @@ Scope {
 
     property bool open: false
     property string mode: "region"     // region | window | screen
+    property bool words: false         // the text of the next picture is wanted, not the picture
     property bool video: false         // the bar is on Video: what is chosen gets recorded instead
     property string outName: ""
     property bool busy: false
@@ -46,7 +47,7 @@ Scope {
     // letting go of the mouse: done (copy and save) | copy | tools
     readonly property string release: root.shots.release ?? "done"
     readonly property bool quick: root.release !== "tools"
-    readonly property string letGo: root.release === "copy" ? "copy" : "save"
+    readonly property string letGo: words ? "copy" : root.release === "copy" ? "copy" : "save"
     // what Space and Enter do with the tools open
     readonly property string usual: Config.options?.bars?.shots?.action === "save" ? "save" : "copy"
     property int seq: 0
@@ -67,7 +68,7 @@ Scope {
         corner.hide()
         BarState.closeOverlays()                  // wallpaper picker, switcher: anything else that holds the keyboard
         if (!root.pendingRect) root.sel = Qt.rect(0, 0, 0, 0)
-        root.mode = mode; root.video = video
+        root.mode = mode; root.video = video; root.words = false
         if (mode === "window") root.lookAtWindows()
         root.outName = NiriService.currentOutput || Quickshell.screens[0].name
         // the window in use; with none in focus, the one last used on this workspace, or simply the first
@@ -83,6 +84,9 @@ Scope {
         grab.command = ["sh", "-c", (wait > 0 ? "sleep " + wait + "; " : "") + "grim " + (root.shots.shotPointer ? "-c " : "") + "-t ppm -o " + root.outName + " \"" + root.frozen + "\""]
         grab.running = true
     }
+    // a colour off the screen: hyprpicker copies it. The overlay has to be gone first
+    function pickColour(): void { root.cancel(); dropper.restart() }
+    Timer { id: dropper; interval: 200; onTriggered: Quickshell.execDetached(["hyprpicker", "-a", "-n"]) }
     function lookAtWindows(): void { WindowPreviewService.captureIds((NiriService.windows ?? []).map(w => w.id)) }
     function setMode(m: string): void {
         root.mode = m
@@ -253,7 +257,7 @@ Scope {
         // start or stop recording the whole screen
         function record(): void { BarTools.toggleRecording() }
         // the scripts say when a shot is ready
-        function done(path: string, saved: string): void { corner.show(path, saved === "yes") }
+        function done(path: string, saved: string): void { corner.show(path, saved === "yes"); if (root.words) { root.words = false; corner.read() } }
         // For scripts and fixed-area keybinds: take the area x, y, w, h straight away; action: copy or save.
         function area(x: int, y: int, w: int, h: int, action: string): void {
             if (root.open || root.busy) return
@@ -515,6 +519,8 @@ Scope {
                     else if (ctrl && event.key === Qt.Key_Z) marks.undo()
                     else if (ctrl && event.key === Qt.Key_Y) marks.redo()
                     else if (root.quick && !root.video && event.key === Qt.Key_3) { root.setMode("screen"); root.go() }
+                    else if (root.quick && !root.video && event.key === Qt.Key_T) root.words = !root.words
+                    else if (root.quick && !root.video && event.key === Qt.Key_C) root.pickColour()
                     else if (event.key === Qt.Key_1) root.setMode("region")
                     else if (event.key === Qt.Key_2) root.setMode("window")
                     else if (event.key === Qt.Key_3) root.setMode("screen")
@@ -649,6 +655,8 @@ Scope {
                         Named { icon: "select_window"; label: win.direct ? "" : "Window"; toggled: root.mode === "window"; onTapped: root.setMode("window") }
                         Named { icon: "desktop_windows"; label: win.direct ? "" : "Screen"; toggled: root.mode === "screen"; onTapped: { root.setMode("screen"); if (win.direct) root.go() } }
                         Gap {}
+                        Named { id: wordsBtn; visible: win.direct && !root.video; icon: "text_fields"; toggled: root.words; onTapped: root.words = !root.words; BarTip { text: "Copy the text instead  (T)"; external: wordsBtn.hovered } }
+                        ShotButton { height: 40; width: 40; visible: !root.video; icon: "colorize"; tip: win.direct ? "Pick a colour  (C)" : "Pick a colour"; onTapped: root.pickColour() }
                         Named { id: sndBtn; visible: root.video; icon: root.shots.sound ? "volume_up" : "volume_off"; label: "Sound"; toggled: root.shots.sound ?? true; onTapped: root.flip("sound"); BarTip { text: "What the speakers play  (A)"; external: sndBtn.hovered } }
                         Named { id: micBtn; visible: root.video; icon: root.shots.mic ? "mic" : "mic_off"; label: "Mic"; toggled: root.shots.mic ?? false; onTapped: root.flip("mic"); BarTip { text: "Your microphone  (M)"; external: micBtn.hovered } }
                         Named { id: ptrBtn; visible: root.video; icon: "arrow_selector_tool"; label: "Pointer"; toggled: root.shots.pointer ?? true; onTapped: root.flip("pointer"); BarTip { text: "Show the pointer in the video  (P)"; external: ptrBtn.hovered } }
@@ -669,7 +677,7 @@ Scope {
             BarText {
                 visible: root.mode === "region" && !root.hasRegion && mainBar.visible
                 x: Math.round((win.width - width) / 2); y: mainBar.y - 34
-                text: root.video ? "Drag over what to record, or press Record for the whole screen" : win.direct ? "Drag a box, or click a window. Enter takes everything" : "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
+                text: root.words && !root.video ? "Drag over the text" : root.video ? "Drag over what to record, or press Record for the whole screen" : win.direct ? "Drag a box, or click a window. Enter takes everything" : "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
             }
         }
     }

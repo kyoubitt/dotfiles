@@ -33,14 +33,16 @@ Singleton {
         if (!inhibit) _startSwayidleDelayed.start()
     }
 
-    function _stopSwayidle() {
-        Quickshell.execDetached(["/usr/bin/pkill", "-x", "swayidle"])
-    }
+    function _stopSwayidle() { watcher.running = false }
+
+    // Our own child, so that only this one is ever stopped: another session has its own. It goes when the shell goes,
+    // also when that crashes.
+    Process { id: watcher }
 
     function _startSwayidle() {
         if (inhibit) return
 
-        const cmd = ["/usr/bin/swayidle", "-w"]
+        const cmd = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "/usr/bin/swayidle", "-w"]
         const lockBeforeSleep = Config.options?.idle?.lockBeforeSleep !== false
         // Native WlSessionLock+PAM lock screen (modules/lockScreen/LockScreen.qml)
         // is the only lock screen now - gtklock has been removed.
@@ -73,8 +75,8 @@ Singleton {
             cmd.push("before-sleep", lockCommand + "Now")
         }
 
-        console.log("[Idle] Starting swayidle")
-        Quickshell.execDetached(cmd)
+        watcher.command = cmd
+        watcher.running = true
     }
 
     Timer {
@@ -98,5 +100,4 @@ Singleton {
         }
     }
 
-    Component.onDestruction: _stopSwayidle()
 }
