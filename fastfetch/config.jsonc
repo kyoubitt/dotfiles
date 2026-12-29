@@ -9,19 +9,23 @@
     },
     "display": {
         "separator": "",
-        "color": { "keys": "blue" },
         "key": { "width": 8 },
-        "size": { "maxPrefix": "GB", "ndigits": 1 }
+        "size": { "maxPrefix": "GB", "ndigits": 1, "binaryPrefix": "jedec" },
+        // the memory number and its bar: green, yellow when it fills up, red when it is nearly full
+        "percent": { "type": ["num", "bar", "num-color"], "ndigits": 0, "color": { "green": "green", "yellow": "yellow", "red": "red" } },
+        "bar": { "char": { "elapsed": "■", "total": "□" }, "border": { "left": "", "right": "" }, "width": 10 }
     },
     "modules": [
-        "break", "break", "break",
+        "break", "break",
         { "type": "title", "color": { "user": "blue", "at": "white", "host": "white" } },
         "break",
-        { "type": "os", "key": "os", "format": "{name}" },
-        { "type": "wm", "key": "wm", "format": "{pretty-name} + umbra" },
-        { "type": "packages", "key": "pkgs", "format": "{all}" },
-        { "type": "memory", "key": "ram", "format": "{used} of {total}" },
-        { "type": "uptime", "key": "up" },
-        "break"
+        { "type": "os", "key": "os", "keyColor": "red", "format": "{name}" },
+        { "type": "wm", "key": "wm", "keyColor": "yellow", "format": "{pretty-name}" },
+        { "type": "custom", "key": "shell", "keyColor": "green", "format": "umbra" },
+        { "type": "packages", "key": "pkgs", "keyColor": "cyan", "format": "{all}" },
+        { "type": "memory", "key": "ram", "keyColor": "blue", "format": "{percentage-bar} {percentage}  {used} of {total}", "percent": { "green": 50, "yellow": 80 } },
+        { "type": "uptime", "key": "up", "keyColor": "magenta" },
+        "break",
+        { "type": "colors", "symbol": "circle", "block": { "range": [0, 7] } }
     ]
 }

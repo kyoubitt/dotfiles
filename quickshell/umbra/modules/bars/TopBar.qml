@@ -153,6 +153,7 @@ Scope {
                     id: row
                     x: tab.side === "left" ? 6 : tab.side === "right" ? tab.width - width - 6 : Math.round((tab.width - width) / 2)
                     Loader { active: tab.side === "right" && BarTools.recording; visible: active; sourceComponent: BarBlock { blockId: "rec"; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow } }
+                    Loader { active: tab.side === "right" && BarState.capsOn; visible: active; sourceComponent: BarBlock { blockId: "caps"; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow } }
                     Repeater {
                         model: win.layout[tab.side]
                         delegate: BarBlock { required property string modelData; blockId: modelData; barHeight: win.barHeight; screen: win.modelData; revealed: win.shown; glow: glow; alone: win.layout[tab.side].length === 1 }

@@ -94,7 +94,7 @@ Item {
 
     Loader {
         id: body
-        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, clip: cClip, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat, rec: cRec })[root.kind] ?? null
+        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, clip: cClip, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat, rec: cRec, caps: cCaps })[root.kind] ?? null
     }
 
     Component {
@@ -260,16 +260,61 @@ Item {
             onAlternate: Notifications.toggleSilent()
         }
     }
-    // a red dot and the time while the screen is being recorded; a click stops it
+    // Caps Lock is on: a small key with an A
+    Component {
+        id: cCaps
+        Status {
+            tip: "Caps Lock is on"
+            art: Component { Rectangle { width: 18; height: 18; radius: 5; color: BarStyle.accent; BarText { anchors.centerIn: parent; text: "A"; font.pixelSize: 12; font.weight: Font.Bold; color: BarStyle.onAccent } } }
+        }
+    }
+    // while the screen is being recorded: a red dot, the time, how loud it is, pause and stop
     Component {
         id: cRec
-        Status {
-            label: BarTools.clock(BarTools.recordSeconds); tip: "Stop recording"
-            art: Component { Rectangle {
-                width: 10; height: 10; radius: 5; color: BarStyle.danger
-                SequentialAnimation on opacity { running: BarTools.recording; loops: Animation.Infinite; NumberAnimation { to: 0.6; duration: 900; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine } }
-            } }
-            onTapped: BarTools.stopRecording()
+        Item {
+            id: rec
+            readonly property bool held: BarTools.recordPhase === "paused"
+            readonly property bool saving: BarTools.recordPhase === "saving"
+            readonly property bool heard: (BarTools.recordWant.computer || BarTools.recordWant.mic) ?? false
+            implicitWidth: pill.width + 10; height: root.barHeight
+            component Small: Item {
+                id: sm
+                property string icon
+                property string tip
+                property color tone: root.ink
+                signal tapped()
+                width: 26; height: 28
+                Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: 12; color: sma.containsMouse ? BarStyle.cardHigh : "transparent"; Behavior on color { ColorAnimation { duration: BarStyle.motionFast } } }
+                BarIcon { anchors.centerIn: parent; name: sm.icon; size: 18; fill: 1; color: sm.tone }
+                MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sm.tapped() }
+                BarTip { text: sm.tip; external: sma.containsMouse }
+            }
+            Rectangle {
+                id: pill
+                anchors.centerIn: parent
+                width: line.width + 14; height: 28; radius: 14
+                color: Qt.alpha(BarStyle.danger, rec.held ? 0.08 : 0.18)
+                Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+                Row {
+                    id: line
+                    x: 10; height: parent.height; spacing: 7
+                    Rectangle {
+                        width: 9; height: 9; radius: 4.5; anchors.verticalCenter: parent.verticalCenter
+                        color: rec.held ? BarStyle.faint : BarStyle.danger
+                        SequentialAnimation on opacity { running: BarTools.recordPhase === "on"; loops: Animation.Infinite; NumberAnimation { to: 0.45; duration: 900; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine } }
+                    }
+                    BarText { anchors.verticalCenter: parent.verticalCenter; text: rec.saving ? "Saving" : BarTools.clock(BarTools.recordSeconds); font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); color: rec.held ? root.inkSoft : root.ink }
+                    Loader {
+                        active: rec.heard && !rec.saving; visible: active; anchors.verticalCenter: parent.verticalCenter
+                        sourceComponent: SoundLevel { on: BarTools.recordPhase === "on"; computer: BarTools.recordWant.computer ?? false; mic: BarTools.recordWant.mic ?? false }
+                    }
+                    Row {
+                        visible: !rec.saving
+                        Small { icon: rec.held ? "play_arrow" : "pause"; tip: rec.held ? "Go on" : "Pause"; onTapped: BarTools.pauseRecording() }
+                        Small { icon: "stop"; tip: "Stop and save"; tone: BarStyle.danger; onTapped: BarTools.stopRecording() }
+                    }
+                }
+            }
         }
     }
     Component {

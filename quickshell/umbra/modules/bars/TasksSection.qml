@@ -8,7 +8,6 @@ Column {
     spacing: 4
     readonly property var items: { Todo.list; return Todo.list }
 
-    BarText { visible: root.items.length === 0; text: "Nothing to do"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
     Repeater {
         model: root.items
         delegate: Item {

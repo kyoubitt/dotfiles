@@ -24,6 +24,7 @@ Scope {
 
     property bool open: false
     property string mode: "region"     // region | window | screen
+    property bool video: false         // the bar is on Video: what is chosen gets recorded instead
     property int delay: 0              // seconds before the screen is frozen
     property bool cursor: false
     property string outName: ""
@@ -53,8 +54,9 @@ Scope {
     readonly property bool ready: root.mode === "window" ? root.windowId >= 0 : true
     readonly property var screenObj: Quickshell.screens.find(s => s.name === root.outName) ?? Quickshell.screens[0]
 
-    function begin(mode: string): void {
-        if (root.open || root.busy) { if (root.open) root.setMode(mode); return }
+    function begin(mode: string, video = false): void {
+        if (root.open || root.busy) { if (root.open) { root.video = video; root.setMode(mode) } return }
+        if (video && BarTools.recordPhase !== "idle") return
         if (GlobalStates.screenLocked) return
         BarState.closeAll()
         // The launcher holds the keyboard exclusively; with it open the overlay never sees Space.
@@ -63,7 +65,7 @@ Scope {
         corner.hide()
         BarState.closeOverlays()                  // wallpaper picker, switcher: anything else that holds the keyboard
         if (!root.pendingRect) root.sel = Qt.rect(0, 0, 0, 0)
-        root.mode = mode
+        root.mode = mode; root.video = video
         if (mode === "window") root.lookAtWindows()
         root.outName = NiriService.currentOutput || Quickshell.screens[0].name
         // the window in use; with none in focus, the one last used on this workspace, or simply the first
@@ -99,7 +101,7 @@ Scope {
         const keep = root.sel, wait = root.delay
         root.cancel()
         root.countdown = wait
-        root.begin(root.mode)
+        root.begin(root.mode, root.video)
         root.sel = keep
         root.delay = 0
     }
@@ -122,18 +124,28 @@ Scope {
     }
 
     // Record what is chosen: the area, the window or the screen. The overlay has to be gone first.
-    readonly property bool sound: Config.options?.bars?.shots?.sound ?? true
-    function flipSound(): void { Config.setNestedValue("bars.shots.sound", !root.sound) }
+    readonly property var shots: Config.options?.bars?.shots ?? ({})
+    function flip(key: string): void { Config.setNestedValue("bars.shots." + key, !root.shots[key]) }
+    function setVideo(on: bool): void {
+        if (on && BarTools.recordPhase !== "idle") return
+        root.video = on
+        if (on && root.scene) root.scene.setTool("select")
+    }
     function record(): void {
-        if (!root.ready || root.busy || root.exporting) return
-        const o = root.screenObj
-        later.mode = root.mode === "window" ? "window" : root.mode === "region" && root.hasRegion ? "area" : "screen"
-        later.target = later.mode === "window" ? String(root.windowId) : later.mode === "screen" ? root.outName
-            : Math.round(o.x + root.selX) + "," + Math.round(o.y + root.selY) + " " + Math.round(root.selW) + "x" + Math.round(root.selH)
+        if (!root.ready || root.busy || root.exporting || BarTools.recordPhase !== "idle") return
+        const o = root.screenObj, area = root.mode === "region" && root.hasRegion
+        const even = v => Math.round(v) - Math.round(v) % 2                 // the video format wants even sizes
+        const box = area ? { x: Math.round(root.selX), y: Math.round(root.selY), width: even(root.selW), height: even(root.selH) } : null
+        const mode = root.mode === "window" ? "window" : area ? "area" : "screen"
+        later.args = [mode, mode === "window" ? String(root.windowId) : mode === "screen" ? root.outName : (o.x + box.x) + "," + (o.y + box.y) + " " + box.width + "x" + box.height, root.outName, box]
         root.cancel()
         later.restart()
     }
-    Timer { id: later; property string mode; property string target; interval: 200; onTriggered: BarTools.record(mode, target) }
+    Timer { id: later; property var args: []; interval: 200; onTriggered: BarTools.record(...args) }
+    RecordOverlay {}
+    RecordCard { id: taped }
+    Connections { target: BarTools; function onRecorded(file, ok, why) { taped.show(file, ok, why) } }
+    function go(): void { if (root.video) root.record(); else root.run(root.usual) }        // Space, Enter, a click on a window
 
     // Every script below starts with this: the folder exists, and a step that fails says so.
     readonly property string prelude: "set -o pipefail; fail() { notify-send -a Screenshot -u critical 'Screenshot failed' \"$1\"; }; mkdir -p \"" + root.shotsDir + "\"; "
@@ -238,6 +250,11 @@ Scope {
         function region(): void { root.begin("region") }
         function window(): void { root.begin("window") }
         function screen(): void { root.begin("screen") }
+        // the same bar, on its Video half
+        function video(): void { root.begin("region", true) }
+        function pause(): void { BarTools.pauseRecording() }
+        // the card of a finished video again
+        function clip(path: string): void { taped.show(path, true, "") }
         function cancel(): void { root.cancel() }
         function edit(path: string): void { editor.edit(path) }
         function last(): void { root.editLast() }
@@ -463,7 +480,7 @@ Scope {
                             Rectangle { width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: "transparent"; border.width: one.picked ? 3 : 0; border.color: BarStyle.accent }
                             BarText { y: parent.height - 26; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: one.picked ? "white" : "#ccffffff"; text: one.modelData.title || one.modelData.app_id || "Window" }
                             HoverHandler { onHoveredChanged: if (hovered) root.windowId = one.modelData.id }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.windowId = one.modelData.id; root.run(root.usual) } }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.windowId = one.modelData.id; root.go() } }
                         }
                     }
                 }
@@ -488,22 +505,24 @@ Scope {
                         if (area.pressed) area.spaceDown = true
                         else if (!keys.spaceFired && (!event.isAutoRepeat || Date.now() - keys.openedAt > 250)) {
                             keys.spaceFired = true
-                            root.run(root.usual)
+                            root.go()
                         }
                     }
                     else if (event.key === Qt.Key_Escape) root.cancel()
-                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.run(root.usual)
-                    else if (ctrl && event.key === Qt.Key_S) root.run("save")
-                    else if (ctrl && event.key === Qt.Key_C) root.run("copy")
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.go()
+                    else if (ctrl && event.key === Qt.Key_S) { if (!root.video) root.run("save") }
+                    else if (ctrl && event.key === Qt.Key_C) { if (!root.video) root.run("copy") }
                     else if (ctrl && event.key === Qt.Key_Z) marks.undo()
                     else if (ctrl && event.key === Qt.Key_Y) marks.redo()
                     else if (event.key === Qt.Key_1) root.setMode("region")
                     else if (event.key === Qt.Key_2) root.setMode("window")
                     else if (event.key === Qt.Key_3) root.setMode("screen")
-                    else if (event.key === Qt.Key_D) root.cycleDelay()
-                    else if (event.key === Qt.Key_P) root.togglePointer()
-                    else if (event.key === Qt.Key_V) root.record()
-                    else if (event.key === Qt.Key_A) root.flipSound()
+                    else if (event.key === Qt.Key_V) root.setVideo(!root.video)
+                    else if (root.video && event.key === Qt.Key_P) root.flip("pointer")
+                    else if (root.video && event.key === Qt.Key_A) root.flip("sound")
+                    else if (root.video && event.key === Qt.Key_M) root.flip("mic")
+                    else if (!root.video && event.key === Qt.Key_D) root.cycleDelay()
+                    else if (!root.video && event.key === Qt.Key_P) root.togglePointer()
                     else if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
                         const dx = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0, dy = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
                         if (root.mode === "window") winList.step(dx + dy * winList.across)
@@ -514,7 +533,7 @@ Scope {
                                 : Qt.rect(Math.max(0, Math.min(win.width - q.width, q.x + dx * by)), Math.max(0, Math.min(win.height - q.height, q.y + dy * by)), q.width, q.height)
                         }
                     }
-                    else if (root.mode === "window") return
+                    else if (root.mode === "window" || root.video) return
                     else if (event.key === Qt.Key_S ) marks.tool = "select"
                     else if (event.key === Qt.Key_B) marks.tool = "brush"
                     else if (event.key === Qt.Key_I) marks.tool = "line"
@@ -534,7 +553,7 @@ Scope {
             // ---- One slim row under the selection: pen, copy, save. The pen opens the drawing tools.
             GlassPane {
                 id: dock
-                visible: win.cut && area.kind === ""
+                visible: win.cut && !root.video && area.kind === ""
                 width: bar.implicitWidth + 12
                 height: bar.implicitHeight + 12
                 radius: BarStyle.radiusMedium
@@ -559,7 +578,6 @@ Scope {
                         AnnotationTools { visible: win.annotating; ann: marks }
                         ShotButton { icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
                         ShotButton { icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
-                        ShotButton { icon: "videocam"; tip: "Record it  (V)"; onTapped: root.record() }
                         ShotButton { icon: "close"; tip: "Cancel  (Esc)"; onTapped: root.cancel() }
                     }
                     AnnotationStyle { visible: win.annotating; ann: marks }
@@ -569,7 +587,7 @@ Scope {
             // ---- The bar: there from the start, out of the way while you drag
             GlassPane {
                 id: mainBar
-                readonly property bool on: area.kind === "" && !(win.cut && dock.y + dock.height > y - 8 && dock.x < x + width && dock.x + dock.width > x)
+                readonly property bool on: area.kind === "" && !(dock.visible && dock.y + dock.height > y - 8 && dock.x < x + width && dock.x + dock.width > x)
                 width: mainCol.width + 16; height: mainCol.height + 16
                 radius: BarStyle.radiusLarge; color: Qt.alpha(BarStyle.surface, 0.94)
                 x: Math.round((win.width - width) / 2); y: win.height - height - 28 + (1 - opacity) * 20
@@ -589,25 +607,62 @@ Scope {
                         BarText { visible: nb.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: nb.label; color: nb.ink; font.weight: Font.DemiBold }
                     }
                 }
+                component Half: Item {
+                    id: half
+                    property string icon
+                    property string label
+                    property bool on: false
+                    readonly property color ink: on ? BarStyle.onAccent : halfHov.hovered ? BarStyle.text : BarStyle.subtext
+                    signal tapped()
+                    width: halfRow.width + 26; height: 34
+                    Row {
+                        id: halfRow
+                        anchors.centerIn: parent; spacing: 7
+                        BarIcon { anchors.verticalCenter: parent.verticalCenter; name: half.icon; size: 19; fill: half.on ? 1 : 0; color: half.ink }
+                        BarText { anchors.verticalCenter: parent.verticalCenter; text: half.label; font.weight: Font.DemiBold; color: half.ink }
+                    }
+                    HoverHandler { id: halfHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: half.tapped() }
+                }
                 Column {
                     id: mainCol
                     x: 8; y: 8; spacing: 6
                     Row {
                         spacing: 2
+                        // the two halves
+                        Rectangle {
+                            width: halves.width + 6; height: 40; radius: BarStyle.radiusMedium; color: BarStyle.card
+                            Rectangle {
+                                readonly property Item on: root.video ? vidHalf : picHalf
+                                x: 3 + on.x; y: 3; width: on.width; height: 34; radius: BarStyle.radiusMedium - 3; color: BarStyle.accent
+                                Behavior on x { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
+                                Behavior on width { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
+                            }
+                            Row {
+                                id: halves
+                                x: 3; y: 3
+                                Half { id: picHalf; icon: "photo_camera"; label: "Photo"; on: !root.video; onTapped: root.setVideo(false) }
+                                Half { id: vidHalf; opacity: BarTools.recordPhase === "idle" ? 1 : 0.4; icon: "videocam"; label: BarTools.recordPhase === "idle" ? "Video" : "Recording"; on: root.video; onTapped: root.setVideo(true) }
+                            }
+                        }
+                        Gap {}
                         Named { icon: "screenshot_region"; label: "Area"; toggled: root.mode === "region"; onTapped: root.setMode("region") }
                         Named { icon: "select_window"; label: "Window"; toggled: root.mode === "window"; onTapped: root.setMode("window") }
                         Named { icon: "desktop_windows"; label: "Screen"; toggled: root.mode === "screen"; onTapped: root.setMode("screen") }
                         Gap {}
-                        Named { id: timerBtn; icon: "timer"; label: root.delay > 0 ? root.delay + " s" : ""; onTapped: root.cycleDelay(); BarTip { text: "Take it again after 3, 5 or 10 seconds  (D)"; external: timerBtn.hovered } }
-                        Named { id: pointerBtn; icon: "arrow_selector_tool"; toggled: root.cursor; onTapped: root.togglePointer(); BarTip { text: "Take it again with the pointer  (P)"; external: pointerBtn.hovered } }
+                        Named { id: timerBtn; visible: !root.video; icon: "timer"; label: root.delay > 0 ? root.delay + " s" : ""; onTapped: root.cycleDelay(); BarTip { text: "Take it again after 3, 5 or 10 seconds  (D)"; external: timerBtn.hovered } }
+                        Named { id: pointerBtn; visible: !root.video; icon: "arrow_selector_tool"; toggled: root.cursor; onTapped: root.togglePointer(); BarTip { text: "Take it again with the pointer  (P)"; external: pointerBtn.hovered } }
+                        Named { id: sndBtn; visible: root.video; icon: root.shots.sound ? "volume_up" : "volume_off"; label: "Sound"; toggled: root.shots.sound ?? true; onTapped: root.flip("sound"); BarTip { text: "What the speakers play  (A)"; external: sndBtn.hovered } }
+                        Named { id: micBtn; visible: root.video; icon: root.shots.mic ? "mic" : "mic_off"; label: "Mic"; toggled: root.shots.mic ?? false; onTapped: root.flip("mic"); BarTip { text: "Your microphone  (M)"; external: micBtn.hovered } }
+                        Named { id: ptrBtn; visible: root.video; icon: "arrow_selector_tool"; label: "Pointer"; toggled: root.shots.pointer ?? true; onTapped: root.flip("pointer"); BarTip { text: "Show the pointer in the video  (P)"; external: ptrBtn.hovered } }
                         Gap {}
-                        Named { id: recBtn; icon: "videocam"; label: "Record"; onTapped: root.record(); BarTip { text: "Record it as a video  (V)"; external: recBtn.hovered } }
-                        Named { id: soundBtn; icon: root.sound ? "volume_up" : "volume_off"; onTapped: root.flipSound(); BarTip { text: root.sound ? "The video gets the sound  (A)" : "The video is silent  (A)"; external: soundBtn.hovered } }
-                        Gap {}
-                        ShotButton { height: 40; width: 40; visible: win.whole; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
-                        ShotButton { height: 40; width: 40; visible: root.mode === "window"; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }
-                        ShotButton { height: 40; width: 40; icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
-                        ShotButton { height: 40; width: 40; icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
+                        ShotButton { height: 40; width: 40; visible: win.whole && !root.video; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
+                        ShotButton { height: 40; width: 40; visible: root.mode === "window" && !root.video; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }
+                        ShotButton { height: 40; width: 40; visible: !root.video; icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
+                        ShotButton { height: 40; width: 40; visible: !root.video; icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
+                        BarButton { visible: root.video; tone: "filled"; radius: BarStyle.radiusMedium; width: recBig.width + 56; height: 40; onTapped: root.record()
+                            Rectangle { x: 16; width: 11; height: 11; radius: 5.5; anchors.verticalCenter: parent.verticalCenter; color: parent.parent.ink }
+                            BarText { id: recBig; x: 37; anchors.verticalCenter: parent.verticalCenter; text: "Record"; font.weight: Font.DemiBold; color: parent.parent.ink } }
                         ShotButton { height: 40; width: 40; icon: "close"; tip: "Cancel  (Esc)"; onTapped: root.cancel() }
                     }
                     AnnotationTools { visible: win.whole && win.annotating; ann: marks }
@@ -617,7 +672,7 @@ Scope {
             BarText {
                 visible: root.mode === "region" && !root.hasRegion && mainBar.visible
                 x: Math.round((win.width - width) / 2); y: mainBar.y - 34
-                text: "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
+                text: root.video ? "Drag over what to record, or press Record for the whole screen" : "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
             }
         }
     }

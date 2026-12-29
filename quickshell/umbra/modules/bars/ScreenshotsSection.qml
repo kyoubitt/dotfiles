@@ -3,7 +3,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 
-// The latest screenshots from the screenshots folder. Click opens one, the pencil edits it in the screenshot editor.
+// The latest screenshots and recordings. A click opens one; the pencil draws on a picture, the scissors bring back the
+// card of a video.
 Column {
     id: root
 
@@ -17,11 +18,11 @@ Column {
 
     Process {
         id: lister
-        command: ["sh", "-c", "ls -t \"$1\"/*.png 2>/dev/null | head -6", "sh", root.dir]
-        stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(l => l.length > 0) }
+        command: ["bash", "-c", "shopt -s nullglob; f=(\"$1\"/*.png \"$2\"/*.mp4); (( ${#f[@]} )) || exit 0; ls -t -- \"${f[@]}\" | head -6 | while IFS= read -r p; do case $p in *.mp4) t=$(\"$3\" thumb \"$p\" 2>/dev/null) || t=; l=$(ffprobe -v error -show_entries format=duration -of csv=p=0 \"$p\" 2>/dev/null); printf '%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"${l%.*}\";; *) printf '%s\\t%s\\t\\n' \"$p\" \"$p\";; esac; done",
+            "sh", root.dir, BarTools.recordDir, Quickshell.shellPath("scripts/clip.sh")]
+        stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(l => l.length > 0).map(l => { const c = l.split("\t"); return { file: c[0], pic: c[1] ?? "", len: c[2] ?? "", video: c[0].endsWith(".mp4") } }) }
     }
 
-    BarText { visible: root.files.length === 0; text: "No screenshots yet"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
 
     Grid {
         columns: 3
@@ -30,27 +31,37 @@ Column {
             model: root.files
             delegate: ClippingRectangle {
                 id: cell
-                required property string modelData
+                required property var modelData
                 width: Math.floor((root.width - 16) / 3); height: Math.round(width * 0.64)
                 radius: 12
                 color: BarStyle.cardHigh
                 Image {
                     anchors.fill: parent
-                    source: "file://" + cell.modelData
+                    source: cell.modelData.pic === "" ? "" : "file://" + cell.modelData.pic
                     sourceSize.width: 240
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
                 }
                 Rectangle { anchors.fill: parent; color: "black"; opacity: cellHover.hovered ? 0.25 : 0; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100) } } }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["xdg-open", cell.modelData]) }
+                Rectangle {
+                    visible: cell.modelData.video
+                    x: 6; y: parent.height - height - 6; width: badge.width + 12; height: 20; radius: 10; color: "#a6000000"
+                    Row {
+                        id: badge
+                        anchors.centerIn: parent; spacing: 2
+                        BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "play_arrow"; size: 14; fill: 1; color: "white" }
+                        BarText { anchors.verticalCenter: parent.verticalCenter; text: BarTools.clock(Number(cell.modelData.len) || 0); font.pixelSize: BarStyle.px(11); color: "white" }
+                    }
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["xdg-open", cell.modelData.file]) }
                 Rectangle {
                     visible: cellHover.hovered || editArea.containsMouse
                     x: parent.width - width - 6; y: 6
                     width: 26; height: 26; radius: BarStyle.radiusSmall
                     color: editArea.containsMouse ? BarStyle.accent : BarStyle.surface
-                    BarIcon { anchors.centerIn: parent; name: "draw"; size: 15; color: editArea.containsMouse ? BarStyle.onAccent : BarStyle.text }
-                    MouseArea { id: editArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "screenshot", "edit", cell.modelData]) }
+                    BarIcon { anchors.centerIn: parent; name: cell.modelData.video ? "content_cut" : "draw"; size: 15; color: editArea.containsMouse ? BarStyle.onAccent : BarStyle.text }
+                    MouseArea { id: editArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "screenshot", cell.modelData.video ? "clip" : "edit", cell.modelData.file]) }
                 }
                 HoverHandler { id: cellHover }
             }

@@ -25,6 +25,7 @@ Singleton {
     // The last thing used here was a finger; and whether this computer has a touchscreen at all (a direct input device).
     property bool deskTyping: false      // the pointer is on a desktop card you can type in
     property bool touch: false
+    property bool capsOn: false          // Caps Lock, as its light says (Osd looks)
     // the volume pill and the dock share the bottom edge: the dock makes room, unless it is in use
     property bool pillLow: false
     property bool pillRaised: false     // the pill stands on the dock, where the names of the apps would be

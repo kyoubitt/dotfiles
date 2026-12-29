@@ -91,7 +91,10 @@ QtObject {
             { title: "", rows: [
                 { t: "toggle", icon: "side_navigation", hint: "Rest the pointer on the edge", label: "Open from the screen edge", path: "bars.sidebars.edgeHover", def: true },
                 { t: "choice", art: "edges", icon: "swap_horiz", label: "Edges", path: "bars.sidebars.edgeSide", opts: ["left", "right", "both"], def: "both" },
-                { t: "toggle", icon: "swipe", hint: "From the bottom for the apps", label: "Swipe in with a finger", path: "bars.sidebars.touchEdges", def: true } ] } ] },
+                { t: "toggle", icon: "swipe", hint: "From the bottom for the apps", label: "Swipe in with a finger", path: "bars.sidebars.touchEdges", def: true } ] },
+            { title: "What is in them", rows: [
+                { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: [{ v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }] },
+                { t: "flags", icon: "dock_to_left", label: "Right panel", path: "bars.sidebars.rightHidden", def: [], opts: [{ v: "timer", l: "Timer" }, { v: "calculator", l: "Calculator" }, { v: "converter", l: "Converter" }, { v: "notes", l: "Notes" }] } ] } ] },
         { head: "Panels", name: "Weather", icon: "partly_cloudy_day", blurb: "The panel under the clock", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "calendar_month", label: "Calendar beside it", path: "bars.today.calendar", def: false },
@@ -121,7 +124,13 @@ QtObject {
                 { t: "choice", icon: "screenshot_region", label: "Space and Enter", path: "bars.shots.action", def: "copy", opts: [{ v: "copy", l: "Copy" }, { v: "save", l: "Save and copy" }] },
                 { t: "text", icon: "folder", label: "Screenshot folder", path: "bars.shots.folder", def: "", ghost: "Pictures/Screenshots" } ] },
             { title: "Recording", rows: [
-                { t: "toggle", icon: "volume_up", hint: "What the speakers play, not the microphone", label: "Record the sound too", path: "bars.shots.sound", def: true } ] } ] },
+                { t: "toggle", icon: "volume_up", hint: "What the speakers play", label: "Record the sound", path: "bars.shots.sound", def: true },
+                { t: "toggle", icon: "mic", label: "Record the microphone", path: "bars.shots.mic", def: false },
+                { t: "toggle", icon: "arrow_selector_tool", label: "Show the pointer", path: "bars.shots.pointer", def: true },
+                { t: "toggle", icon: "timer_3_alt_1", label: "Count down before it starts", path: "bars.shots.countdown", def: true },
+                { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "best", l: "Best" }] },
+                { t: "choice", icon: "speed", label: "Frames per second", hint: "60 is smoother and keeps the processor busier", path: "bars.shots.fps", def: 30, opts: [{ v: 24, l: "24" }, { v: 30, l: "30" }, { v: 60, l: "60" }] },
+                { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ] } ] },
         { head: "Apps", name: "Equaliser", icon: "equalizer", blurb: "The curve itself is in the music panel", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "equalizer", label: "Equaliser", path: "bars.eq.on", def: false },

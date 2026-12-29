@@ -1,9 +1,12 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Quickshell.Bluetooth
+import Quickshell.Services.UPower
 import qs
 import qs.services
 
-// The switches of the left panel: Wi-Fi and Bluetooth with their name and a way into their panel, three round ones below.
+// The switches of the left panel: Wi-Fi and Bluetooth with their name and a way into their panel, eight round ones below.
 Column {
     id: root
     spacing: 14
@@ -44,7 +47,7 @@ Column {
         property bool on: false
         signal tapped()
         signal more()
-        width: Math.floor(root.width / 3); height: 78
+        width: Math.floor(root.width / 4); height: 74
         BarButton {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 52; height: 52; radius: 26; toggled: rd.on
@@ -72,10 +75,29 @@ Column {
             onMore: root.details("bt")
         }
     }
-    Row {
+    Grid {
+        columns: 4; rowSpacing: 12
         Round { icon: Notifications.silent ? "notifications_off" : "notifications"; title: Notifications.silent ? "Muted" : "Messages"; on: Notifications.silent; onTapped: Notifications.toggleSilent(); onMore: BarState.settingsPage("Alerts") }
         Round { icon: "bedtime"; title: "Night light"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
+        Round { icon: "coffee"; title: "Stay awake"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
         // steps through the three looks
         Round { readonly property var now: BarStyle.looks.find(k => k.v === BarStyle.glassStyle); icon: now.i; title: now.l; onTapped: BarStyle.nextLook(); onMore: { BarState.closeAll(); BarState.settingsPage("look") } }
+        Round { icon: BarTools.recording ? "stop_circle" : "videocam"; title: BarTools.recording ? BarTools.clock(BarTools.recordSeconds) : "Record"; on: BarTools.recording
+            onTapped: { if (BarTools.recordPhase !== "idle") BarTools.stopRecording(); else { BarState.closeAll(); away.go = () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "screenshot", "video"]); away.restart() } }
+            onMore: { BarState.closeAll(); BarState.settingsPage("Screen capture") } }
+        Round { icon: "colorize"; title: "Pick colour"; onTapped: { BarState.closeAll(); away.go = () => Quickshell.execDetached(["hyprpicker", "-a", "-n"]); away.restart() } }
+        // power mode: saver, balanced and, where the laptop has it, fast
+        Round {
+            id: mode
+            readonly property var ways: [{ p: PowerProfile.PowerSaver, v: "power-saver", t: "Saver", i: "eco" }, { p: PowerProfile.Balanced, v: "balanced", t: "Balanced", i: "balance" }].concat(PowerProfiles.hasPerformanceProfile ? [{ p: PowerProfile.Performance, v: "performance", t: "Fast", i: "speed" }] : [])
+            readonly property int at: Math.max(0, ways.findIndex(w => w.p === PowerProfiles.profile))
+            icon: ways[at].i; title: ways[at].t; on: ways[at].v !== "balanced"
+            onTapped: { const to = ways[(at + 1) % ways.length]; PowerProfiles.profile = to.p; setter.command = ["powerprofilesctl", "set", to.v]; setter.running = true }
+            onMore: root.details("battery")
+            Process { id: setter }
+        }
+        Round { icon: "self_improvement"; title: "Focus"; on: BarTools.focusMode; onTapped: BarTools.toggleFocusMode() }
     }
+    // what needs the panel out of the picture first; it belongs to the shell, so it runs although the panel is closing
+    Timer { id: away; property var go: null; interval: 320; onTriggered: { if (go) go(); go = null } }
 }

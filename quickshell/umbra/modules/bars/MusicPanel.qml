@@ -122,39 +122,51 @@ Item {
         Column {
             visible: root.page === "eq"; width: parent.width; spacing: 14
             BarText { visible: Equaliser.failed; width: parent.width; wrapMode: Text.Wrap; color: BarStyle.danger; text: "The equaliser could not start. It needs PipeWire with pipewire-audio installed." }
-            EqCurve { width: parent.width; live: root.visible && root.page === "eq" && NowPlaying.isPlaying }
-            Flow {
-                width: parent.width; spacing: 6
-                Repeater { model: Equaliser.presets; delegate: Chip { required property var modelData; pad: 8; text: modelData.t; on: Equaliser.on && Equaliser.preset === modelData.t; onTapped: Equaliser.use(modelData.b) } }
+            EqSliders { id: sliders; width: parent.width; live: root.visible && root.page === "eq" && NowPlaying.isPlaying }
+            // two rows of the same size
+            Grid {
+                id: sets
+                width: parent.width; columns: 4; spacing: 8
+                Repeater { model: Equaliser.presets; delegate: Chip { required property var modelData; width: Math.floor((sets.width - 24) / 4); height: 38; radius: 19; text: modelData.t; on: Equaliser.on && Equaliser.preset === modelData.t; onTapped: { Equaliser.use(modelData.b); sliders.strike() } } }
             }
-            Item {
-                width: parent.width; height: 34; opacity: Equaliser.on ? 1 : 0.45; enabled: Equaliser.on
-                BarText { id: lb; anchors.verticalCenter: parent.verticalCenter; text: "Left"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+            // left and right
+            Rectangle {
+                width: parent.width; height: 92; radius: BarStyle.radiusLarge; color: BarStyle.card
+                opacity: Equaliser.on ? 1 : 0.6
+                Behavior on opacity { NumberAnimation { duration: BarStyle.motionNormal } }
+                BarText { x: 16; y: 12; text: "Left" ; color: BarStyle.subtext }
+                BarText { anchors { right: parent.right; rightMargin: 16 } y: 12; text: "Right"; color: BarStyle.subtext }
+                BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 12; text: bal.v === 0 ? "Centred" : Math.abs(bal.v) + "% " + (bal.v < 0 ? "L" : "R"); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                 Item {
                     id: bal
-                    anchors { left: lb.right; right: rb.left; leftMargin: 12; rightMargin: 12 } height: parent.height
+                    x: 26; y: 38; width: parent.width - 52; height: 44
                     property int held: Equaliser.balance
                     readonly property int v: bm.pressed ? held : Equaliser.balance
-                    readonly property real knob: width * (v + 100) / 200
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: BarStyle.cardHigh }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: Math.min(parent.width / 2, bal.knob); width: Math.abs(bal.knob - parent.width / 2); height: 6; radius: 3; color: BarStyle.accent }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bal.knob - 8; width: 16; height: 16; radius: 8; color: BarStyle.accent }
+                    property real knob: width * (v + 100) / 200
+                    Behavior on knob { enabled: !bm.pressed; NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
+                    Rectangle { x: -10; anchors.verticalCenter: parent.verticalCenter; width: parent.width + 20; height: 20; radius: 10; color: BarStyle.cardHigh }
+                    Repeater { model: 9; Rectangle { required property int index; x: bal.width * index / 8 - 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: index === 4 ? 12 : 6; radius: 1; color: Qt.alpha(BarStyle.text, index === 4 ? 0.5 : 0.22) } }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: Math.min(parent.width / 2, bal.knob); width: Math.abs(bal.knob - parent.width / 2); height: 20; color: BarStyle.accent }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bal.knob - width / 2; width: bm.pressed ? 32 : 28; height: width; radius: width / 2; color: "#ffffff"; Behavior on width { NumberAnimation { duration: BarStyle.motionFast } } }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     MouseArea {
                         id: bm
-                        anchors { fill: parent; leftMargin: -8; rightMargin: -8 } preventStealing: true
+                        anchors { fill: parent; leftMargin: -14; rightMargin: -14 } preventStealing: true
                         // the middle holds on a little, it is where most people want it
-                        function put(x: real): void { const n = Math.round(Math.max(-100, Math.min(100, (x - 8) / bal.width * 200 - 100))); bal.held = Math.abs(n) < 7 ? 0 : n; Equaliser.set("balance", bal.held) }
+                        function put(x: real): void { const n = Math.round(Math.max(-100, Math.min(100, (x - 14) / bal.width * 200 - 100))); bal.held = Math.abs(n) < 7 ? 0 : n; Equaliser.set("balance", bal.held); if (!Equaliser.on) Equaliser.set("on", true) }
                         onPressed: m => put(m.x); onPositionChanged: m => { if (pressed) put(m.x) }
+                        onDoubleClicked: Equaliser.set("balance", 0)
+                        onWheel: w => { const n = Math.max(-100, Math.min(100, Equaliser.balance + (w.angleDelta.y > 0 ? 5 : -5))); Equaliser.set("balance", n) }
                     }
                 }
-                BarText { id: rb; anchors { right: opts.left; rightMargin: 16; verticalCenter: parent.verticalCenter } text: "Right"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
-                Row {
-                    id: opts
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 6
-                    Chip { text: "Mono"; on: Equaliser.mono; onTapped: Equaliser.set("mono", !Equaliser.mono) }
-                    Chip { text: "Swap sides"; on: Equaliser.swap; onTapped: Equaliser.set("swap", !Equaliser.swap) }
-                }
+            }
+            Row {
+                id: opts
+                width: parent.width; spacing: 8
+                readonly property real each: Math.floor((width - 16) / 3)
+                Chip { width: opts.each; height: 38; radius: 19; text: "Mono"; on: Equaliser.mono; onTapped: Equaliser.set("mono", !Equaliser.mono) }
+                Chip { width: opts.each; height: 38; radius: 19; text: "Swap sides"; on: Equaliser.swap; onTapped: Equaliser.set("swap", !Equaliser.swap) }
+                Chip { width: opts.each; height: 38; radius: 19; text: "Lightning"; on: Equaliser.kept?.lightning ?? true; onTapped: { Equaliser.set("lightning", !(Equaliser.kept?.lightning ?? true)); sliders.strike() } }
             }
         }
         Item {

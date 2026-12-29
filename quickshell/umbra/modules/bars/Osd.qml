@@ -73,6 +73,7 @@ Scope {
                 const now = line.trim()
                 const was = root.locks
                 root.locks = now
+                if (was !== now) BarState.capsOn = now.length > 1 && now[0] !== "0"
                 if (was === "" || was === now || now.length < 2) return
                 if (was[0] !== now[0]) root.show("keyboard_capslock", "Caps Lock", -1, now[0] !== "0" ? "Caps Lock on" : "Caps Lock off")
             }
@@ -88,7 +89,7 @@ Scope {
             if (kind === "volume") root.show("volume_up", "Volume", isNaN(p) ? 0.5 : p, (isNaN(p) ? 50 : Math.round(p * 100)) + "%")
             else if (kind === "brightness") root.show("brightness_6", "Brightness", isNaN(p) ? 0.5 : p, (isNaN(p) ? 50 : Math.round(p * 100)) + "%")
             else if (kind === "mic") root.show("mic_off", "Microphone", -1, "Microphone muted")
-            else if (kind === "caps") root.show("keyboard_capslock", "Caps Lock", -1, "Caps Lock on")
+            else if (kind === "caps") { BarState.capsOn = percent !== "0"; root.show("keyboard_capslock", "Caps Lock", -1, percent !== "0" ? "Caps Lock on" : "Caps Lock off") }
             else if (kind === "layout") root.show("keyboard", "Layout", -1, "English (US)")
             else if (kind === "media") root.show("play_arrow", "Media", -1, "Playing")
             root.warm = wasWarm
@@ -175,8 +176,18 @@ Scope {
                     }
 
                     // Text only.
-                    BarIcon { visible: !pill.bar; x: 20; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 20; fill: 1 }
-                    BarText { id: line; visible: !pill.bar; x: 48; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.weight: Font.DemiBold }
+                    // Caps Lock: a key with an A that lights up
+                    Rectangle {
+                        id: key
+                        readonly property bool caps: root.label === "Caps Lock"
+                        visible: !pill.bar && caps
+                        x: 14; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; radius: 9
+                        color: BarState.capsOn ? BarStyle.accent : BarStyle.cardHigh
+                        Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+                        BarText { anchors.centerIn: parent; text: BarState.capsOn ? "A" : "a"; font.pixelSize: 17; font.weight: Font.Bold; color: BarState.capsOn ? BarStyle.onAccent : BarStyle.subtext }
+                    }
+                    BarIcon { visible: !pill.bar && !key.caps; x: 20; anchors.verticalCenter: parent.verticalCenter; name: root.icon; size: 20; fill: 1 }
+                    BarText { id: line; visible: !pill.bar; x: key.caps ? 56 : 48; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.weight: Font.DemiBold }
                 }
             }
         }

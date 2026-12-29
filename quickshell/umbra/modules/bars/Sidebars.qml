@@ -8,9 +8,9 @@ import qs
 import qs.services
 import qs.modules.common
 
-// Two slide-in panels. Left: switches, volume and brightness, the latest screenshots, tasks. What the bar has a panel for
+// Two slide-in panels. Left: switches, volume and brightness, the computer, wallpapers, the latest screenshots, tasks. What the bar has a panel for
 // (clock, song, battery, clipboard, messages) is not repeated. Right: timer, calculator, converter, notes, translator.
-// Each is as tall as what is in it.
+// Each is as tall as what is in it and sits in the middle of its edge.
 // Open from the bar buttons or with `ipc call sidebars toggle left|right`: that pins the panel
 // (click outside or Escape closes it). Resting the pointer on a screen edge only peeks: no click
 // catcher, the panel leaves with the pointer, and touching anything inside pins it.
@@ -19,7 +19,7 @@ Scope {
 
     readonly property var options: Config.options?.bars?.sidebars ?? ({})
     // The movable sections under the fixed part of the quick panel, in the saved order.
-    readonly property var leftNames: ["shots", "tasks"]
+    readonly property var leftNames: ["computer", "walls", "shots", "tasks"]
     readonly property var leftOrder: {
         const saved = Config.options?.bars?.sidebars?.leftOrder ?? []
         return saved.filter(n => root.leftNames.includes(n)).concat(root.leftNames.filter(n => !saved.includes(n)))
@@ -111,10 +111,24 @@ Scope {
                 clip: true
                 // Grows out of the screen edge, between the bar's corner tab and the bottom.
                 width: Math.round(fullWidth * p)
-                y: BarStyle.barHeight + 2 * BarStyle.flare + 4
-                readonly property real room: win.height - y - BarStyle.flare - 6
+                // In the middle of its edge. While the pointer is on it, a section that opens or closes leaves the top where it
+                // is (only moving up when there is no room left below), so the header under the pointer stays there.
+                readonly property real first: BarStyle.barHeight + 2 * BarStyle.flare + 4
+                readonly property real last: win.height - BarStyle.flare - 6
+                readonly property real room: last - first
+                readonly property real goal: Math.round(Math.min(room, wants))
+                readonly property real middle: Math.round(Math.max(first, Math.min(last - goal, (win.height - goal) / 2)))
+                readonly property bool still: win.on && p > 0.9 && (panelHover.hovered || holdHover.hovered)
+                property real top0: middle
+                function place(): void { top0 = still ? Math.max(first, Math.min(top0, last - goal)) : middle }
+                onGoalChanged: place()
+                onMiddleChanged: place()
+                onStillChanged: if (!still) later.restart(); else later.stop()
+                Timer { id: later; interval: 350; onTriggered: panel.place() }
+                y: top0
+                Behavior on y { enabled: win.on && panel.p > 0.9; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
                 readonly property real wants: win.tab === "translate" ? room : flick.y + column.implicitHeight + 20
-                height: Math.round(Math.min(room, wants))
+                height: goal
                 Behavior on height { enabled: win.on && panel.p > 0.9; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
                 x: win.onRight ? screenW - width : 0
                 MouseArea { anchors.fill: parent }
@@ -196,9 +210,10 @@ Scope {
                                 id: cShots
                                 AccordionSection {
                                     width: stack.width
-                                    name: "shots"; icon: "screenshot_region"; title: "Screenshots"
-                                    summary: "Latest shots"
-                                    ScreenshotsSection { width: parent.width }
+                                    name: "shots"; icon: "screenshot_region"; title: "Screenshots and videos"
+                                    empty: shotsBody.files.length === 0
+                                    summary: empty ? "Nothing yet" : "The latest " + shotsBody.files.length
+                                    ScreenshotsSection { id: shotsBody; width: parent.width }
                                 }
                             }
                             Component {
@@ -206,8 +221,27 @@ Scope {
                                 AccordionSection {
                                     width: stack.width
                                     name: "tasks"; icon: "checklist"; title: "Tasks"
-                                    summary: Todo.list.filter(t => !t.done).length + " to do"
+                                    readonly property int todo: Todo.list.filter(t => !t.done).length
+                                    summary: todo === 0 ? "Nothing to do" : todo + " to do"
                                     TasksSection { width: parent.width }
+                                }
+                            }
+                            Component {
+                                id: cComputer
+                                AccordionSection {
+                                    width: stack.width
+                                    name: "computer"; icon: "monitoring"; title: "Computer"
+                                    summary: "Processor, memory, heat, disk"
+                                    ComputerSection { width: parent.width; watching: win.on && !win.onRight && parent.parent.expanded }
+                                }
+                            }
+                            Component {
+                                id: cWalls
+                                AccordionSection {
+                                    width: stack.width
+                                    name: "walls"; icon: "wallpaper"; title: "Wallpapers"
+                                    summary: "One tap changes the colours too"
+                                    WallpaperSection { width: parent.width; watching: win.on && !win.onRight && parent.parent.expanded }
                                 }
                             }
                             SectionStack {
@@ -215,7 +249,8 @@ Scope {
                                 width: parent.width
                                 names: root.leftNames
                                 order: root.leftOrder
-                                comps: ({ shots: cShots, tasks: cTasks })
+                                hidden: Config.options?.bars?.sidebars?.leftHidden ?? []
+                                comps: ({ computer: cComputer, walls: cWalls, shots: cShots, tasks: cTasks })
                                 onMoved: list => Config.options.bars.sidebars.leftOrder = list
                             }
                         }

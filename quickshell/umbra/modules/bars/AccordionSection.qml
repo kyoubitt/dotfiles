@@ -12,10 +12,12 @@ Rectangle {
     property string summary: ""
     // Folded to the header while sections are being dragged.
     property bool collapsed: false
+    // nothing in it: the header says so and does not open
+    property bool empty: false
     default property alias body: bodyHolder.data
     readonly property var expandedList: Config.options?.bars?.sidebars?.expanded ?? []
     readonly property bool open: expandedList.includes(name)
-    readonly property bool expanded: open && !collapsed
+    readonly property bool expanded: open && !collapsed && !empty
     readonly property int headHeight: 52
 
     // The body's own implicit height, not its bounding box: that one depends on this item's size. A body that only sets
@@ -40,22 +42,23 @@ Rectangle {
         id: header
         tone: "plain"
         width: parent.width; height: root.headHeight; radius: root.radius
-        onTapped: root.toggle()
+        onTapped: if (!root.empty) root.toggle()
         Rectangle {
             id: tile
             x: 12; anchors.verticalCenter: parent.verticalCenter
             width: 32; height: 32; radius: BarStyle.radiusSmall
-            color: root.open ? BarStyle.accent : BarStyle.cardHigh
+            color: root.open && !root.empty ? BarStyle.accent : BarStyle.cardHigh
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            BarIcon { anchors.centerIn: parent; name: root.icon; size: 18; fill: 1; color: root.open ? BarStyle.onAccent : BarStyle.subtext }
+            BarIcon { anchors.centerIn: parent; name: root.icon; size: 18; fill: 1; color: root.open && !root.empty ? BarStyle.onAccent : BarStyle.subtext }
         }
         Column {
             x: tile.x + tile.width + 14; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 70
             BarText { text: root.title; font.weight: Font.Bold; width: parent.width; elide: Text.ElideRight }
-            BarText { visible: !root.open && root.summary.length > 0; text: root.summary; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
+            BarText { visible: (!root.open || root.empty) && root.summary.length > 0; text: root.summary; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext; width: parent.width; elide: Text.ElideRight }
         }
         BarIcon {
+            visible: !root.empty
             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
             name: "expand_more"; size: 20; color: BarStyle.subtext
             rotation: root.open ? 180 : 0

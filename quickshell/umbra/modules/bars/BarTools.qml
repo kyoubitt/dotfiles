@@ -19,39 +19,78 @@ Singleton {
         const home = Quickshell.env("HOME"), f = String(Config.options?.bars?.shots?.folder ?? "").replace(/["'`$\\\n]/g, "").trim().replace(/\/+$/, "")
         return f === "" ? home + "/Pictures/Screenshots" : f.startsWith("/") ? f : home + "/" + f.replace(/^~\/?/, "")
     }
+    // idle, counting (3 2 1), on, paused, saving
+    property string recordPhase: "idle"
+    readonly property bool recording: ["on", "paused", "saving"].includes(recordPhase)
     property int recordPid: 0
-    readonly property bool recording: recordPid > 0
+    property int recordSeconds: 0
+    property var recordWant: ({})               // what is being recorded: mode, target, box (on its screen), output, computer, mic
+    readonly property var shots: Config.options?.bars?.shots ?? ({})
     readonly property bool caffeine: inhibit.running
     readonly property bool nightLight: Hyprsunset.active
-    property int recordSeconds: 0
-    // recordings go where OBS saves its own (read from the OBS profile), so they all land in one folder
-    property string recordDir: Quickshell.env("HOME") + "/Videos/Recordings"
+    // recordings go where OBS saves its own (read from the OBS profile), so they all land in one folder,
+    // unless Settings > Screen capture names another
+    property string obsDir: ""
+    readonly property string recordDir: {
+        const home = Quickshell.env("HOME"), f = String(root.shots.videoFolder ?? "").replace(/["'`$\\\n]/g, "").trim().replace(/\/+$/, "")
+        return f === "" ? root.obsDir || home + "/Videos/Recordings" : f.startsWith("/") ? f : home + "/" + f.replace(/^~\/?/, "")
+    }
     Process {
         running: true
         command: ["sh", "-c", "grep -h '^RecFilePath=' \"$HOME\"/.config/obs-studio/basic/profiles/*/basic.ini 2>/dev/null | head -1 | cut -d= -f2-"]
-        stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t.length > 0) root.recordDir = t } }
+        stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t.length > 0) root.obsDir = t } }
     }
 
-    // mode: screen, area ("x,y WxH") or window (its id). scripts/record.py does the work on its own, so a video goes on
-    // when the shell restarts; the file it leaves in the runtime folder says that it is running.
-    readonly property string recordState: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/umbra-record.json"
-    function record(mode: string, target: string): void {
-        if (root.recording) return
+    // mode: screen, area ("x,y WxH") or window (its id); box is the area on its own screen. scripts/record.py does the work
+    // by itself, so a video goes on when the shell restarts; the file it leaves in the runtime folder says how it is doing.
+    readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string recordState: runDir + "/umbra-record.json"
+    signal recorded(string file, bool ok, string why)
+    function record(mode: string, target: string, output: string, box: var): void {
+        if (root.recordPhase !== "idle") return
+        const o = Quickshell.screens.find(s => s.name === output) ?? Quickshell.screens[0]
+        root.recordWant = { mode: mode, target: target, output: o.name, ox: o.x, oy: o.y, scale: o.devicePixelRatio || 1, box: box ?? null,
+            computer: root.shots.sound ?? true, mic: root.shots.mic ?? false, pointer: root.shots.pointer ?? true, fps: root.shots.fps ?? 30, quality: root.shots.quality ?? "good" }
+        root.recordPhase = "counting"                    // RecordOverlay counts down and calls recordNow
+        if (!(root.shots.countdown ?? true)) root.recordNow()
+    }
+    function recordNow(): void {
+        if (root.recordPhase !== "counting") return
+        root.recordPhase = "starting"
         const file = root.recordDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".mp4"
         root.recordSeconds = 0
-        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, mode, target, Config.options?.bars?.shots?.sound ?? true ? "yes" : "no"])
-        recordLook.quick = 12
+        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, JSON.stringify(root.recordWant)])
+        recordLook.quick = 24
     }
-    function stopRecording(): void { if (root.recordPid > 0) Quickshell.execDetached(["kill", "-INT", String(root.recordPid)]); recordLook.quick = 12 }
-    function toggleRecording(): void { if (root.recording) root.stopRecording(); else root.record("screen", NiriService.currentOutput || Quickshell.screens[0].name) }
+    function recordCancel(): void { if (root.recordPhase === "counting") root.recordPhase = "idle" }
+    function tellRecorder(what: string): void { if (root.recordPid > 0) Quickshell.execDetached(["kill", what, String(root.recordPid)]); recordLook.quick = 12 }
+    function pauseRecording(): void { if (root.recordPhase === "on" || root.recordPhase === "paused") root.tellRecorder("-USR1") }
+    function stopRecording(): void { if (root.recordPhase === "counting") root.recordCancel(); else if (root.recordPhase !== "saving") root.tellRecorder("-INT") }
+    function toggleRecording(): void { if (root.recordPhase !== "idle") root.stopRecording(); else { const o = NiriService.currentOutput || Quickshell.screens[0].name; root.record("screen", o, o, null) } }
     FileView {
         id: recordFileView
         path: root.recordState; printErrors: false; blockLoading: false
-        onLoaded: { try { const s = JSON.parse(text()); root.recordPid = s.pid; root.recordSeconds = Math.max(0, Math.floor(Date.now() / 1000 - s.since)) } catch (e) {} }
-        onLoadFailed: root.recordPid = 0
+        onLoaded: { try {
+            const s = JSON.parse(text())
+            root.recordPid = s.pid
+            root.recordSeconds = Math.max(0, Math.floor((s.before ?? 0) + (s.since > 0 ? Date.now() / 1000 - s.since : 0)))
+            if (!root.recording && root.recordPhase !== "starting") root.recordWant = { mode: s.mode, target: s.target, computer: s.computer, mic: s.mic, box: null }      // the shell was restarted meanwhile
+            root.recordPhase = s.state ?? "on"
+        } catch (e) {} }
+        onLoadFailed: {
+            root.recordPid = 0
+            if (root.recording || (root.recordPhase === "starting" && recordLook.quick === 0)) { root.recordPhase = "idle"; lastView.reload() }
+        }
     }
-    // a few quick looks after starting or stopping, then once a second while it runs
-    Timer { id: recordLook; property int quick: 0; interval: quick > 0 ? 250 : 1000; repeat: true; running: quick > 0 || root.recording; onTriggered: { if (quick > 0) quick--; recordFileView.reload() } }
+    // how the last one ended, for the card; one that ended while the shell was away still counts for a moment
+    property double lastSeen: Date.now() / 1000 - 20
+    FileView {
+        id: lastView
+        path: root.runDir + "/umbra-record-last.json"; printErrors: false
+        onLoaded: { try { const s = JSON.parse(text()); if (s.at > root.lastSeen) { root.lastSeen = s.at; root.recorded(s.file, s.ok, s.why) } } catch (e) {} }
+    }
+    // a few quick looks after starting or stopping, then twice a second while it runs
+    Timer { id: recordLook; property int quick: 2; interval: quick > 0 ? 200 : 500; repeat: true; running: quick > 0 || root.recording; onTriggered: { if (quick > 0) quick--; recordFileView.reload() } }
     // Do not disturb while a focus lap runs; undone after, but only if this turned it on.
     property bool focusSilenced: false
     readonly property bool focusing: TimerService.pomodoroRunning && !TimerService.pomodoroPaused && !TimerService.pomodoroBreak

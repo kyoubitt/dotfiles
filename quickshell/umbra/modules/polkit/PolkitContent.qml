@@ -90,7 +90,7 @@ Item {
                 color: BarStyle.cardHigh
                 border.width: 2; border.color: root.wrong ? BarStyle.danger : field.activeFocus ? BarStyle.accent : "transparent"
                 Behavior on border.color { ColorAnimation { duration: BarStyle.motionFast } }
-                BarIcon { id: lead; x: 18; anchors.verticalCenter: parent.verticalCenter; name: "lock"; size: 18; fill: 1; color: BarStyle.subtext }
+                BarIcon { id: lead; x: 18; anchors.verticalCenter: parent.verticalCenter; name: BarState.capsOn ? "keyboard_capslock" : "lock"; size: 18; fill: 1; color: BarState.capsOn ? BarStyle.accent : BarStyle.subtext }
                 TextInput {
                     id: field
                     anchors { fill: parent; leftMargin: 48; rightMargin: 56 }
@@ -117,7 +117,7 @@ Item {
             Item {
                 width: parent.width; height: note.text === "" ? 16 : note.height + 20
                 BarText { id: note; anchors.centerIn: parent; width: parent.width - 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                    text: root.wrong ? "That password is not right. Try again." : root.hint
+                    text: (root.wrong ? "That password is not right. Try again." : root.hint) + (BarState.capsOn ? (root.wrong || root.hint ? " " : "") + "Caps Lock is on." : "")
                     color: root.wrong || (root.flow?.supplementaryIsError ?? false) ? BarStyle.danger : BarStyle.subtext }
             }
 

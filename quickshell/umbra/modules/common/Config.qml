@@ -289,6 +289,7 @@ Singleton {
                     property bool title: true
                 }
                 property JsonObject eq: JsonObject {       // the equaliser in the music panel
+                    property bool lightning: true       // from slider to slider when a preset is picked
                     property bool on: false
                     property list<real> bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]   // dB, 31 Hz to 16 kHz
                     property int balance: 0                // -100 left, 100 right
@@ -312,7 +313,14 @@ Singleton {
                 property JsonObject shots: JsonObject {
                     property string action: "copy"         // what Space and Enter do: copy, save
                     property string folder: ""             // empty: Pictures/Screenshots
-                    property bool sound: true              // recordings: with what the speakers play
+                    // recordings
+                    property bool sound: true              // with what the speakers play
+                    property bool mic: false               // with the microphone
+                    property bool pointer: true
+                    property int fps: 30                   // 24, 30, 60
+                    property string quality: "good"        // small, good, best
+                    property bool countdown: true
+                    property string videoFolder: ""        // empty: where OBS saves, or Videos/Recordings
                 }
                 property JsonObject today: JsonObject {
                     property bool calendar: false          // the month and its events, beside the weather
@@ -361,6 +369,7 @@ Singleton {
                     property list<string> rightOrder: []
                     property list<string> leftOrder: []
                     property list<string> rightHidden: []
+                    property list<string> leftHidden: []
                     // A focus (pomodoro) lap turns do not disturb on, and off again after.
                     property bool focusDnd: true
                 }

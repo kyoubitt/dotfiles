@@ -21,7 +21,7 @@ QtObject {
         { n: "Game mode", w: "gaming performance", i: "sports_esports", f: () => ipc("gamemode", "toggle") },
         { n: "System monitor", w: "cpu processor memory ram temperature graphics task manager processes", i: "monitoring", f: () => ipc("barpopup", "open", "sysmon") },
         { n: "Take a screenshot", w: "capture picture screen shot area window", i: "screenshot_region", f: () => ipc("screenshot", "region") },
-        { n: BarTools.recording ? "Stop recording" : "Record the screen", w: "video capture recording stop", i: "videocam", d: BarTools.recording ? BarTools.clock(BarTools.recordSeconds) : "For an area or a window, use Record in the screenshot bar", f: () => soon.start() },
+        { n: BarTools.recordPhase !== "idle" ? "Stop recording" : "Record a video", w: "screen capture recording stop area window", i: "videocam", d: BarTools.recording ? BarTools.clock(BarTools.recordSeconds) : "An area, a window or the whole screen", f: () => { if (BarTools.recordPhase !== "idle") BarTools.stopRecording(); else soon.restart() } },
         { n: "Draw on the last screenshot", w: "edit annotate", i: "edit", f: () => ipc("screenshot", "last") },
         { n: "Clipboard history", w: "copy paste copied", i: "content_paste", f: () => ipc("barpopup", "open", "clipboard") },
         { n: "Messages", w: "notifications alerts", i: "notifications", f: () => ipc("barpopup", "open", "notifications") },
@@ -43,7 +43,7 @@ QtObject {
         { n: "Restart the shell", w: "umbra reload bar stuck", i: "restart_alt", f: () => Quickshell.execDetached(["sh", "-c", "exec \"$HOME/.config/scripts/umbra\" restart"]) }
     ]
     // the launcher has to be out of the picture first
-    readonly property Timer later: Timer { id: soon; interval: 350; onTriggered: BarTools.toggleRecording() }
+    readonly property Timer later: Timer { id: soon; interval: 350; onTriggered: root.ipc("screenshot", "video") }
 
     // every word has to start a word of the name or of the other words
     function find(q: string): var {
