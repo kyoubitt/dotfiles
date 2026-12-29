@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.bars
 import qs.modules.sessionScreen
+import qs.modules.bars.ilya as Ilya
 
 // The button in the corner of the locked screen, after ilyamiro's (serpantinum, AGPL-3.0). It opens upwards; each line
 // fills with liquid while it is held and acts when full.
@@ -53,7 +54,9 @@ Item {
                     }
                     BarIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: line.modelData.i; size: 22; fill: 1; color: line.level > 0.15 ? BarStyle.onAccent : line.modelData.k === "off" ? BarStyle.danger : BarStyle.text }
                     BarText { x: 52; anchors.verticalCenter: parent.verticalCenter; text: line.told ? "Keep holding" : line.modelData.t; font.weight: Font.DemiBold; color: line.level > 0.5 ? BarStyle.onAccent : BarStyle.text }
-                    HoldLogic { id: hold; anchors.fill: parent; weight: line.modelData.w; base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)
+                    HoldLogic { id: hold; onHoldingChanged: if (holding && !fired) Ilya.Sounds.charge(fillSeconds); else Ilya.Sounds.chargeEnd()
+                        onFiredChanged: if (fired) { Ilya.Sounds.chargeEnd(); Ilya.Sounds.power("full") }
+                        anchors.fill: parent; weight: line.modelData.w; base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)
                         onTapped: { line.told = true; untell.restart() } onActivated: { root.run(line.modelData.k); again.restart() } }
                     Timer { id: untell; interval: 1500; onTriggered: line.told = false }
                     Timer { id: again; interval: 600; onTriggered: hold.reset() }

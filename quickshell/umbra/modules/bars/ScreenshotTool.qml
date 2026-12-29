@@ -9,6 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.bars.ilya as Ilya
 
 // Screenshots as quick as grim and slurp: the screen freezes, you drag a box, and letting go copies and saves it. A click takes
 // the window under it, Enter the whole screen. Afterwards the shot waits in the corner for a moment (ShotCard): click it to draw
@@ -134,6 +135,7 @@ Scope {
     }
     Timer { id: later; property var args: []; interval: 200; onTriggered: BarTools.record(...args) }
     RecordOverlay {}
+    RecordPill {}
     RecordCard { id: taped }
     Connections { target: BarTools; function onRecorded(file, ok, why) { taped.show(file, ok, why) } }
     function go(): void { if (root.video) root.record(); else root.run(root.quick ? root.letGo : root.usual) }        // Space, Enter, a click on a window
@@ -144,6 +146,7 @@ Scope {
     // action: copy | save | edit (edit is for window shots: they open in the editor window)
     function run(action: string): void {
         if (!root.ready || root.busy || root.exporting) return
+        Ilya.Sounds.shot("shutter")
         const ts = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss")
         const savePath = root.shotsDir + "/" + ts + ".png"
         const tmp = root.runtime + "/umbra-shot-last-" + root.seq + ".png"

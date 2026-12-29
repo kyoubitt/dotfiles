@@ -1,28 +1,48 @@
 #!/usr/bin/python3
 """record.py FILE.mp4 '{"mode": "screen" | "area" | "window", "target": OUTPUT | "x,y WxH" | ID, ...}'
 
-More keys, all optional: computer, mic (sound from the speakers, from the microphone), pointer, fps, quality (small, good,
-best), and for an area with the pointer hidden the screen it is on: output, ox, oy, scale.
+More keys, all optional: computer, mic (sound from the speakers, from the microphone), micName (which one), levels (how loud
+each is, 0 to 1), pointer, fps, quality (small, good, very, best), output, ox, oy, scale (the screen an area is on) and box.
+record.py --sound '{"computer": 1, "mic": 0.5}' changes the levels of the recording that is running.
 Records until SIGINT or SIGTERM; SIGUSR1 pauses and goes on. Every stretch between two pauses is a file of its own, joined
 at the end. It runs by itself, so a restart of the shell does not cut a video short: the shell finds it through
 $XDG_RUNTIME_DIR/umbra-record.json, and what came out of it in umbra-record-last.json. The screen and an area go through
 wf-recorder. A window, or anything without the pointer, comes from niri as a stream.
+The graphics chip makes the video where it can, which leaves the processor almost idle. After the first recording a short
+trial finds out: half a second is recorded and held against a picture of the screen, because some set-ups give it upside down.
 """
-import json, os, re, signal, subprocess, sys, time
+import glob, json, os, re, signal, subprocess, sys, time
 
-path, want = sys.argv[1], json.loads(sys.argv[2])
-mode, target = want['mode'], str(want['target'])
-fps = max(10, min(120, int(want.get('fps', 30))))
-CRF = {'small': 28, 'best': 16}.get(want.get('quality'), 21)
 RUN = os.environ.get('XDG_RUNTIME_DIR', '/tmp')
 STATE, LAST = os.path.join(RUN, 'umbra-record.json'), os.path.join(RUN, 'umbra-record-last.json')
-stop, pause = [], []                                            # filled by the signals
+LEVELS = os.path.join(RUN, 'umbra-record-levels.json')
+CHIP = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'umbra', 'record-chip.json')
 
 
 def put(file, what):
     with open(file + '.new', 'w') as f:
         json.dump(what, f)
     os.replace(file + '.new', file)
+
+
+def loud(mixer, levels):
+    """Sets how loud each sound is in the video. A slider's half sounds half as loud, as with every volume."""
+    c, m = (max(0.0, min(1.0, float(levels.get(k, 1)))) ** 3 for k in ('computer', 'mic'))
+    p = ' '.join(f'"{n}:Gain 1" {c:.5f} "{n}:Gain 2" {m:.5f}' for n in ('left', 'right'))
+    subprocess.run(['pw-cli', 'set-param', mixer, 'Props', f'{{ params = [ {p} ] }}'], capture_output=True, timeout=3)
+    put(LEVELS, levels)
+
+
+if sys.argv[1] == '--sound':
+    now = json.load(open(STATE))
+    if now.get('mixer'):
+        loud(now['mixer'], json.loads(sys.argv[2]))
+    sys.exit()
+
+path, want = sys.argv[1], json.loads(sys.argv[2])
+mode, target = want['mode'], str(want['target'])
+CRF = {'small': 28, 'very': 18, 'best': 14}.get(want.get('quality'), 22)
+stop, pause = [], []                                            # filled by the signals
 
 
 def running():
@@ -40,44 +60,129 @@ def ask(*cmd):
         return ''
 
 
+def most():
+    """Pictures a second: never more than the screen shows."""
+    try:
+        o = json.loads(ask('niri', 'msg', '-j', 'outputs'))
+        o = o.get(str(want.get('output') or target)) or next(iter(o.values()))
+        return round(o['modes'][o['current_mode']]['refresh_rate'] / 1000)
+    except (ValueError, KeyError, TypeError, StopIteration):
+        return 60
+
+
+def card():
+    return next(iter(sorted(glob.glob('/dev/dri/renderD*'))), '')
+
+
+def chip(says=None):
+    """Whether the graphics chip makes videos here: True, False or None (not tried yet). A new kernel is tried again."""
+    key = [card(), os.uname().release]
+    if says is None:
+        try:
+            seen = json.load(open(CHIP))
+            return seen['ok'] if seen['key'] == key else None
+        except (OSError, ValueError, KeyError):
+            return None if key[0] else False
+    os.makedirs(os.path.dirname(CHIP), exist_ok=True)
+    put(CHIP, {'key': key, 'ok': says})
+
+
+def trial():
+    """Half a second of the screen from the chip, against a picture of it: is it the same, and the right way up?"""
+    out = want.get('output') or (target if mode == 'screen' else '')
+    clip, shot = (os.path.join(RUN, f'umbra-trial-{os.getpid()}.{e}') for e in ('mkv', 'ppm'))
+    small = lambda f: subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-vf', 'scale=64:36', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=10).stdout
+    apart = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) / len(b)
+    try:
+        subprocess.run(['timeout', '-s', 'INT', '0.8', 'wf-recorder', '-y', '-f', clip, '-c', 'h264_vaapi', '-d', card(), '-p', 'qp=20', '-r', '30', '-D', '-o', out],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=8)
+        subprocess.run(['grim', '-t', 'ppm', '-o', out, shot], capture_output=True, timeout=5)
+        a, b = small(clip), small(shot)
+        if not a or len(a) != len(b):
+            chip(False)
+            return
+        row = 64 * 3
+        up, down = apart(a, b), apart(a, b''.join(b[i:i + row] for i in range(len(b) - row, -1, -row)))
+        if up < 16 and down > up + 4:
+            chip(True)
+        elif down < up:
+            chip(False)                                         # upside down; a plain screen says nothing and is tried again
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    finally:
+        for f in (clip, shot):
+            if os.path.exists(f):
+                os.unlink(f)
+
+
 class Sound:
-    """What to listen to. The speakers, with the microphone if wanted, go through a small source of our own that is gone when
-    we are: it hears exactly what the speakers play, also behind the equaliser."""
+    """What to listen to. The speakers and the microphone go through a small mixer of our own that is gone when we are: it
+    hears exactly what the speakers play, also behind the equaliser, and each can be made quieter while it records."""
     def __init__(self):
         self.name, self.mixer = None, None
         sink = ask('pactl', 'get-default-sink') if want.get('computer') else ''
-        mic = ask('pactl', 'get-default-source') if want.get('mic') else ''
+        mic = ''
+        if want.get('mic'):
+            mic = str(want.get('micName') or '')
+            if mic not in [l.split('\t')[1] for l in ask('pactl', 'list', 'short', 'sources').split('\n') if '\t' in l]:
+                mic = ask('pactl', 'get-default-source')        # none chosen, or it is not plugged in
         if mic.endswith('.monitor') or mic.startswith('@'):     # there is no microphone
             mic = ''
         if sink.startswith('@'):
             sink = ''
-        if sink:
+        self.heard = {'computer': bool(sink), 'mic': bool(mic)}
+        if sink or mic:
             self.name = f'umbra_mix_{os.getpid()}'
-            self.mixer = subprocess.Popen(['pw-loopback', '-n', self.name,
-                '--capture-props', f'node.name={self.name}_in node.autoconnect=false audio.position=[FL FR]',
-                '--playback-props', f'media.class=Audio/Source node.name={self.name} node.description="Umbra recording" audio.position=[FL FR] priority.session=1'],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.conf = os.path.join(RUN, self.name + '.conf')
+            with open(self.conf, 'w') as f:
+                f.write(MIXER.replace('NAME', self.name))
+            self.mixer = subprocess.Popen(['pipewire', '-c', self.conf], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for _ in range(40):
-                if f'{self.name}_in:input_FR' in ask('pw-link', '-i') and self.name in ask('pactl', 'list', 'short', 'sources'):
+                if f'{self.name}_in:input_RR' in ask('pw-link', '-i') and self.name in ask('pactl', 'list', 'short', 'sources'):
                     break
                 time.sleep(.05)
             outs = ask('pw-link', '-o').split('\n')
-            for node, tag in ((sink, 'monitor_'), (mic, 'capture_')):
+            for node, tag, ends in ((sink, 'monitor_', ('FL', 'FR')), (mic, 'capture_', ('RL', 'RR'))):
                 ports = [o for o in outs if o.startswith(f'{node}:{tag}')]
-                for side in ('FL', 'FR'):
+                for side, end in zip(('FL', 'FR'), ends):
                     for p in [o for o in ports if o.endswith(side)] or [o for o in ports if not o.endswith(('FL', 'FR'))][:1]:
-                        ask('pw-link', p, f'{self.name}_in:input_{side}')
-        elif mic:
-            self.name = mic
+                        ask('pw-link', p, f'{self.name}_in:input_{end}')
+            loud(self.name + '_in', want.get('levels') or {})
 
     def close(self):
         if self.mixer:
             self.mixer.terminate()
             self.mixer.wait(3)
+            os.unlink(self.conf)
+
+
+# the first two inputs are the computer, the other two the microphone
+MIXER = """context.properties = { log.level = 0 }
+context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
+context.modules = [
+    { name = libpipewire-module-rt args = { nice.level = -11 } flags = [ ifexists nofail ] }
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-filter-chain args = {
+        node.description = "Umbra recording" media.name = "Umbra recording"
+        filter.graph = {
+            nodes = [ { type = builtin name = left label = mixer } { type = builtin name = right label = mixer } ]
+            inputs = [ "left:In 1" "right:In 1" "left:In 2" "right:In 2" ] outputs = [ "left:Out" "right:Out" ]
+        }
+        capture.props = { node.name = "NAME_in" node.autoconnect = false audio.channels = 4 audio.position = [ FL FR RL RR ] }
+        playback.props = { node.name = "NAME" media.class = Audio/Source priority.session = 1 audio.channels = 2 audio.position = [ FL FR ] }
+    } } ]
+"""
 
 
 def screen(part, sound):
-    cmd = ['wf-recorder', '-y', '-f', part, '-c', 'libx264', '-p', 'preset=veryfast', '-p', f'crf={CRF}', '-x', 'yuv420p', '-r', str(fps), '-D']
+    w, h = map(int, re.findall(r'\d+', target)[-2:]) if mode == 'area' else (1000, 1000)
+    fast = chip() and min(w, h) * want.get('scale', 1) >= 160   # it does not make very small ones
+    cmd = ['wf-recorder', '-y', '-f', part, '-r', str(fps), '-D']
+    cmd += ['-c', 'h264_vaapi', '-d', card(), '-p', f'qp={CRF + 1}'] if fast else ['-c', 'libx264', '-p', 'preset=veryfast', '-p', f'crf={CRF}', '-x', 'yuv420p']
+    began = time.time()
     if mode == 'area':
         x, y, w, h = map(int, re.findall(r'-?\d+', target))
         cmd += ['-g', f'{x},{y} {w - w % 2}x{h - h % 2}']       # the video format wants even sizes
@@ -91,6 +196,10 @@ def screen(part, sound):
     if p.poll() is None:
         p.send_signal(signal.SIGINT)
     elif not stop and not pause:
+        if fast and time.time() - began < 3:                    # the chip did not want to: from now on without it
+            p.communicate()
+            chip(False)
+            return screen(part, sound)
         stop.append(1)                                          # it gave up by itself
     try:
         return p.communicate(timeout=20)[1].decode(errors='ignore').strip().split('\n')[-1]
@@ -141,9 +250,12 @@ def stream(part, sound):
         '-c:v', 'copy', part], stdin=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     # niri hands over graphics memory: the video unit takes it, or OpenGL where there is none
     take = 'vapostproc ! video/x-raw,format=BGRx' if Gst.ElementFactory.find('vapostproc') else 'glupload ! glcolorconvert ! gldownload'
+    if chip() and min(w, h) >= 160 and Gst.ElementFactory.find('vah264enc'):
+        make = f'video/x-raw,format=NV12,width={w},height={h},framerate={fps}/1,pixel-aspect-ratio=1/1 ! queue ! vah264enc rate-control=cqp qpi={CRF} qpp={CRF + 1} qpb={CRF + 2} b-frames=0 key-int-max={fps * 2}'
+    else:
+        make = f'video/x-raw,format=I420,width={w},height={h},framerate={fps}/1,pixel-aspect-ratio=1/1 ! queue ! x264enc speed-preset=veryfast tune=zerolatency pass=quant quantizer={CRF} key-int-max={fps * 2}'
     line = Gst.parse_launch(f'pipewiresrc name=frames path={node[0]} keepalive-time=100 ! {take} {cut}! videoconvert ! videoscale add-borders=true ! videorate '
-        f'! video/x-raw,format=I420,width={w},height={h},framerate={fps}/1,pixel-aspect-ratio=1/1 ! queue ! x264enc speed-preset=veryfast tune=zerolatency pass=quant quantizer={CRF} key-int-max={fps * 2} '
-        f'! h264parse config-interval=1 ! mpegtsmux ! fdsink fd={mux.stdin.fileno()} sync=false')
+        f'! {make} ! h264parse config-interval=1 ! mpegtsmux ! fdsink fd={mux.stdin.fileno()} sync=false')
 
     def message(_, m):
         if m.type == Gst.MessageType.ERROR:
@@ -219,16 +331,20 @@ def flip(*_):
 
 if running():
     sys.exit('already recording')
+fps = max(10, min(120, most(), int(want.get('fps', 30))))
 for s in (signal.SIGINT, signal.SIGTERM):
     signal.signal(s, lambda *_: stop.append(1))
 signal.signal(signal.SIGUSR1, flip)
 os.makedirs(os.path.dirname(path), exist_ok=True)
 folder, name = os.path.split(path)
-info = {'pid': os.getpid(), 'file': path, 'mode': mode, 'target': target, 'computer': bool(want.get('computer')), 'mic': bool(want.get('mic'))}
+info = {'pid': os.getpid(), 'file': path, 'mode': mode, 'target': target, 'output': want.get('output'), 'box': want.get('box')}
 before, parts, trouble, sound = 0.0, [], '', None
 take = stream if mode == 'window' or not want.get('pointer', True) else screen
 try:
+    ready = time.time() + (float(want.get('quiet', 0)) if want.get('computer') or want.get('mic') else 0)
     sound = Sound()
+    info.update(sound.heard, mixer=sound.mixer and sound.name + '_in')
+    time.sleep(max(0, min(2, ready - time.time())))             # the shell's own start sound is not in it
     while not stop:
         began = time.time()
         put(STATE, {**info, 'since': began, 'before': before, 'state': 'on'})
@@ -257,6 +373,8 @@ finally:
     put(LAST, {'file': path, 'ok': good, 'why': '' if good else trouble or 'Nothing was recorded', 'at': time.time()})
     if os.path.exists(STATE):
         os.unlink(STATE)
+    if good and chip() is None:
+        trial()
 if not good:
     print(trouble, file=sys.stderr)
     sys.exit(1)

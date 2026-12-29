@@ -33,7 +33,7 @@ SettingsRow {
     title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser"].includes(spec.t) ? "" : spec.label
     icon: spec.t === "overview" || spec.t === "user" ? "" : (spec.icon ?? "")
     hint: spec.t === "overview" ? "" : (spec.hint ?? "")
-    stacked: block || !!spec.art || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
+    stacked: block || !!spec.art || !!spec.wrap || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
     clickable: spec.t === "toggle"
     divider: index < count - 1
     onTapped: Config.setNestedValue(spec.path, !value)
@@ -117,7 +117,7 @@ SettingsRow {
         toggled: !off.includes(modelData.v); tone: "tonal"; width: flText.implicitWidth + 26; height: 32; radius: 16
         onTapped: { const next = off.includes(modelData.v) ? off.filter(v => v !== modelData.v) : off.concat([modelData.v]); if (next.length < row.spec.opts.length) Config.setNestedValue(row.spec.path, next) }
         BarText { id: flText; anchors.centerIn: parent; text: fl.modelData.l; color: fl.ink } } } } }
-    Component { id: sliderC; BarSlider { width: 240; icon: "volume_up"; value: Number(row.value); onMoved: v => Config.setNestedValue(row.spec.path, Math.round(v * 100) / 100) } }
+    Component { id: sliderC; BarSlider { width: 240; icon: row.spec.icon ?? ""; value: Number(row.value); onMoved: v => Config.setNestedValue(row.spec.path, Math.round(v * 100) / 100) } }
     Component { id: fingerC; FingerprintPage { width: row.inner } }
     Component { id: toggleC; BarSwitch { checked: !!row.value; onToggled: Config.setNestedValue(row.spec.path, !row.value) } }
     Component {

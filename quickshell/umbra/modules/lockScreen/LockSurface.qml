@@ -7,6 +7,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
+import qs.modules.bars.ilya as Ilya
 
 // One lock surface per monitor, laid out and timed after ilyamiro's lock screen (serpantinum, src/quickshell/lock,
 // AGPL-3.0): a big clock over the softened wallpaper. Any key or touch brings a column with you, the password and the
@@ -234,7 +235,7 @@ Item {
 
             Connections {
                 target: root.lock
-                function onShakeRequested() { shakeAnim.start() }
+                function onShakeRequested() { shakeAnim.start(); Ilya.Sounds.power("wrong") }
             }
             SequentialAnimation {
                 id: shakeAnim

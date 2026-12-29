@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "."
+import qs
 import qs.modules.common as Common
 import qs.services as Svc
 
@@ -40,6 +41,26 @@ Item {
     Connections {
         target: Svc.Notifications
         function onNotify(notification) { if (!Svc.Notifications.silent) root.playSfx("notifications/Sine.wav", 0.9); }
+    }
+
+    // Umbra's own, made by scripts/sounds/make.py. what: full, lock, unlock, wrong / shutter, tick, record-start, record-stop
+    readonly property string ownDir: Quickshell.shellPath("assets/sounds/")
+    readonly property bool capture: !root.isMuted && root.masterVolume > 0 && (cfg.capture ?? true)
+    function power(what) { if (root.cfg.power ?? true) root.play(root.ownDir + what + ".wav", 0.9); }
+    function shot(what) { if (root.capture) root.play(root.ownDir + what + ".wav", 0.9); }
+    // a held button: rises with the liquid for as long as it takes to fill, and is gone when let go. A tap stays silent.
+    property int _charge: -1
+    function charge(sec) { if (root.cfg.power ?? true) { rise.ms = sec * 1000; rise.restart(); } }
+    function chargeEnd() { rise.stop(); if (root._charge >= 0) root.stopSfx(root._charge); root._charge = -1; }
+    Timer {
+        id: rise
+        property real ms: 700
+        interval: 90
+        onTriggered: root._charge = root.playUntilStopped(root.ownDir + "charge-" + ([300, 500, 700, 1000, 1400, 2000].find(n => n >= ms * 0.9) ?? 2000) + ".wav", 0.8)
+    }
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() { root.power(GlobalStates.screenLocked ? "lock" : "unlock"); }
     }
     property real _lastVol: -1
     Connections {

@@ -30,6 +30,8 @@ Scope {
     readonly property string script: Quickshell.shellPath("scripts/clip.sh")
     readonly property string name: path.slice(path.lastIndexOf("/") + 1)
 
+    // it would be in the next video
+    Connections { target: BarTools; function onRecordPhaseChanged() { if (BarTools.recordPhase === "counting" || BarTools.recordPhase === "starting") root.shown = false } }
     onShownChanged: if (shown) { gone.stop(); alive = true } else gone.restart()
     Timer { id: gone; interval: BarStyle.ms(160) + 40; onTriggered: { root.alive = false; root.clean() } }
     Timer { id: leave; interval: 9000; onTriggered: if (!root.cutting && root.doing === "") root.shown = false; else restart() }

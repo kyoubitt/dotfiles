@@ -323,8 +323,14 @@ Singleton {
                     property bool sound: true              // with what the speakers play
                     property bool mic: false               // with the microphone
                     property bool pointer: true
-                    property int fps: 30                   // 24, 30, 60
-                    property string quality: "good"        // small, good, best
+                    property int fps: 30                   // 24, 30, 60, 120, never more than the screen shows
+                    property string quality: "good"        // small, good, very, best
+                    property real soundLevel: 1            // how loud each is in the video
+                    property real micLevel: 1
+                    property string micName: ""            // empty: the one in use
+                    property bool pillHide: false          // no buttons on the screen while all of it is recorded
+                    property string pillEdge: "top"        // where they were left
+                    property real pillAt: 0.27
                     property bool countdown: true
                     property string videoFolder: ""        // empty: where OBS saves, or Videos/Recordings
                 }
@@ -358,6 +364,8 @@ Singleton {
                     // The shell's own sounds (read by the sound service); Settings has the switch and the volume.
                     property bool enable: true
                     property real volume: 0.5
+                    property bool power: true              // the power menu and the lock screen
+                    property bool capture: true            // screenshots and recordings
                 }
                 // frosted-glass popups and plates (off: solid cards)
                 property JsonObject clipboard: JsonObject {

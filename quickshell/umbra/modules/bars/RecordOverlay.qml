@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
+import qs.modules.bars.ilya as Ilya
 
 // What a recording draws on the screen: the eclipse closing over the area while it counts 3, 2, 1, then a thin frame of
 // light round the area. The frame is strictly outside it, so it is never in the video.
@@ -57,7 +58,7 @@ Scope {
                     id: num
                     anchors.centerIn: parent; text: win.left; font.pixelSize: Math.round(sun.d * 0.42); font.weight: Font.Bold; color: "white"
                     style: Text.Raised; styleColor: "#80000000"
-                    onTextChanged: pop.restart()
+                    onTextChanged: { pop.restart(); Ilya.Sounds.shot("tick") }
                     NumberAnimation { id: pop; target: num; property: "scale"; from: 1.25; to: 1; duration: BarStyle.ms(260); easing.type: Easing.OutCubic }
                 }
             }

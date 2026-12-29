@@ -1,11 +1,13 @@
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services
 
 // What is in Settings. A heading (`head`) has pages, a page has groups, a group has rows, and a row is one
 // saved value (or a small tool) drawn by SettingsItem: t says how.
 QtObject {
     id: pages
+    readonly property var mics: Audio.inputDevices.filter(n => !n.name.startsWith("umbra")).map(n => ({ v: n.name, l: n.nickname || n.description || n.name }))
     // fonts to offer: the ones that are installed, of the few that fit
     readonly property var fonts: [{ v: "", l: "Google Sans" }].concat(["Gabarito", "Rubik", "Cantarell", "Adwaita Sans", "Maple Mono NF CN", "JetBrainsMono Nerd Font"].filter(f => Qt.fontFamilies().includes(f)).map(f => ({ v: f, l: f.replace(/ (Nerd Font|NF CN|Sans)$/, "") }))).slice(0, 5)
     // names pages had before, still used by shortcuts and `umbra ipc settings page`
@@ -125,12 +127,16 @@ QtObject {
                 { t: "text", icon: "folder", label: "Screenshot folder", path: "bars.shots.folder", def: "", ghost: "Pictures/Screenshots" } ] },
             { title: "Recording", rows: [
                 { t: "toggle", icon: "volume_up", hint: "What the speakers play", label: "Record the sound", path: "bars.shots.sound", def: true },
+                { t: "slider", icon: "volume_up", label: "Loudness of the sound", hint: "In the video only, your speakers stay as they are", path: "bars.shots.soundLevel", def: 1 },
                 { t: "toggle", icon: "mic", label: "Record the microphone", path: "bars.shots.mic", def: false },
+                { t: "slider", icon: "mic", label: "Loudness of the microphone", path: "bars.shots.micLevel", def: 1 } ].concat(pages.mics.length > 1 ? [
+                { t: "choice", icon: "settings_voice", label: "Which microphone", wrap: true, path: "bars.shots.micName", def: "", opts: [{ v: "", l: "The one in use" }].concat(pages.mics) }] : [], [
                 { t: "toggle", icon: "arrow_selector_tool", label: "Show the pointer", path: "bars.shots.pointer", def: true },
                 { t: "toggle", icon: "timer_3_alt_1", label: "Count down before it starts", path: "bars.shots.countdown", def: true },
-                { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "best", l: "Best" }] },
-                { t: "choice", icon: "speed", label: "Frames per second", hint: "60 is smoother and keeps the processor busier", path: "bars.shots.fps", def: 30, opts: [{ v: 24, l: "24" }, { v: 30, l: "30" }, { v: 60, l: "60" }] },
-                { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ] } ] },
+                { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "very", l: "Very good" }, { v: "best", l: "Best" }] },
+                { t: "choice", icon: "speed", label: "Frames per second", hint: BarTools.fastest < 100 ? "Your screen shows " + BarTools.fastest : "Higher is smoother", path: "bars.shots.fps", def: 30, opts: [24, 30, 60, 120].filter(n => n <= Math.max(30, BarTools.fastest)).map(n => ({ v: n, l: String(n) })) },
+                { t: "toggle", icon: "visibility_off", label: "Hide the buttons when recording the whole screen", hint: "They would be in the video. Pause and stop are in the bar", path: "bars.shots.pillHide", def: false },
+                { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ]) } ] },
         { head: "Apps", name: "Terminal", icon: "terminal", blurb: "Ghostty", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "auto_fix_high", label: "Terminal tunes itself", hint: "Readable colours, see-through and text size, by wallpaper and screen", path: "appearance.wallpaperTheming.tuneTerminal", def: true } ] } ] },
@@ -158,7 +164,9 @@ QtObject {
         { head: "Alerts", name: "Sounds", icon: "music_note", blurb: "", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "music_note", label: "Clicks and chimes", path: "bars.sounds.enable", def: true },
-                { t: "slider", icon: "volume_up", label: "How loud", path: "bars.sounds.volume", def: 0.5 } ] } ] },
+                { t: "slider", icon: "volume_up", label: "How loud", path: "bars.sounds.volume", def: 0.5 },
+                { t: "toggle", icon: "power_settings_new", label: "Power menu and lock screen", hint: "Rises while you hold a button. Lock, unlock, wrong password", path: "bars.sounds.power", def: true },
+                { t: "toggle", icon: "photo_camera", label: "Screenshots and recordings", hint: "None of them is in the video", path: "bars.sounds.capture", def: true } ] } ] },
         // ---- Lock and power
         { head: "Lock and power", name: "Fingerprint", icon: "fingerprint", blurb: "", groups: [
             { title: "", rows: [

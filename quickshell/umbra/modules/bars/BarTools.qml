@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs
 import qs.modules.common
 import qs.services
+import qs.modules.bars.ilya as Ilya
 
 // Screen recording, caffeine and night light, shared by the tools capsule and the quick panel.
 // Night light goes through the shell's own Hyprsunset service: it already owns the single
@@ -50,16 +51,20 @@ Singleton {
         if (root.recordPhase !== "idle") return
         const o = Quickshell.screens.find(s => s.name === output) ?? Quickshell.screens[0]
         root.recordWant = { mode: mode, target: target, output: o.name, ox: o.x, oy: o.y, scale: o.devicePixelRatio || 1, box: box ?? null,
-            computer: root.shots.sound ?? true, mic: root.shots.mic ?? false, pointer: root.shots.pointer ?? true, fps: root.shots.fps ?? 30, quality: root.shots.quality ?? "good" }
+            computer: root.shots.sound ?? true, mic: root.shots.mic ?? false, micName: root.shots.micName ?? "", levels: { computer: root.shots.soundLevel ?? 1, mic: root.shots.micLevel ?? 1 },
+            pointer: root.shots.pointer ?? true, fps: root.shots.fps ?? 30, quality: root.shots.quality ?? "good" }
+        root.recordMuted = ({})
         root.recordPhase = "counting"                    // RecordOverlay counts down and calls recordNow
         if (!(root.shots.countdown ?? true)) root.recordNow()
     }
     function recordNow(): void {
         if (root.recordPhase !== "counting") return
         root.recordPhase = "starting"
+        // it has ended before the recorder listens (`quiet`)
+        Ilya.Sounds.shot("record-start")
         const file = root.recordDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".mp4"
         root.recordSeconds = 0
-        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, JSON.stringify(root.recordWant)])
+        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, JSON.stringify(Object.assign({ quiet: Ilya.Sounds.capture ? 0.5 : 0 }, root.recordWant))])
         recordLook.quick = 24
     }
     function recordCancel(): void { if (root.recordPhase === "counting") root.recordPhase = "idle" }
@@ -67,6 +72,30 @@ Singleton {
     function pauseRecording(): void { if (root.recordPhase === "on" || root.recordPhase === "paused") root.tellRecorder("-USR1") }
     function stopRecording(): void { if (root.recordPhase === "counting") root.recordCancel(); else if (root.recordPhase !== "saving") root.tellRecorder("-INT") }
     function toggleRecording(): void { if (root.recordPhase !== "idle") root.stopRecording(); else { const o = NiriService.currentOutput || Quickshell.screens[0].name; root.record("screen", o, o, null) } }
+    // how loud the computer and the microphone are in the video, also while it records
+    property var recordMuted: ({})
+    function recordLevel(key: string): real { return Number(root.shots[key === "mic" ? "micLevel" : "soundLevel"] ?? 1) }
+    function muteRecording(key: string): void { root.recordMuted = Object.assign({}, root.recordMuted, { [key]: !root.recordMuted[key] }); sayLevels.restart() }
+    function turnRecording(key: string, by: real): void {
+        Config.setNestedValue(key === "mic" ? "bars.shots.micLevel" : "bars.shots.soundLevel", Math.max(0, Math.min(1, Math.round((root.recordLevel(key) + by) * 20) / 20)))
+        if (root.recordMuted[key]) root.recordMuted = Object.assign({}, root.recordMuted, { [key]: false })
+    }
+    readonly property string levels: root.recordLevel("computer") + " " + root.recordLevel("mic")
+    onLevelsChanged: if (root.recording) sayLevels.restart()
+    Timer {
+        id: sayLevels; interval: 60
+        onTriggered: if (root.recording) Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), "--sound",
+            JSON.stringify({ computer: root.recordMuted.computer ? 0 : root.recordLevel("computer"), mic: root.recordMuted.mic ? 0 : root.recordLevel("mic") })])
+    }
+    // what was muted before the shell was restarted
+    FileView { id: levelsView; path: root.runDir + "/umbra-record-levels.json"; preload: false; printErrors: false
+        onLoaded: { try { const l = JSON.parse(text()); root.recordMuted = { computer: l.computer === 0, mic: l.mic === 0 } } catch (e) {} } }
+    // the fastest screen, for the choice of pictures a second
+    property int fastest: 60
+    Process {
+        running: true; command: ["niri", "msg", "-j", "outputs"]
+        stdout: StdioCollector { onStreamFinished: { try { root.fastest = Math.round(Math.max(...Object.values(JSON.parse(text)).map(o => o.modes[o.current_mode ?? 0]?.refresh_rate ?? 60000)) / 1000) } catch (e) {} } }
+    }
     FileView {
         id: recordFileView
         path: root.recordState; printErrors: false; blockLoading: false
@@ -74,7 +103,10 @@ Singleton {
             const s = JSON.parse(text())
             root.recordPid = s.pid
             root.recordSeconds = Math.max(0, Math.floor((s.before ?? 0) + (s.since > 0 ? Date.now() / 1000 - s.since : 0)))
-            if (!root.recording && root.recordPhase !== "starting") root.recordWant = { mode: s.mode, target: s.target, computer: s.computer, mic: s.mic, box: null }      // the shell was restarted meanwhile
+            if (!root.recording && root.recordPhase !== "starting") {      // the shell was restarted meanwhile
+                root.recordWant = { mode: s.mode, target: s.target, output: s.output, box: s.box ?? null, computer: s.computer, mic: s.mic }
+                levelsView.reload()
+            } else if (root.recordWant.computer !== s.computer || root.recordWant.mic !== s.mic) root.recordWant = Object.assign({}, root.recordWant, { computer: s.computer, mic: s.mic })     // there is no microphone
             root.recordPhase = s.state ?? "on"
         } catch (e) {} }
         onLoadFailed: {
@@ -87,7 +119,7 @@ Singleton {
     FileView {
         id: lastView
         path: root.runDir + "/umbra-record-last.json"; printErrors: false
-        onLoaded: { try { const s = JSON.parse(text()); if (s.at > root.lastSeen) { root.lastSeen = s.at; root.recorded(s.file, s.ok, s.why) } } catch (e) {} }
+        onLoaded: { try { const s = JSON.parse(text()); if (s.at > root.lastSeen) { root.lastSeen = s.at; root.recorded(s.file, s.ok, s.why); Ilya.Sounds.shot("record-stop") } } catch (e) {} }
     }
     // a few quick looks after starting or stopping, then twice a second while it runs
     Timer { id: recordLook; property int quick: 2; interval: quick > 0 ? 200 : 500; repeat: true; running: quick > 0 || root.recording; onTriggered: { if (quick > 0) quick--; recordFileView.reload() } }

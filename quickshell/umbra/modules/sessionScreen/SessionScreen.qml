@@ -10,6 +10,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
 import qs.modules.lockScreen
+import qs.modules.bars.ilya as Ilya
 
 Scope {
     id: root
@@ -85,6 +86,8 @@ Scope {
         }
         HoldLogic {
             id: hold
+            onHoldingChanged: if (holding && !fired) Ilya.Sounds.charge(fillSeconds); else Ilya.Sounds.chargeEnd()
+            onFiredChanged: if (fired) { Ilya.Sounds.chargeEnd(); Ilya.Sounds.power("full") }
             width: 128; height: 128
             weight: sb.weight
             base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)
