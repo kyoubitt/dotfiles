@@ -15,10 +15,18 @@ ctype="$(wl-paste --list-types 2>/dev/null | head -1 || true)"
 before="$(cliphist list 2>/dev/null | head -1 | cut -f1 || true)"
 [[ "$before" =~ ^[0-9]+$ ]] || before=0
 
+# A window at full size takes long to load, and it's only shown small: 960 wide is enough for every place that shows one.
+shoot() {
+  local shot="$tmp/$1.png" out="$dir/window-$1.jpg"
+  niri msg action screenshot-window --id "$1" --path "$shot" >/dev/null 2>&1 || return
+  for _ in $(seq 50); do [[ -s "$shot" && "$(tail -c 8 "$shot" | head -c 4)" == IEND ]] && break; sleep 0.02; done
+  nice magick "$shot" -background '#121216' -flatten -resize '960x>' -quality 88 "$tmp/$1.jpg" 2>/dev/null && mv -f "$tmp/$1.jpg" "$out"
+}
+
 pids=()
 for id in "$@"; do
   [[ "$id" =~ ^[0-9]+$ ]] || continue
-  niri msg action screenshot-window --id "$id" --path "$dir/window-$id.png" >/dev/null 2>&1 &
+  shoot "$id" &
   pids+=("$!")
   if (( ${#pids[@]} >= 4 )); then wait "${pids[@]}"; pids=(); fi
 done

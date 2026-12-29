@@ -88,7 +88,7 @@ PanelWindow {
     // t = 0: the workspace fills the screen; 1: all of them are in view
     property real t: 0
     property int focusCard: Math.max(0, spaces.findIndex(w => w.id === current?.id))
-    NumberAnimation { id: fly; target: win; property: "t"; duration: BarStyle.ms(win.host.open ? 300 : 230); easing.type: win.host.open ? Easing.OutCubic : Easing.InOutCubic; onStopped: if (!win.host.open) win.host.alive = false }
+    NumberAnimation { id: fly; target: win; property: "t"; duration: BarStyle.ms(win.host.open ? 180 : 170); easing.type: win.host.open ? Easing.OutCubic : Easing.InOutCubic; onStopped: if (!win.host.open) win.host.alive = false }
     Component.onCompleted: { fly.to = 1; fly.start(); keys.forceActiveFocus() }
     Connections { target: win.host; function onOpenChanged(): void { fly.stop(); fly.to = win.host.open ? 1 : 0; fly.start() } }
     function goTo(wsId: var, windowId: var): void {
@@ -169,11 +169,10 @@ PanelWindow {
     }
 
     // ---------------- drawn ----------------
-    readonly property string wallpaper: { const p = Config.options?.background?.wallpaperPath ?? ""; return p === "" ? "" : p.startsWith("file://") ? p : "file://" + p }
     Rectangle { anchors.fill: parent; color: "black"; opacity: Math.min(1, win.t * 3) }
     Image {
         id: soft
-        anchors.fill: parent; source: win.wallpaper; sourceSize.height: 180; fillMode: Image.PreserveAspectCrop; asynchronous: false; smooth: true
+        anchors.fill: parent; source: win.host.wallpaper; sourceSize.height: 180; fillMode: Image.PreserveAspectCrop; asynchronous: false; smooth: true
         opacity: Math.min(1, win.t * 3)
         layer.enabled: true
         layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 64; autoPaddingEnabled: false; saturation: -0.3; brightness: -0.3 }
@@ -214,7 +213,7 @@ PanelWindow {
                     anchors.fill: parent
                     radius: BarStyle.radiusPane * Math.max(0, 1 - stage.k); color: card.fresh ? Qt.rgba(1, 1, 1, area.containsMouse || card.aimed ? 0.12 : 0.06) : BarStyle.surface
                     Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-                    Image { visible: !card.fresh || card.index === win.focusCard && win.t < 0.98; opacity: card.fresh ? stage.k : 1; anchors.fill: parent; source: win.wallpaper; sourceSize.height: 540; fillMode: Image.PreserveAspectCrop; asynchronous: false }
+                    Image { visible: !card.fresh || card.index === win.focusCard && win.t < 0.98; opacity: card.fresh ? stage.k : 1; anchors.fill: parent; source: win.host.wallpaper; sourceSize.height: 540; fillMode: Image.PreserveAspectCrop; asynchronous: false }
                     BarIcon { visible: card.fresh; anchors.centerIn: parent; name: "add"; size: Math.round(card.height * 0.18); color: "#ffffff"; opacity: 0.8 * win.t }
                 }
                 Rectangle {

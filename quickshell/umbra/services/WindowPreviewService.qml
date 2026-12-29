@@ -8,15 +8,8 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 
-/**
- * WindowPreviewService - Window preview caching for TaskView
- * 
- * Strategy:
- * - Capture previews ONLY when TaskView opens
- * - Cache in ~/.cache/inir/window-previews/
- * - Only capture windows that don't have a recent preview
- * - Clean up on window close
- */
+// Small pictures of the open windows, for Super+Esc, Alt+Tab and the screenshot tool. Whoever shows them asks for new
+// ones (captureIds); they stay in ~/.cache/inir/window-previews until the window is closed.
 Singleton {
     id: root
 
@@ -27,16 +20,6 @@ Singleton {
     
     property bool initialized: false
     property bool capturing: false
-    
-    // Preview validity duration (5 minutes)
-    readonly property int previewValidityMs: 300000
-    
-    signal captureComplete()
-    signal previewUpdated(int windowId)
-
-    Component.onCompleted: {
-        // Lazy init: only when TaskView actually requests previews.
-    }
     
     function initialize(): void {
         if (initialized) return
@@ -56,18 +39,18 @@ Singleton {
         stdout: SplitParser {
             onRead: data => {
                 const filename = data.trim()
-                const match = filename.match(/^window-(\d+)\.png$/)
+                const match = filename.match(/^window-(\d+)\.jpg$/)
                 if (match) {
                     const id = parseInt(match[1])
                     root.previewCache[id] = {
                         path: root.previewDir + "/" + filename,
-                        timestamp: Date.now()
+                        timestamp: 0          // from before: shown at first, but renewed at the next chance
                     }
                 }
             }
         }
         onExited: {
-            console.log("[WindowPreviewService] Loaded", Object.keys(root.previewCache).length, "cached previews")
+            root.previewCache = Object.assign({}, root.previewCache)
             root.cleanupOrphans()
         }
     }
@@ -93,60 +76,12 @@ Singleton {
             // Delete files
             const cmd = ["/usr/bin/rm", "-f"]
             for (const id of toDelete) {
-                cmd.push(root.previewDir + "/window-" + id + ".png")
+                cmd.push(root.previewDir + "/window-" + id + ".jpg")
             }
             Quickshell.execDetached(cmd)
         }
     }
 
-    // Track if we've done initial capture this session
-    property bool initialCapturesDone: false
-    
-    // Called when TaskView opens - capture windows that need it
-    function captureForTaskView(): void {
-        if (capturing) return
-
-        if (!initialized) initialize()
-        
-        const windows = NiriService.windows ?? []
-        if (windows.length === 0) return
-        
-        const now = Date.now()
-        const idsToCapture = []
-        
-        for (const win of windows) {
-            const cached = previewCache[win.id]
-            // Capture if: no preview, preview is stale, or first open this session
-            const needsCapture = !cached || 
-                                 (now - cached.timestamp) > previewValidityMs ||
-                                 !initialCapturesDone
-            if (needsCapture) {
-                idsToCapture.push(win.id)
-            }
-        }
-        
-        if (idsToCapture.length === 0) {
-            captureComplete()
-            return
-        }
-        
-        console.log("[WindowPreviewService] Capturing", idsToCapture.length, "windows")
-        capturing = true
-        initialCapturesDone = true
-        
-        // Build command with IDs
-        const cmd = ShellExec.supportsFish()
-            ? ["/usr/bin/fish", Quickshell.shellPath("scripts/capture-windows.fish")]
-            : ["/usr/bin/bash", Quickshell.shellPath("scripts/capture-windows.sh")]
-        for (const id of idsToCapture) {
-            cmd.push(id.toString())
-        }
-        
-        captureProcess.idsToCapture = idsToCapture
-        captureProcess.command = cmd
-        captureProcess.running = true
-    }
-    
     // Thumbnails for the given windows only, without losing the clipboard (see scripts/capture-previews.sh).
     function captureIds(ids): void {
         if (capturing || !ids || ids.length === 0) return
@@ -157,26 +92,6 @@ Singleton {
         captureProcess.running = true
     }
 
-    // Capture ALL windows (force refresh)
-    function captureAllWindows(): void {
-        if (capturing) return
-
-        if (!initialized) initialize()
-        
-        const windows = NiriService.windows ?? []
-        if (windows.length === 0) return
-        
-        console.log("[WindowPreviewService] Force capturing all", windows.length, "windows")
-        capturing = true
-        
-        const ids = windows.map(w => w.id)
-        captureProcess.idsToCapture = ids
-        captureProcess.command = ShellExec.supportsFish()
-            ? ["/usr/bin/fish", Quickshell.shellPath("scripts/capture-windows.fish"), "--all"]
-            : ["/usr/bin/bash", Quickshell.shellPath("scripts/capture-windows.sh"), "--all"]
-        captureProcess.running = true
-    }
-    
     Process {
         id: captureProcess
         property var idsToCapture: []
@@ -196,18 +111,16 @@ Singleton {
             } else {
                 const timestamp = Date.now()
                 for (const id of idsToCapture) {
-                    const path = root.previewDir + "/window-" + id + ".png"
+                    const path = root.previewDir + "/window-" + id + ".jpg"
                     root.previewCache[id] = {
                         path: path,
                         timestamp: timestamp
                     }
-                    root.previewUpdated(id)
                 }
                 root.previewCache = Object.assign({}, root.previewCache)
             }
             
             idsToCapture = []
-            root.captureComplete()
         }
     }
     
@@ -232,14 +145,5 @@ Singleton {
         const cached = previewCache[windowId]
         if (!cached) return ""
         return "file://" + cached.path + "?" + cached.timestamp
-    }
-    
-    function hasPreview(windowId: int): bool {
-        return previewCache[windowId] !== undefined
-    }
-    
-    function clearPreviews(): void {
-        Quickshell.execDetached(["/usr/bin/rm", "-rf", previewDir])
-        previewCache = {}
     }
 }

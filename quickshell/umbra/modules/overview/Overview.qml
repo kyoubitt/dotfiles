@@ -17,6 +17,7 @@ Scope {
     id: root
     property bool open: false
     property bool alive: false              // the window exists: from opening until it has flown out
+    Component.onCompleted: WindowPreviewService.initialize()
 
     function show(): void {
         if (open || GlobalStates.screenLocked) return
@@ -35,14 +36,22 @@ Scope {
     Connections { target: BarState; function onCloseOverlays(): void { root.hide() } function onOverview(): void { root.toggle() } }
     Connections { target: GlobalStates; function onScreenLockedChanged(): void { if (GlobalStates.screenLocked) { root.open = false; root.alive = false } } }
 
-    // new pictures once the view has drawn back: the cached ones are there from the first moment
+    // The wallpaper at the two sizes the view draws it, loaded beforehand: Qt hands the same picture to the view at once,
+    // where reading a 4K file takes longer than the whole opening.
+    readonly property string wallpaper: { const p = Config.options?.background?.wallpaperPath ?? ""; return p === "" || p.startsWith("file://") ? p : "file://" + p }
+    Variants {
+        model: [180, 540]
+        Image { required property int modelData; source: root.wallpaper; sourceSize.height: modelData; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+    }
+
+    // new pictures once the view stands still: the cached ones are there from the first moment
     Timer {
         id: capture
-        interval: 260
+        interval: 320
         onTriggered: {
-            WindowPreviewService.initialize()
-            const now = Date.now()
-            const old = (NiriService.windows ?? []).filter(w => { const c = WindowPreviewService.previewCache[w.id]; return !c || now - c.timestamp > 15000 }).map(w => w.id)
+            const now = Date.now(), on = (NiriService.allWorkspaces ?? []).find(w => w.is_focused)?.id
+            const here = w => w.workspace_id === on ? 1 : 0
+            const old = (NiriService.windows ?? []).filter(w => { const c = WindowPreviewService.previewCache[w.id]; return !c || now - c.timestamp > 15000 }).sort((a, b) => here(b) - here(a)).map(w => w.id)
             if (root.open && old.length > 0) WindowPreviewService.captureIds(old)
         }
     }
