@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 
-// Big text cut from clear glass (the lock screen's and power menu's clock). `backdrop` as in GlassPane.
+// Big text cut from clear glass (the lock screen's and power menu's clock). `backdrop` is the picture behind it.
 Item {
     id: root
 

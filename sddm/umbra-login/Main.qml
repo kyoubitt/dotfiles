@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 
 // Umbra's login screen. It opens on the very picture the boot screen ends with (plymouth/umbra); then the wallpaper
-// sharpens, the eclipse rises behind the clock and the lock screen's panel opens under it.
+// sharpens, the eclipse rises a little and whoever logs in appears in it. Its ring turns while the password is checked, goes
+// red when it is wrong and opens over the whole screen when it is right. The large digits, the wave in the power buttons and
+// the small jump of the field are ideas from ilyamiro's login screen (serpantinum).
 // It stands alone (SDDM runs it as its own user): colours and picture come from theme.conf, which
 // scripts/theme-sync.sh rewrites with every wallpaper.
 Rectangle {
@@ -13,8 +14,12 @@ Rectangle {
 
     readonly property real s: Math.max(0.6, height / 1080)
     readonly property color accent: conf("HighlightBackgroundColor", "#ffa620")
-    readonly property color onAccent: conf("HighlightTextColor", "#101010")
-    readonly property color glass: Qt.alpha(conf("FormBackgroundColor", "#101010"), 0.5)
+    readonly property color inkOnAccent: conf("HighlightTextColor", "#101010")
+    readonly property color accentSoft: Qt.tint(accent, Qt.rgba(1, 1, 1, 0.25))
+    readonly property color danger: "#ff8a80"
+    readonly property color card: Qt.alpha(Qt.tint(Qt.darker(conf("FormBackgroundColor", "#101010"), 1.6), Qt.alpha(accent, 0.085)), 0.94)      // the lock screen's panel
+    readonly property color cardHigh: Qt.tint(card, Qt.rgba(1, 1, 1, 0.12))
+    readonly property int round: Math.round(14 * s)
     readonly property string face: "Google Sans Flex"
 
     property int session: Math.max(0, sessionModel.lastIndex)
@@ -48,12 +53,12 @@ Rectangle {
 
     Connections {
         target: sddm
-        function onLoginFailed(): void { root.checking = false; root.failed = true; password.text = ""; password.forceActiveFocus(); shake.restart() }
+        function onLoginFailed(): void { root.checking = false; root.failed = true; password.text = ""; password.forceActiveFocus(); shake.restart(); flash.restart() }
         function onLoginSucceeded(): void { root.checking = false; leave.start() }
     }
     // never stay stuck on "checking" when no answer comes
     Timer { id: patience; interval: 15000; onTriggered: root.checking = false }
-    NumberAnimation { id: leave; target: root; property: "leaving"; to: 1; duration: 260; easing.type: Easing.InCubic }
+    NumberAnimation { id: leave; target: root; property: "leaving"; to: 1; duration: 340; easing.type: Easing.InCubic }
     property real leaving: 0
     // 0..1 each, one after the other
     property real light: 0
@@ -87,11 +92,13 @@ Rectangle {
         id: eclipse
         readonly property bool booted: ring.status === Image.Ready
         readonly property real u: Math.min(1.5, root.height / 1080)
-        readonly property real small: clock.height * 0.42 / (216 * u)      // round the clock in the end
+        readonly property real small: 150 * root.s / (216 * u)
+        readonly property real restY: 470 * root.s
+        property real push: 0
         width: 1; height: 1
-        x: Math.round(root.width / 2); y: Math.round(root.height / 2 + (clock.y + clock.height * 0.56 - root.height / 2) * root.light)
-        scale: 1 + (small - 1) * root.light
-        opacity: 1 - root.leaving
+        x: Math.round(root.width / 2) + push; y: Math.round(root.height / 2 + (restY - root.height / 2) * root.light)
+        scale: (1 + (small - 1) * root.light) * (1 + 7 * root.leaving * root.leaving)
+        opacity: 1 - Math.pow(root.leaving, 3)
         Item {
             scale: eclipse.u; opacity: 1 - Math.max(0, Math.min(1, root.light * 1.6 - 0.4)); visible: eclipse.booted && opacity > 0
             Repeater { model: 3; Shot { required property int index; name: "corona-" + index; anchors.centerIn: parent; opacity: 0.5 + 0.5 * Math.cos(1.1 - index * 2 * Math.PI / 3) } }
@@ -99,24 +106,72 @@ Rectangle {
             Shot { id: ring; name: "ring"; anchors.centerIn: parent }
             Shot { name: "star"; x: 216 * Math.SQRT1_2 - width / 2; y: -216 * Math.SQRT1_2 - height / 2 }
         }
-        Eclipse { width: 540 * eclipse.u; anchors.centerIn: parent; light: root.accent; dark: "#000000"; moon: 1 - 0.5 * root.light; opacity: eclipse.booted ? 0.75 * Math.max(0, root.light * 1.6 - 0.6) : 1 - 0.25 * root.light }
+        Eclipse {
+            id: halo
+            property real red: 0
+            width: 540 * eclipse.u; anchors.centerIn: parent; dark: "#000000"; moon: 1 - root.leaving
+            light: Qt.tint(root.accent, Qt.alpha(root.danger, red))
+            opacity: eclipse.booted ? Math.max(0, root.light * 1.6 - 0.6) : 1
+            // back to where it stood once the answer is there
+            RotationAnimation on rotation { running: root.checking; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+            RotationAnimation { id: settle; target: halo; property: "rotation"; to: 0; duration: 240; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
+            Connections { target: root; function onCheckingChanged(): void { if (!root.checking) settle.restart() } }
+            SequentialAnimation {
+                id: flash
+                NumberAnimation { target: halo; property: "red"; to: 1; duration: 90 }
+                PauseAnimation { duration: 900 }
+                NumberAnimation { target: halo; property: "red"; to: 0; duration: 500 }
+            }
+        }
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: eclipse; property: "push"; to: -14; duration: 50 }
+            NumberAnimation { target: eclipse; property: "push"; to: 11; duration: 60 }
+            NumberAnimation { target: eclipse; property: "push"; to: -6; duration: 60 }
+            NumberAnimation { target: eclipse; property: "push"; to: 0; duration: 70 }
+        }
+    }
+
+    // ---------- who, in the eclipse like its moon
+    Item {
+        id: who
+        width: Math.round(262 * root.s); height: width
+        x: Math.round((root.width - width) / 2) + eclipse.push; y: Math.round(eclipse.restY - height / 2)
+        opacity: Math.max(0, Math.min(1, root.open)) * (1 - Math.min(1, root.leaving * 2)); scale: 0.92 + 0.08 * root.open
+        readonly property string picture: root.person?.icon ?? ""
+        Label {
+            anchors.centerIn: parent
+            text: (root.login || "?").charAt(0).toUpperCase(); color: root.accent; style: Text.Normal
+            font.pixelSize: Math.round(112 * root.s); font.weight: Font.DemiBold; visible: photo.status !== Image.Ready || !photo.own
+        }
+        Image {
+            id: photo
+            // SDDM's own grey stand-in is not a picture of anyone
+            readonly property bool own: who.picture !== "" && !who.picture.includes("/.face.icon") && !who.picture.includes("/faces/")
+            anchors.fill: parent; source: own ? who.picture : ""; fillMode: Image.PreserveAspectCrop; visible: false; sourceSize: Qt.size(512, 512); smooth: true; mipmap: true
+            layer.enabled: true
+        }
+        Rectangle { id: disc; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true; layer.smooth: true }
+        MultiEffect { anchors.fill: parent; source: photo; maskEnabled: true; maskSource: disc; maskThresholdMin: 0.5; maskSpreadAtMin: 1; visible: photo.own && photo.status === Image.Ready }
+        MouseArea { anchors.fill: parent; enabled: users.count > 1; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: front.next() }
     }
 
     Item {
         id: front
         anchors.fill: parent
-        opacity: Math.max(0, (root.light - 0.4) / 0.6) * (1 - root.leaving)
+        opacity: Math.max(0, (root.light - 0.4) / 0.6) * (1 - Math.min(1, root.leaving * 1.6))
+        function next(): void { root.user = (root.user + 1) % users.count; password.text = ""; root.failed = false; password.forceActiveFocus() }
 
         // ---------- date and clock
         Label {
             id: date
-            x: Math.round((parent.width - width) / 2); y: Math.round(118 * root.s)
-            font.pixelSize: Math.round(20 * root.s); font.weight: Font.DemiBold
+            x: Math.round((parent.width - width) / 2); y: Math.round(44 * root.s)
+            font.pixelSize: Math.round(22 * root.s); font.weight: Font.DemiBold
         }
         GlassText {
             id: clock
-            x: Math.round((parent.width - width) / 2); y: Math.round(126 * root.s)
-            font.family: root.face; font.pixelSize: Math.round(210 * root.s); font.weight: Font.DemiBold; font.letterSpacing: -10 * root.s
+            x: Math.round((parent.width - width) / 2); y: Math.round(48 * root.s)
+            font.family: root.face; font.pixelSize: Math.round(220 * root.s); font.weight: Font.Bold; font.letterSpacing: -10 * root.s
             font.variableAxes: ({ "ROND": 100 })
             backdrop: behind
         }
@@ -125,141 +180,128 @@ Rectangle {
             onTriggered: { const now = new Date(); clock.text = Qt.formatTime(now, "hh:mm"); date.text = Qt.locale().toString(now, "dddd d MMMM") }
         }
 
-        // ---------- the panel, as on the lock screen
-        GlassPane {
-            id: panel
-            width: Math.round(440 * root.s); height: Math.round((root.askName ? 398 : 334) * root.s)
-            x: Math.round((parent.width - width) / 2); y: Math.round(clock.y + clock.height + 36 * root.s + 40 * (1 - root.open))
-            radius: 32 * root.s; color: Qt.alpha(root.conf("FormBackgroundColor", "#101010"), 0.62); backdrop: behind; frost: 7
-            opacity: Math.max(0, Math.min(1, root.open)); scale: 0.92 + 0.08 * root.open
-        }
-        // everything on it moves with it
-        Item { id: content; anchors.fill: parent; opacity: panel.opacity; transform: Translate { y: 40 * (1 - root.open) } }
-
-        // ---------- who
-        Item {
-            id: who
-            width: Math.round(104 * root.s); height: width
-            parent: content
-            x: Math.round((parent.width - width) / 2); y: Math.round(clock.y + clock.height + 60 * root.s)
-            readonly property string picture: root.person?.icon ?? ""
-            Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.rgba(1, 1, 1, 0.1); border.width: 2; border.color: Qt.alpha(root.accent, 0.9) }
-            Label {
-                anchors.centerIn: parent
-                text: (root.login || "?").charAt(0).toUpperCase(); color: root.accent
-                font.pixelSize: Math.round(42 * root.s); font.weight: Font.DemiBold; visible: photo.status !== Image.Ready || !photo.own
-            }
-            Image {
-                id: photo
-                // SDDM's own grey stand-in is not a picture of anyone
-                readonly property bool own: who.picture !== "" && !who.picture.includes("/.face.icon") && !who.picture.includes("/faces/")
-                anchors.fill: parent; source: own ? who.picture : ""; fillMode: Image.PreserveAspectCrop; visible: false; sourceSize: Qt.size(256, 256)
-            }
-            Canvas {
-                id: round
-                anchors.fill: parent; anchors.margins: 5; visible: photo.own && photo.status === Image.Ready
-                Connections { target: photo; function onStatusChanged(): void { if (photo.status === Image.Ready) round.loadImage(photo.source) } }
-                onImageLoaded: requestPaint()
-                onPaint: { if (!photo.own) return; const c = getContext("2d"); c.reset(); c.beginPath(); c.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); c.clip(); c.drawImage(photo.source, 0, 0, width, height) }
-            }
-            MouseArea { anchors.fill: parent; enabled: users.count > 1; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: { root.user = (root.user + 1) % users.count; password.text = ""; root.failed = false } }
-        }
-        Label {
-            id: name
-            parent: content
-            visible: !root.askName
-            x: Math.round((parent.width - width) / 2); y: who.y + who.height + Math.round(12 * root.s)
-            text: root.person?.shown || userModel.lastUser
-            font.pixelSize: Math.round(22 * root.s); font.weight: Font.Bold
-        }
-
-        // ---------- name (only when SDDM lists nobody) and password
-        component Field: Item {
+        // ---------- name and password
+        component Field: Rectangle {
             id: field
             property alias input: entry
             property alias text: entry.text
             property string hint: ""
             property bool secret: false
-            property color edge: "transparent"
             signal accepted()
-            width: Math.round(372 * root.s); height: Math.round(54 * root.s)
+            width: Math.round(380 * root.s); height: Math.round(52 * root.s); radius: root.round
+            color: entry.activeFocus ? root.cardHigh : root.card
             function forceActiveFocus(): void { entry.forceActiveFocus() }
-            Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.12) }
-            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border.width: 2; border.color: field.edge; Behavior on border.color { ColorAnimation { duration: 180 } } }
+            // a small jump when it is its turn
+            SequentialAnimation {
+                id: jump
+                NumberAnimation { target: field; property: "scale"; to: 1.02; duration: 120; easing.type: Easing.OutQuad }
+                NumberAnimation { target: field; property: "scale"; to: 1; duration: 250; easing.type: Easing.OutQuint }
+            }
             TextInput {
                 id: entry
-                anchors.fill: parent; anchors.leftMargin: 24 * root.s; anchors.rightMargin: 56 * root.s
-                verticalAlignment: TextInput.AlignVCenter; clip: true
+                anchors.fill: parent; anchors.leftMargin: 56 * root.s; anchors.rightMargin: 56 * root.s
+                verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: TextInput.AlignHCenter; clip: true
                 echoMode: field.secret ? TextInput.Password : TextInput.Normal; passwordCharacter: "●"
-                color: "white"; selectionColor: root.accent; selectedTextColor: root.onAccent
-                font.family: root.face; font.pixelSize: Math.round((field.secret ? 13 : 16) * root.s); font.letterSpacing: field.secret ? 4 : 0
+                color: field.secret ? root.accentSoft : "white"; selectionColor: root.accent; selectedTextColor: root.inkOnAccent
+                font.family: root.face; font.pixelSize: Math.round((field.secret ? 14 : 17) * root.s); font.letterSpacing: field.secret ? 5 : 0
                 onAccepted: field.accepted()
                 onTextEdited: root.failed = false
+                cursorDelegate: Rectangle { visible: entry.activeFocus && entry.text !== "" && !field.secret; width: Math.max(1, Math.round(2 * root.s)); color: root.accent }
+                onActiveFocusChanged: if (activeFocus) jump.restart()
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; x: 24 * root.s; text: field.hint; visible: entry.text === ""; opacity: 0.7; font.pixelSize: Math.round(16 * root.s) }
+            Label { anchors.centerIn: parent; text: field.hint; visible: entry.text === ""; opacity: 0.8; style: Text.Normal; font.pixelSize: Math.round(16 * root.s) }
         }
-        Field {
-            id: nameField
-            parent: content
-            visible: root.askName
-            x: Math.round((parent.width - width) / 2); y: password.y - height - Math.round(10 * root.s)
-            hint: "Name"; onAccepted: password.forceActiveFocus()
-        }
-        Field {
-            id: password
-            parent: content
-            property real push: 0
-            x: Math.round((parent.width - width) / 2 + push); y: Math.round(name.y + 52 * root.s + (root.askName ? 40 * root.s : 0))
-            hint: "Password"; secret: true
-            edge: root.failed ? "#ff8a80" : (input.activeFocus ? Qt.alpha(root.accent, 0.9) : "transparent")
-            onAccepted: root.enter()
-            input.enabled: !root.checking
+        Item {
+            id: content
+            anchors.fill: parent; opacity: Math.max(0, Math.min(1, root.open)); transform: Translate { y: 40 * root.s * (1 - root.open) }
             Rectangle {
-                anchors.right: parent.right; anchors.rightMargin: 9 * root.s; anchors.verticalCenter: parent.verticalCenter
-                width: Math.round(36 * root.s); height: width; radius: width / 2; color: root.accent
-                opacity: password.text !== "" && !root.checking ? 1 : 0.5
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                Icon { anchors.centerIn: parent; text: "arrow_forward"; color: root.onAccent; font.pixelSize: Math.round(20 * root.s) }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.enter() }
+                id: name
+                visible: !root.askName
+                width: Math.round(Math.max(180 * root.s, nameLine.width + 44 * root.s)); height: Math.round(46 * root.s); radius: root.round; color: root.card
+                x: Math.round((parent.width - width) / 2); y: Math.round(650 * root.s)
+                Row {
+                    id: nameLine
+                    anchors.centerIn: parent; spacing: Math.round(8 * root.s)
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.person?.shown || userModel.lastUser; style: Text.Normal; font.pixelSize: Math.round(18 * root.s); font.weight: Font.Bold }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; visible: users.count > 1; text: "unfold_more"; font.pixelSize: Math.round(20 * root.s); opacity: 0.8 }
+                }
+                MouseArea { anchors.fill: parent; enabled: users.count > 1; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: front.next() }
             }
-            SequentialAnimation {
-                id: shake
-                NumberAnimation { target: password; property: "push"; to: -14; duration: 60 }
-                NumberAnimation { target: password; property: "push"; to: 11; duration: 80 }
-                NumberAnimation { target: password; property: "push"; to: -6; duration: 80 }
-                NumberAnimation { target: password; property: "push"; to: 0; duration: 90 }
+            Field {                                     // only when SDDM lists nobody
+                id: nameField
+                visible: root.askName
+                x: Math.round((parent.width - width) / 2); y: Math.round(644 * root.s)
+                hint: "Name"; onAccepted: password.forceActiveFocus()
             }
-        }
-        Label {
-            parent: content
-            x: Math.round((parent.width - width) / 2); y: password.y + password.height + Math.round(12 * root.s)
-            color: root.failed && !root.checking ? "#ff8a80" : "white"
-            text: root.checking ? "Checking…" : root.failed ? "Wrong password, try again" : keyboard.capsLock ? "Caps Lock is on" : ""
-            font.weight: Font.Medium
+            Field {
+                id: password
+                x: Math.round((parent.width - width) / 2) + eclipse.push; y: Math.round(704 * root.s)
+                hint: "Password"; secret: true
+                onAccepted: root.enter()
+                input.enabled: !root.checking
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 7 * root.s; anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(38 * root.s); height: width; radius: Math.max(0, root.round - 4 * root.s); color: root.accent
+                    opacity: password.text !== "" && !root.checking ? 1 : 0.5
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    Icon { anchors.centerIn: parent; text: "arrow_forward"; color: root.inkOnAccent; font.pixelSize: Math.round(22 * root.s) }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.enter() }
+                }
+            }
+            Label {
+                x: Math.round((parent.width - width) / 2); y: password.y + password.height + Math.round(14 * root.s)
+                color: root.failed && !root.checking ? root.danger : "white"
+                text: root.checking ? "Checking" : root.failed ? "Wrong password, try again" : keyboard.capsLock ? "Caps Lock is on" : ""
+                font.pixelSize: Math.round(16 * root.s); font.weight: Font.DemiBold
+            }
         }
 
-        // ---------- session and power: the power menu's bar, small
-        component Round: Item {
+        // ---------- session and power: a wave fills a button while it is held
+        component Words: Row {
+            required property var of            // the button they are on
+            property color ink: "white"
+            property color sign: ink
+            spacing: Math.round(10 * root.s)
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: parent.of.icon; font.pixelSize: Math.round(22 * root.s); color: parent.sign }
+            Label {
+                TextMetrics { id: size; text: say.line.of.label; font: say.font }
+                id: say
+                readonly property var line: parent
+                anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(size.advanceWidth) + 1
+                text: line.of.told ? "Hold" : line.of.label; color: line.ink; style: Text.Normal; font.pixelSize: Math.round(16 * root.s); font.weight: Font.DemiBold
+            }
+        }
+        component Pill: Rectangle {
             id: pill
             property string icon
             property string label
-            property bool hold: false           // power buttons want a short hold, like the power menu
+            property bool hold: false
             property color tone: root.accent
             property real held: 0
-            readonly property bool lit: ma.containsMouse || ma.pressed || brief.running
-            readonly property string says: brief.running ? "Keep holding" : label
+            readonly property bool told: brief.running
             signal used()
-            width: Math.round(48 * root.s); height: width
-            scale: lit ? 1.16 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.alpha(pill.hold && pill.held > 0 ? pill.tone : "white", pill.lit ? 0.22 : 0); Behavior on color { ColorAnimation { duration: 120 } } }
-            Icon { anchors.centerIn: parent; text: pill.icon; font.pixelSize: Math.round(24 * root.s); color: pill.tone === root.accent ? "white" : pill.tone }
-            Shape {                             // closes while it is held
-                anchors.fill: parent; visible: pill.held > 0; preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: "transparent"; strokeColor: pill.tone; strokeWidth: 3 * root.s; capStyle: ShapePath.RoundCap
-                    PathAngleArc { centerX: pill.width / 2; centerY: centerX; radiusX: pill.width / 2 - 1.5 * root.s; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * pill.held }
+            width: Math.round(line.width + 40 * root.s); height: Math.round(52 * root.s); radius: root.round
+            color: ma.containsMouse || ma.pressed ? root.cardHigh : root.card
+            scale: ma.pressed ? 0.97 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Canvas {
+                id: wave
+                property real phase: 0
+                anchors.fill: parent; visible: pill.held > 0
+                NumberAnimation on phase { running: pill.held > 0; from: 0; to: 2 * Math.PI; duration: 800; loops: Animation.Infinite }
+                onPhaseChanged: requestPaint()
+                onPaint: {
+                    const c = getContext("2d"); c.reset(); if (pill.held <= 0) return
+                    c.beginPath(); c.roundedRect(0, 0, width, height, pill.radius, pill.radius); c.clip()
+                    const amp = 9 * root.s * Math.sin(Math.min(1, pill.held) * Math.PI), at = width * pill.held
+                    c.fillStyle = pill.tone; c.beginPath(); c.moveTo(0, 0)
+                    for (let y = 0; y <= height; y += 3) c.lineTo(at + amp * Math.sin(y / height * 5 + phase), y)
+                    c.lineTo(at + amp * Math.sin(5 + phase), height); c.lineTo(0, height); c.closePath(); c.fill()
                 }
             }
+            Words { id: line; of: pill; anchors.centerIn: parent; sign: pill.hold ? pill.tone : "white" }
+            // the same words in dark, as far as the wave has come
+            Item { width: parent.width * pill.held; height: parent.height; clip: true; visible: pill.held > 0; Words { of: pill; x: line.x; y: line.y; ink: root.inkOnAccent } }
             Timer { id: brief; interval: 1100 }
             MouseArea {
                 id: ma
@@ -272,25 +314,12 @@ Rectangle {
             NumberAnimation { id: fill; target: pill; property: "held"; to: 1; duration: 700; onFinished: if (pill.held >= 1) pill.used() }
             NumberAnimation { id: drain; target: pill; property: "held"; to: 0; duration: 200 }
         }
-        GlassPane {
-            id: bar
-            visible: buttons.width > 0
-            width: buttons.width + Math.round(24 * root.s); height: Math.round(68 * root.s); radius: height / 2
-            x: Math.round((parent.width - width) / 2); y: Math.round(parent.height - height - 78 * root.s + 30 * (1 - root.open))
-            color: panel.color; backdrop: behind; frost: 7; opacity: panel.opacity
-        }
         Row {
-            id: buttons
-            x: Math.round((parent.width - width) / 2); y: Math.round(bar.y + (bar.height - height) / 2); spacing: Math.round(10 * root.s); opacity: panel.opacity
-            Round { icon: "desktop_windows"; label: root.desktop?.shown || "Session"; visible: sessions.count > 1; onUsed: root.session = (root.session + 1) % sessions.count }
-            Round { icon: "bedtime"; label: "Sleep"; visible: sddm.canSuspend; hold: true; onUsed: sddm.suspend() }
-            Round { icon: "restart_alt"; label: "Restart"; visible: sddm.canReboot; hold: true; onUsed: sddm.reboot() }
-            Round { icon: "power_settings_new"; label: "Shut down"; tone: "#ff8a80"; visible: sddm.canPowerOff; hold: true; onUsed: sddm.powerOff() }
-        }
-        Label {
-            readonly property Item on: { for (let i = 0; i < buttons.children.length; i++) if (buttons.children[i].lit) return buttons.children[i]; return null }
-            x: Math.round((parent.width - width) / 2); y: bar.y + bar.height + Math.round(16 * root.s)
-            text: on?.says ?? ""; font.pixelSize: Math.round(15 * root.s); font.weight: Font.Medium; opacity: on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } }
+            x: Math.round((parent.width - width) / 2); y: Math.round(parent.height - height - 44 * root.s + 30 * root.s * (1 - root.open)); spacing: Math.round(10 * root.s); opacity: content.opacity
+            Pill { icon: "desktop_windows"; label: root.desktop?.shown || "Session"; visible: sessions.count > 1; onUsed: root.session = (root.session + 1) % sessions.count }
+            Pill { icon: "bedtime"; label: "Sleep"; visible: sddm.canSuspend; hold: true; onUsed: sddm.suspend() }
+            Pill { icon: "restart_alt"; label: "Restart"; visible: sddm.canReboot; hold: true; onUsed: sddm.reboot() }
+            Pill { icon: "power_settings_new"; label: "Shut down"; tone: root.danger; visible: sddm.canPowerOff; hold: true; onUsed: sddm.powerOff() }
         }
     }
     Component.onCompleted: (askName ? nameField : password).forceActiveFocus()
