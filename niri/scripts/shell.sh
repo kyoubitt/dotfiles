@@ -38,11 +38,12 @@ XDG_DATA_DIRS="$(data_dirs)"
 export XDG_DATA_DIRS
 
 mkdir -p "$HOME/.cache"
-# MALLOC_*: fewer allocator arenas and earlier trimming, about 50 MB less memory.
+# MALLOC_CONF: quickshell brings its own memory allocator (jemalloc), which keeps 48 pools on a processor with 12 threads and
+# holds on to what was freed. Two pools, given back after half a second: about 120 MB less.
 # mesa_glthread, GALLIUM_THREAD: no extra driver threads for each window, about 45 MB less and no slower.
 # QML_DISABLE_DISK_CACHE: the compiled-QML cache can serve old code after an edit.
 # ulimit -c: allow core dumps (coredumpctl), and log how the shell exited, to find random crashes.
-export MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 QML_DISABLE_DISK_CACHE=1
+export MALLOC_CONF=narenas:2,tcache_max:4096,dirty_decay_ms:500,muzzy_decay_ms:0,background_thread:true,thp:never QML_DISABLE_DISK_CACHE=1
 export mesa_glthread=false GALLIUM_THREAD=0
 [[ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json __GLX_VENDOR_LIBRARY_NAME=mesa
 setsid bash -c 'ulimit -c unlimited

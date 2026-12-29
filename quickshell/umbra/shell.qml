@@ -70,9 +70,6 @@ ShellRoot {
         }
     }
 
-    // Frees script garbage every few minutes, so the shell does not creep up in memory over a long session.
-    Timer { interval: 300000; repeat: true; running: true; onTriggered: gc() }
-
     // === Panel Loaders ===
     // The wallpaper window is always there so overview/backdrop blur can render.
     LazyLoader {
