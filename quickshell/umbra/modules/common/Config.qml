@@ -661,18 +661,17 @@ Singleton {
             }
 
             property JsonObject gameMode: JsonObject {
-                property bool autoDetect: false
+                property bool auto: true               // starts with a full screen game
+                property list<string> apps: []         // also count as a game: part of the app's name
+                property bool quiet: true
                 property bool disableAnimations: true
                 property bool disableEffects: true
-                property bool disableNiriAnimations: true
                 property bool disableReloadToasts: true
-                property bool disableDiscoverOverlay: true
-                property bool minimalMode: true // Make panels transparent/minimal during GameMode
-                // Throttle Niri window list updates - 100ms = 10 FPS, sufficient for smooth UI
-                // Lower values increase CPU usage with diminishing returns on perceived smoothness
                 property int niriWindowListUpdateIntervalMs: 100
-                property int niriWindowListUpdateIntervalMsGameMode: 500 // 2 FPS during gaming - minimal overhead
-                property int checkInterval: 5000 // ms - fallback only, events are primary
+            }
+
+            property JsonObject screenTime: JsonObject {
+                property bool on: true
             }
 
             property JsonObject reloadToasts: JsonObject {

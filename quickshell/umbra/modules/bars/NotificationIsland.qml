@@ -12,7 +12,7 @@ Scope {
 
     readonly property var queue: Notifications.popupList
     property var current: null            // stays while the sheet closes over it
-    readonly property bool calm: !GlobalStates.screenLocked && !(GameMode.active && GameMode.suppressNotifications)
+    readonly property bool calm: !GlobalStates.screenLocked
     // today opens from the same tab: a message then floats just under it
     readonly property bool under: BarState.middle.open || BarState.middle.p > 0.01
     readonly property bool open: queue.length > 0 && calm

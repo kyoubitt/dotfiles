@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "."
+import qs.services
 
 Item {
     id: root
@@ -20,7 +21,7 @@ Item {
     property bool hasActiveAudio: false
     property bool isRestarting: false
     property int consecutiveCrashes: 0
-    property bool processEnabled: activeConsumers > 0 && (isPlaying || isDecaying) && !isRestarting
+    property bool processEnabled: activeConsumers > 0 && (isPlaying || isDecaying) && !isRestarting && !GameMode.plain
 
     function registerConsumer() {
         activeConsumers++;

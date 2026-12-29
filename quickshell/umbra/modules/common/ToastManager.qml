@@ -28,7 +28,7 @@ Scope {
     function shouldShowReloadToast(): bool {
         if (!(Config.options?.reloadToasts?.enable ?? true)) return false
         
-        if (GameMode.disableReloadToasts && (GameMode.active || GameMode.hasAnyFullscreenWindow || GameMode.suppressNiriToast)) {
+        if (GameMode.disableReloadToasts && (GameMode.active || GameMode.hasAnyFullscreenWindow)) {
             return false
         }
         

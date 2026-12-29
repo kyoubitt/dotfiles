@@ -34,6 +34,7 @@ ShellRoot {
     // Force singleton instantiation
     property var _idleService: Idle
     property var _gameModeService: GameMode
+    property var _screenTimeService: ScreenTime
     property var _windowPreviewService: WindowPreviewService
     property var _weatherService: Weather
     property var _powerProfilePersistence: PowerProfilePersistence

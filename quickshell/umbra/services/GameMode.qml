@@ -7,156 +7,56 @@ import Quickshell.Io
 import qs.modules.common
 import qs.services
 
-/**
- * GameMode service - detects fullscreen windows and disables effects for performance.
- * 
- * Activates automatically when:
- * - autoDetect is enabled AND
- * - The focused window covers the full output (fullscreen)
- * 
- * Can also be toggled manually via toggle()/activate()/deactivate()
- * Manual state persists to file.
- */
+// Game mode: while a game fills the screen, messages wait and the shell does without animations, blur and moving sound
+// bars. It starts by itself for games (not for films, which want their volume pop-up and glass) or by hand, and ends with
+// the game or by hand. Nothing it changes is saved, so there is nothing to put back after a crash.
 Singleton {
     id: root
 
-    function _log(...args): void {
-        if (Quickshell.env("QS_DEBUG") === "1") console.log(...args);
+    readonly property var options: Config.options?.gameMode ?? ({})
+    readonly property bool active: byHand || playing
+    property bool byHand: false
+    property bool playing: false
+    readonly property bool quiet: active && (options.quiet ?? true)                    // messages wait, urgent ones don't
+    readonly property bool disableAnimations: options.disableAnimations ?? true
+    readonly property bool disableEffects: options.disableEffects ?? true
+    readonly property bool minimalMode: false
+    readonly property bool plain: active && disableEffects
+    readonly property bool still: active && disableAnimations
+    readonly property bool visualizersSuppressed: plain
+    readonly property bool disableReloadToasts: options.disableReloadToasts ?? true
+
+    property double since: 0
+    onActiveChanged: {
+        if (active) { since = Date.now(); return }
+        // who wrote meanwhile, in one message
+        const w = Focus.waited(since)
+        if ((options.quiet ?? true) && w.count > 0) Quickshell.execDetached(["notify-send", "-a", "Game mode", "--", w.count === 1 ? "1 message waited" : w.count + " messages waited", w.names])
     }
 
-    // Public API
-    property bool active: _manualActive || _autoActive
-    readonly property bool autoDetect: Config.options?.gameMode?.autoDetect ?? true
-    property bool manuallyActivated: _manualActive
-    
-    // When autoDetect is disabled, immediately clear auto state
-    onAutoDetectChanged: {
-        if (!autoDetect) {
-            _autoActive = false
-            sustainedFullscreenTimer.stop()
-            root._log("[GameMode] autoDetect disabled, clearing auto state")
-        } else {
-            // Re-check when enabled
-            checkFullscreen()
-        }
-    }
-    
-    // True if ANY window in ANY workspace is fullscreen (for toast suppression)
-    property bool hasAnyFullscreenWindow: false
+    function toggle(): void { if (active) deactivate(); else activate() }
+    function activate(): void { byHand = true }
+    // by hand it also stays off for the game that is running
+    function deactivate(): void { byHand = false; if (playing) { refused = NiriService.activeWindow?.id ?? -1; playing = false } }
+    property int refused: -1
 
-    // Per-output answer for the floating dock: only the focused window counts
-    // (a fullscreen-sized window on another workspace must not hide it).
-    function hasFullscreenOnOutput(outputName: string): bool {
-        void NiriService.windows
-        return root.isWindowFullscreen(NiriService.activeWindow)
-    }
-    
-    // Suppress niri reload toast briefly after GameMode changes
-    property bool suppressNiriToast: false
-
-    // Internal state
-    property bool _manualActive: false
-    property bool _autoActive: false
-    property bool _initialized: false
-
-    // Config-driven behavior (reactive bindings - re-evaluated when Config changes)
-    readonly property bool disableAnimations: Config.options?.gameMode?.disableAnimations ?? true
-    readonly property bool disableEffects: Config.options?.gameMode?.disableEffects ?? true
-    readonly property bool disableReloadToasts: Config.options?.gameMode?.disableReloadToasts ?? true
-    readonly property bool minimalMode: Config.options?.gameMode?.minimalMode ?? true
-    readonly property int checkInterval: Config.options?.gameMode?.checkInterval ?? 5000
-    readonly property bool controlNiriAnimations: Config.options?.gameMode?.disableNiriAnimations ?? true
-    
-    // React to controlNiriAnimations changes while active
-    onControlNiriAnimationsChanged: {
-        if (active && CompositorService.isNiri) {
-            // When setting enabled AND gamemode active -> disable niri animations
-            // When setting disabled -> re-enable niri animations
-            root._suppressAutoCheck = true
-            autoCheckCooldown.restart()
-            setNiriAnimations(!active || !controlNiriAnimations)
-        }
-    }
-
-    // External process control (optional)
-    readonly property bool disableDiscoverOverlay: Config.options?.gameMode?.disableDiscoverOverlay ?? true
-    readonly property string _discoverOverlayServiceName: "discover-overlay.service"
-
-    // Fullscreen detection threshold (allow small margin for bar/gaps)
-    readonly property int _marginThreshold: 4   // a real fullscreen window covers the whole output; a maximised one leaves the bar strip (50 px)
-
-    // With "gaps 0" in niri config, an ordinary single maximized window is
-    // geometrically indistinguishable from a true fullscreen one (niri's IPC has no
-    // is_fullscreen flag to fall back on). A count-based hysteresis can still be
-    // satisfied within a fraction of a second if window-focus events happen to burst,
-    // so instead require the fullscreen-sized state to hold continuously, in wall-clock
-    // time, before treating it as a real game rather than a momentary window switch.
-    readonly property int _sustainDurationMs: 6000
-
-    Timer {
-        id: sustainedFullscreenTimer
-        interval: root._sustainDurationMs
-        repeat: false
-        onTriggered: {
-            if (!root._autoActive) {
-                root._autoActive = true
-                root._log("[GameMode] Auto-detect: fullscreen-sized window sustained, activating")
-            }
-        }
-    }
-
-    // Applying setNiriAnimations() triggers "niri msg action reload-config", which itself
-    // emits window layout-changed events. Without this guard those self-triggered events feed
-    // straight back into checkFullscreen(), which can re-toggle _autoActive and reapply the
-    // config edit forever (seen as a continuous reload loop burning CPU at idle).
-    property bool _suppressAutoCheck: false
-
-    Timer {
-        id: autoCheckCooldown
-        interval: 1500
-        onTriggered: root._suppressAutoCheck = false
-    }
-
-    // State file path
-    readonly property string _stateFile: Quickshell.env("HOME") + "/.local/state/quickshell/user/gamemode_active"
-
-    // IPC handler for external control
     IpcHandler {
         target: "gamemode"
         function toggle(): void { root.toggle() }
         function activate(): void { root.activate() }
         function deactivate(): void { root.deactivate() }
-        function status(): void { 
-            root._log("[GameMode] Status - active:", root.active, "manual:", root._manualActive, "auto:", root._autoActive)
-        }
+        function status(): string { return root.byHand ? "on" : root.playing ? "on, by itself" : "off" }
     }
 
-    function toggle() {
-        _manualActive = !_manualActive
-        _saveState()
-        root._log("[GameMode] Toggled manually:", _manualActive)
+    // ---- is it a game?
+    readonly property int _marginThreshold: 4   // a full screen window covers the whole output; a maximised one leaves the bar
+    readonly property var named: /^(steam_app_|steam_proton|gamescope|minecraft|net\.minecraft|cs2$|dota2$|hl2_linux|retroarch|org\.libretro|osu!?$|factorio|love$|scummvm|dosbox)|\.exe$|\.x86(_64)?$/i
+    function isGame(window: var): bool {
+        const id = String(window?.app_id ?? "")
+        if (id === "") return false
+        const own = (options.apps ?? []).some(a => a !== "" && id.toLowerCase().includes(String(a).toLowerCase()))
+        return own || named.test(id) || [...(DesktopEntries.heuristicLookup(id)?.categories ?? [])].includes("Game")
     }
-
-    function activate() {
-        _manualActive = true
-        _saveState()
-        root._log("[GameMode] Activated manually")
-    }
-
-    function deactivate() {
-        _manualActive = false
-        _saveState()
-        root._log("[GameMode] Deactivated manually")
-    }
-
-    function _saveState() {
-        saveProcess.running = true
-    }
-
-    function _loadState() {
-        stateReader.reload()
-    }
-
     // Check if a window is fullscreen by comparing to output size
     function isWindowFullscreen(window) {
         if (!window) return false
@@ -200,286 +100,29 @@ Singleton {
         return widthMatch && heightMatch
     }
     
-    // Check if ANY window across all workspaces is fullscreen
-    function checkAnyFullscreenWindow(): bool {
-        if (!CompositorService.isNiri) return false
-        const windows = NiriService.windows
-        if (!windows || !Array.isArray(windows)) return false
-        
-        for (let i = 0; i < windows.length; i++) {
-            if (isWindowFullscreen(windows[i])) return true
-        }
-        return false
+    property bool hasAnyFullscreenWindow: false
+    // for the dock: only the focused window counts
+    function hasFullscreenOnOutput(outputName: string): bool {
+        void NiriService.windows
+        return root.isWindowFullscreen(NiriService.activeWindow)
     }
 
-    // Debounce timer for fullscreen checks
-    Timer {
-        id: checkDebounce
-        interval: 300  // Faster response
-        onTriggered: root._doCheckFullscreen()
+    function look(): void {
+        hasAnyFullscreenWindow = (NiriService.windows ?? []).some(w => root.isWindowFullscreen(w))
+        const w = NiriService.activeWindow
+        if (refused >= 0 && !(NiriService.windows ?? []).some(x => x.id === refused)) refused = -1
+        const game = (options.auto ?? true) && !!w && w.id !== refused && root.isWindowFullscreen(w) && root.isGame(w)
+        if (!game) { sure.stop(); playing = false }
+        else if (!playing && !sure.running) sure.restart()
     }
-
-    // Auto-detection: check focused window (debounced)
-    function checkFullscreen() {
-        checkDebounce.restart()
-    }
-
-    function _doCheckFullscreen() {
-        if (!CompositorService.isNiri) {
-            _autoActive = false
-            sustainedFullscreenTimer.stop()
-            hasAnyFullscreenWindow = false
-            return
-        }
-
-        // Always update hasAnyFullscreenWindow (for toast suppression)
-        hasAnyFullscreenWindow = checkAnyFullscreenWindow()
-
-        if (!autoDetect) {
-            _autoActive = false
-            sustainedFullscreenTimer.stop()
-            return
-        }
-
-        // Ignore layout churn caused by our own reload-config call (see _suppressAutoCheck above)
-        if (_suppressAutoCheck) {
-            root._log("[GameMode] Ignoring fullscreen check during self-triggered reload cooldown")
-            return
-        }
-
-        const focusedWindow = NiriService.activeWindow
-        const isFullscreen = isWindowFullscreen(focusedWindow)
-
-        if (isFullscreen) {
-            // Start (or keep running) the sustain timer; only flips _autoActive once it
-            // has held continuously for _sustainDurationMs. A single momentarily
-            // fullscreen-sized window (e.g. switching focus) won't trigger it.
-            if (!sustainedFullscreenTimer.running && !_autoActive) {
-                sustainedFullscreenTimer.restart()
-            }
-        } else {
-            // Any non-fullscreen reading cancels a pending activation and immediately
-            // clears an active one - no reason to stay "active" once it's no longer true.
-            sustainedFullscreenTimer.stop()
-            if (_autoActive) {
-                _autoActive = false
-                root._log("[GameMode] Auto-detect: no longer fullscreen-sized, deactivating")
-            }
-        }
-    }
-
-    // State persistence - read
-    FileView {
-        id: stateReader
-        path: Qt.resolvedUrl(root._stateFile)
-
-        onLoaded: {
-            const content = stateReader.text()
-            root._manualActive = (content.trim() === "1")
-            root._initialized = true
-            root._log("[GameMode] Initialized, manual:", root._manualActive)
-        }
-
-        onLoadFailed: (error) => {
-            // File doesn't exist yet, that's fine
-            root._manualActive = false
-            root._initialized = true
-            root._log("[GameMode] Initialized (no saved state)")
-        }
-    }
-
-    // State persistence - write via process
-    Process {
-        id: saveProcess
-        command: [
-            "/usr/bin/bash",
-            "-c",
-            "mkdir -p ~/.local/state/quickshell/user\n" +
-            "echo " + (root._manualActive ? "1" : "0") + " > " + root._stateFile
-        ]
-        onExited: root._log("[GameMode] State saved:", root._manualActive)
-    }
-
-    // React to window changes
+    Timer { id: soon; interval: 300; onTriggered: root.look() }
+    // a window is full screen for a moment while others come and go: it has to stay so
+    Timer { id: sure; interval: 1500; onTriggered: root.playing = true }
     Connections {
         target: NiriService
-        enabled: CompositorService.isNiri && root._initialized
-
-        function onActiveWindowChanged() {
-            root.checkFullscreen()
-        }
-
-        function onWindowsChanged() {
-            // Only update hasAnyFullscreenWindow if not already checking
-            if (!checkDebounce.running) {
-                root.hasAnyFullscreenWindow = root.checkAnyFullscreenWindow()
-            }
-        }
+        function onActiveWindowChanged() { soon.restart() }
+        function onWindowsChanged() { if (!soon.running) soon.start() }
     }
-
-    // Periodic check as fallback - uses config interval
-    Timer {
-        id: fallbackTimer
-        interval: root.checkInterval
-        running: root.autoDetect && CompositorService.isNiri && root._initialized
-        repeat: true
-        onTriggered: {
-            if (!checkDebounce.running) {
-                root.checkFullscreen()
-            }
-        }
-    }
-
-    // Initial setup
-    Component.onCompleted: {
-        root._log("[GameMode] Service starting...")
-        Quickshell.execDetached(["/usr/bin/mkdir", "-p", Quickshell.env("HOME") + "/.local/state/quickshell/user"])
-        initTimer.restart()
-    }
-
-    Timer {
-        id: initTimer
-        interval: 200
-        onTriggered: {
-            root._loadState()
-            if (CompositorService.isNiri) {
-                root.checkFullscreen()
-            }
-        }
-    }
-
-    // Niri animations control
-    readonly property string niriConfigPath: Quickshell.env("HOME") + "/.config/niri/config.kdl"
-
-    function setNiriAnimations(enabled) {
-        if (!controlNiriAnimations) return
-
-        const sedExpr = enabled
-            ? "sed -i '/^animations {/,/^}/ s/^\\([ \\t]*\\)off$/\\1\\/\\/off/' \"" + niriConfigPath + "\"\n"
-            : "sed -i '/^animations {/,/^}/ s/^\\([ \\t]*\\)\\/\\/off$/\\1off/' \"" + niriConfigPath + "\"\n"
-
-        niriAnimProcess.command = [
-            "/usr/bin/bash",
-            "-c",
-            sedExpr + "/usr/bin/niri msg action reload-config"
-        ]
-        niriAnimProcess.running = true
-    }
-
-    Process {
-        id: niriAnimProcess
-        onExited: (code, status) => {
-            if (code === 0) {
-                root._log("[GameMode] Niri animations updated")
-            }
-            suppressClearTimer.restart()
-        }
-    }
-
-    Timer {
-        id: suppressClearTimer
-        interval: 2000
-        onTriggered: {
-            root._log("[GameMode] Clearing suppressNiriToast")
-            root.suppressNiriToast = false
-        }
-    }
-
-    // Track last niri animation state to avoid redundant updates
-    property bool _lastNiriAnimState: true
-
-    // Debounce timer for niri animation changes
-    Timer {
-        id: niriAnimDebounce
-        interval: 500
-        onTriggered: {
-            const shouldEnable = !root.active
-            if (shouldEnable !== root._lastNiriAnimState) {
-                root._lastNiriAnimState = shouldEnable
-                root._suppressAutoCheck = true
-                autoCheckCooldown.restart()
-                root.setNiriAnimations(shouldEnable)
-            }
-        }
-    }
-
-    // React to active changes for Niri animations
-    onActiveChanged: {
-        root._log("[GameMode] Active:", active, "(manual:", _manualActive, "auto:", _autoActive, ")")
-        if (CompositorService.isNiri && controlNiriAnimations) {
-            root.suppressNiriToast = true
-            niriAnimDebounce.restart()
-        }
-
-        // External processes control
-        if (root.disableDiscoverOverlay) {
-            discoverOverlayDebounce.restart()
-        }
-    }
-
-    // Track last applied state for discover-overlay control
-    property bool _lastDiscoverOverlayGameState: false
-
-    Timer {
-        id: discoverOverlayDebounce
-        interval: 800
-        repeat: false
-        onTriggered: {
-            if (!root.disableDiscoverOverlay)
-                return
-
-            const shouldStop = root.active
-            if (shouldStop === root._lastDiscoverOverlayGameState)
-                return
-            root._lastDiscoverOverlayGameState = shouldStop
-
-            if (shouldStop) {
-                root._log("[GameMode] Stopping", root._discoverOverlayServiceName)
-                discoverOverlayStopProc.running = true
-            } else {
-                root._log("[GameMode] Starting", root._discoverOverlayServiceName)
-                discoverOverlayStartProc.running = true
-            }
-        }
-    }
-
-    Process {
-        id: discoverOverlayStopProc
-        command: [
-            "/usr/bin/systemctl",
-            "--user",
-            "stop",
-            root._discoverOverlayServiceName
-        ]
-        onExited: (code, status) => {
-            root._log("[GameMode] systemctl stop exited:", code)
-            // Ensure stray processes are gone even if service was not the parent.
-            discoverOverlayKillProc.running = true
-        }
-    }
-
-    Process {
-        id: discoverOverlayKillProc
-        command: [
-            "/usr/bin/pkill",
-            "-f",
-            "/usr/bin/discover-overlay"
-        ]
-        onExited: (code, status) => {
-            root._log("[GameMode] pkill discover-overlay exited:", code)
-        }
-    }
-
-    Process {
-        id: discoverOverlayStartProc
-        command: [
-            "/usr/bin/systemctl",
-            "--user",
-            "start",
-            root._discoverOverlayServiceName
-        ]
-        onExited: (code, status) => {
-            root._log("[GameMode] systemctl start exited:", code)
-        }
-    }
+    onOptionsChanged: soon.restart()
+    Component.onCompleted: soon.restart()
 }

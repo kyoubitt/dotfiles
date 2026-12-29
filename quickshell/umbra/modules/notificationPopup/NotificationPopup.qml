@@ -63,7 +63,7 @@ Scope {
                 id: popupWindow
                 required property var modelData
                 screen: modelData
-                visible: (Notifications.popupList.length > 0) && !GlobalStates.screenLocked && !(GameMode.active && GameMode.suppressNotifications)
+                visible: (Notifications.popupList.length > 0) && !GlobalStates.screenLocked
 
                 WlrLayershell.namespace: "quickshell:notificationPopup"
                 WlrLayershell.layer: WlrLayer.Overlay

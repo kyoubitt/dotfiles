@@ -86,9 +86,12 @@ Singleton {
             }
         }
         onExited: {
-            root.items = indexer.buffer
             root.loading = false
-            indexFile.setText(JSON.stringify(indexer.buffer))
+            // the same list again would only make an open picker build itself anew
+            const now = JSON.stringify(indexer.buffer)
+            if (now === JSON.stringify(root.items)) return
+            root.items = indexer.buffer
+            indexFile.setText(now)
         }
     }
 

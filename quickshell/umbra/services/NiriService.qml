@@ -35,9 +35,7 @@ Singleton {
     property var mruWindowIds: []
     property var activeWindow: null  // Currently focused window object
 
-    readonly property int windowListUpdateIntervalMs: (GameMode.active
-        ? (Config.options?.gameMode?.niriWindowListUpdateIntervalMsGameMode ?? 200)
-        : (Config.options?.gameMode?.niriWindowListUpdateIntervalMs ?? 50))
+    readonly property int windowListUpdateIntervalMs: Config.options?.gameMode?.niriWindowListUpdateIntervalMs ?? 50
 
     property bool inOverview: false
 
@@ -178,15 +176,6 @@ Singleton {
 
     function handleNiriEvent(event) {
         const eventType = Object.keys(event)[0]
-
-        // During GameMode, skip non-essential events to reduce CPU usage
-        if (GameMode.active) {
-            // Only process critical events: focus changes, window open/close
-            const criticalEvents = ['WindowFocusChanged', 'WindowClosed', 'WindowOpenedOrChanged', 'WorkspaceActivated']
-            if (!criticalEvents.includes(eventType)) {
-                return
-            }
-        }
 
         switch (eventType) {
         case 'WorkspacesChanged':
@@ -485,6 +474,9 @@ Singleton {
             if (_windowsDirty) {
                 windows = sortWindowsByLayout(_pendingWindows)
                 _windowsDirty = false
+                // a new window that has the focus, and one that became full screen, get no word of their own
+                const focused = windows.find(w => w.is_focused) ?? null
+                if (activeWindow !== focused) activeWindow = focused
             }
         }
     }

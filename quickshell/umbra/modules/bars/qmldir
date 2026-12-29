@@ -102,6 +102,7 @@ ComputerSection 1.0 ComputerSection.qml
 WallpaperSection 1.0 WallpaperSection.qml
 RecordOverlay 1.0 RecordOverlay.qml
 RecordPill 1.0 RecordPill.qml
+ScreenTimePage 1.0 ScreenTimePage.qml
 RecordCard 1.0 RecordCard.qml
 SoundLevel 1.0 SoundLevel.qml
 singleton CapsLock 1.0 CapsLock.qml

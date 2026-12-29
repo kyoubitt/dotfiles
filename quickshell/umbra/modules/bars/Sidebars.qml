@@ -60,7 +60,7 @@ Scope {
             // How far the panel has grown out of its screen edge (iNiR's morph): 0 = a thin band on the edge, 1 = open.
             property real progress: 0
             onOnChanged: { progress = on ? 1 : 0; if (!on) { tab = "main" } }
-            Behavior on progress { NumberAnimation { id: slide; duration: win.on ? 260 : 120; easing.type: win.on ? Easing.OutExpo : Easing.InCubic } }
+            Behavior on progress { NumberAnimation { id: slide; duration: win.on ? BarStyle.motionNormal : BarStyle.motionFast; easing.type: win.on ? Easing.OutExpo : Easing.InCubic } }
             Binding { target: BarState; property: "panelEnter"; value: win.progress }
             onWantedChanged: {
                 if (wanted === "") { on = false; swapTimer.stop(); return }

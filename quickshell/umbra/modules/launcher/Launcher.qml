@@ -1033,7 +1033,7 @@ PanelWindow {
         property real animProgress: launcherWindow.isVisible ? 1.0 : 0.0
         Behavior on animProgress {
             NumberAnimation {
-                duration: launcherWindow.isVisible ? 240 : 140
+                duration: launcherWindow.isVisible ? BarStyle.motionNormal : BarStyle.motionFast
                 easing.type: launcherWindow.isVisible ? Easing.OutBack : Easing.InQuad
                 easing.overshoot: launcherWindow.isVisible ? 0.9 : 1.0
             }

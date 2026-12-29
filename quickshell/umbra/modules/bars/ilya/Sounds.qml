@@ -40,7 +40,7 @@ Item {
 
     Connections {
         target: Svc.Notifications
-        function onNotify(notification) { if (!Svc.Notifications.silent) root.playSfx("notifications/Sine.wav", 0.9); }
+        function onNotify(notification) { if (!Svc.Notifications.hushed) root.playSfx("notifications/Sine.wav", 0.9); }
     }
 
     // Umbra's own, made by scripts/sounds/make.py. what: full, lock, unlock, wrong / shutter, tick, record-start, record-stop

@@ -25,7 +25,7 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 - **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
 - **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures, copy the text in them, QR codes, pick a colour; countdown, sound, pause, cutting and GIFs for videos.
 - **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
-- **Extras**, each with its own switch: Focus (messages wait, the clock counts down), another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
+- **Extras**, each with its own switch: Focus (messages wait, the clock counts down), game mode (starts with a full screen game: no blur, no animations, messages wait), screen time per app, another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
 - **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse over your wallpaper.
 - **Touch**: swipe panels in from the edges, hold for the right-click menu.
 - **Orbit**, a Spotify client in QML.

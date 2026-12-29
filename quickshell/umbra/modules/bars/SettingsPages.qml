@@ -152,6 +152,13 @@ QtObject {
                 { t: "toggle", icon: "hearing", label: "Same sound on both sides", path: "bars.eq.mono", def: false },
                 { t: "toggle", icon: "swap_horiz", label: "Swap left and right", path: "bars.eq.swap", def: false },
                 { t: "actions", icon: "tune", label: "Shape the sound", acts: [{ text: "Open", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "barpopup", "open", "media"] }] } ] } ] },
+        { head: "Apps", name: "Game mode", icon: "sports_esports", blurb: "Quiet and fast while you play", groups: [
+            { title: "", rows: [
+                { t: "toggle", icon: "fullscreen", label: "Start with a full screen game", hint: "Films don't count. The quick panel has a switch for by hand", path: "gameMode.auto", def: true },
+                { t: "toggle", icon: "notifications_paused", label: "Messages wait", hint: "Urgent ones still come through. Afterwards one message says who wrote", path: "gameMode.quiet", def: true },
+                { t: "toggle", icon: "animation", label: "No animations", path: "gameMode.disableAnimations", def: true },
+                { t: "toggle", icon: "blur_off", label: "No blur, no moving sound bars", path: "gameMode.disableEffects", def: true },
+                { t: "list", icon: "add_circle", label: "Also a game", hint: "Part of an app's name, for games that are not recognised", ghost: "Add a name, then Enter", path: "gameMode.apps" } ] } ] },
         // ---- Alerts
         { head: "Alerts", name: "Messages", icon: "notifications", blurb: "", groups: [
             { title: "", rows: [
@@ -214,6 +221,12 @@ QtObject {
         { head: "You", name: "Profile", icon: "person", blurb: "", groups: [
             { title: "", rows: [
                 { t: "user", label: "You" } ] } ] },
+        { head: "You", name: "Screen time", icon: "hourglass_bottom", blurb: "How long each app was in front", groups: [
+            { title: "", rows: [
+                { t: "screentime", label: "Screen time" } ] },
+            { title: "", rows: [
+                { t: "toggle", icon: "timer", label: "Count it", hint: "Only app names and minutes, for 30 days, on this computer", path: "screenTime.on", def: true },
+                { t: "forget", icon: "delete", label: "Forget everything" } ] } ] },
         { head: "You", name: "Clock and weather", icon: "schedule", blurb: "", groups: [
             { title: "", rows: [
                 { t: "choice", icon: "schedule", label: "Clock", path: "time.format", def: "hh:mm", opts: [{ v: "hh:mm", l: "24-hour" }, { v: "hh:mm:ss", l: "24-hour, seconds" }, { v: "h:mm AP", l: "12-hour" }, { v: "h:mm:ss AP", l: "12-hour, seconds" }] },

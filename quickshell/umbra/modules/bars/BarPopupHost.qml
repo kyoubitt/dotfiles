@@ -247,8 +247,8 @@ Scope {
                         property int order: 0
                         running: true
                         PropertyAction { target: en.target; property: "opacity"; value: 0 }
-                        PauseAnimation { duration: 50 + en.order * 32 }
-                        NumberAnimation { target: en.target; property: "opacity"; to: 1; duration: BarStyle.ms(180); easing.type: Easing.OutCubic }
+                        PauseAnimation { duration: BarStyle.ms(Math.min(90, 20 + en.order * 14)) }
+                        NumberAnimation { target: en.target; property: "opacity"; to: 1; duration: BarStyle.motionFast; easing.type: Easing.OutCubic }
                     }
                     Row {
                         id: iconRow

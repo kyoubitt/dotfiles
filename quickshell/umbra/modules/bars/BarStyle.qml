@@ -32,7 +32,7 @@ Singleton {
     readonly property bool themed: (look?.theme ?? "wallpaper") !== "wallpaper"
     // The three looks (Settings > Look, or the button in the quick panel). Everything made of glass follows.
     readonly property var looks: [{ v: "clear", l: "Clear", i: "water_drop" }, { v: "frosted", l: "Frosted", i: "blur_on" }, { v: "dark", l: "Dark", i: "dark_mode" }]
-    readonly property string glassStyle: ["clear", "dark"].includes(look?.glass?.style) ? look.glass.style : "frosted"
+    readonly property string glassStyle: GameMode.plain ? "dark" : ["clear", "dark"].includes(look?.glass?.style) ? look.glass.style : "frosted"
     function nextLook(): void { Config.setNestedValue("bars.glass.style", looks[(looks.findIndex(k => k.v === glassStyle) + 1) % 3].v) }
     readonly property bool clear: glassStyle === "clear"
     readonly property bool solid: glassStyle === "dark"
@@ -109,11 +109,11 @@ Singleton {
     // and flat, Off is at once.
     readonly property string motion: look?.motion ?? "liquid"
     readonly property bool liquid: motion === "liquid"
-    readonly property real pace: motion === "off" ? 0 : motion === "quick" ? 0.55 : 1
+    readonly property real pace: motion === "off" || GameMode.still ? 0 : motion === "quick" ? 0.55 : 1
     function ms(n: real): int { return Math.round(n * pace) }
     readonly property int motionFast: ms(120)
     readonly property int motionNormal: ms(180)
-    readonly property int motionSlow: ms(280)
+    readonly property int motionSlow: ms(240)
     readonly property int settle: liquid ? Easing.OutBack : Easing.OutCubic      // things that move to a place
     readonly property real give: 0.9                                             // how far past it they go
     readonly property var easeExpressive: [0.38, 1.21, 0.22, 1.0, 1, 1]

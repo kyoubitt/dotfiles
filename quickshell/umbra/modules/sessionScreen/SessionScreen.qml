@@ -195,7 +195,7 @@ Scope {
                         if (!actions[chosen].lock) send()
                         GlobalStates.sessionOpen = false
                     }
-                    NumberAnimation on enter { id: enterAnim; from: 0; to: 1; duration: BarStyle.ms(220); running: true }
+                    NumberAnimation on enter { id: enterAnim; from: 0; to: 1; duration: BarStyle.motionNormal; running: true }
                     NumberAnimation { id: leaveAnim; target: content; property: "leave"; from: 0; to: 1; duration: 340; easing.type: Easing.InOutCubic }
                     // If the effect never gets to send the command (no frames are being drawn), send it and close anyway
                     Timer { id: exitGuard; interval: 1600; onTriggered: if (!content.sent) content.finish() }

@@ -97,6 +97,7 @@ Singleton {
 
     // Estado de silencio / "No molestar" - synced with config
     property bool silent: false
+    readonly property bool hushed: silent || GameMode.quiet      // game mode is quiet too, without touching the switch
     
     function toggleSilent(): void {
         silent = !silent
@@ -138,7 +139,7 @@ Singleton {
     property var _cachedPopupAppNameList: []
     property bool _groupsDirty: true
     
-    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || (GlobalStates?.barPopup?.kind === "notifications") || silent
+    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || (GlobalStates?.barPopup?.kind === "notifications") || hushed
     property var latestTimeForApp: ({})
     
     // Debounce timer for group updates - 100ms is sufficient for responsive UI
@@ -338,7 +339,7 @@ Singleton {
             }
 
             // Sonido de notificación opcional
-            if ((Config.options?.sounds?.notifications ?? false) && !root.silent) {
+            if ((Config.options?.sounds?.notifications ?? false) && !root.hushed) {
                 var soundName = "message-new-instant";
                 if (notification.urgency === NotificationUrgency.Critical) {
                     soundName = "dialog-warning";
@@ -347,8 +348,8 @@ Singleton {
             }
 
             // Popup
-            // while focusing the urgent ones come through, and so does the one that says you are done
-            const through = root.silent && ((Focus.on && notification.urgency === NotificationUrgency.Critical) || notification.appName === "Focus");
+            // while focusing or playing the urgent ones come through, and so does the one that says you are done
+            const through = root.hushed && (((Focus.on || GameMode.quiet) && notification.urgency === NotificationUrgency.Critical) || notification.appName === "Focus");
             if (!root.popupInhibited || through) {
                 newNotifObject.popup = true;
                 // on screen at once; the grouping for the lists can wait for the timer

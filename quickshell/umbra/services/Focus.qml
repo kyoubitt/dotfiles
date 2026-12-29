@@ -55,10 +55,17 @@ Singleton {
     function toggle(): void { if (on) finish(false); else start(usual) }
     function stop(): void { if (on) finish(false) }
 
+    // who wrote since then, for the message afterwards (also after a game)
+    function waited(since: double): var {
+        const wrote = {}
+        for (const n of Notifications.list) if (n && n.time >= since && n.urgency !== "Critical" && !["Focus", "Game mode"].includes(n.appName)) wrote[n.appName || "Someone"] = (wrote[n.appName || "Someone"] ?? 0) + 1
+        const apps = Object.keys(wrote).sort((a, b) => wrote[b] - wrote[a])
+        return { count: apps.reduce((n, a) => n + wrote[a], 0),
+            names: apps.slice(0, 4).map(a => a.replace(/&/g, "&amp;").replace(/</g, "&lt;") + (wrote[a] > 1 ? " " + wrote[a] : "")).join(", ") + (apps.length > 4 ? " and " + (apps.length - 4) + " more" : "") }
+    }
     function finish(done: bool): void {
         const mine = state.mine ?? {}, since = state.since ?? Date.now()
-        const wrote = {}
-        if (mine.silent) for (const n of Notifications.list) if (n && n.time >= since && n.urgency !== "Critical" && n.appName !== "Focus") wrote[n.appName || "Someone"] = (wrote[n.appName || "Someone"] ?? 0) + 1
+        const w = mine.silent ? waited(since) : { count: 0, names: "" }, count = w.count
         // only what it switched on itself, and only if that is still on
         if (mine.silent && Notifications.silent) Notifications.toggleSilent()
         if (mine.awake && BarTools.caffeine) BarTools.toggleCaffeine()
@@ -68,13 +75,11 @@ Singleton {
         save({ on: false, mine: {} })
         left = usual * 60; total = left
 
-        const apps = Object.keys(wrote).sort((a, b) => wrote[b] - wrote[a]), count = apps.reduce((n, a) => n + wrote[a], 0)
         if (done && (Config.options?.sounds?.timer ?? false)) Audio.playEvent("timerDone")
         if (!done && count === 0) return                       // stopped by hand and nobody wrote: nothing to say
-        const names = apps.slice(0, 4).map(a => a.replace(/&/g, "&amp;").replace(/</g, "&lt;") + (wrote[a] > 1 ? " " + wrote[a] : "")).join(", ") + (apps.length > 4 ? " and " + (apps.length - 4) + " more" : "")
         card.running = false
         card.command = ["notify-send", "-a", "Focus"].concat(count > 0 ? ["-A", "show=Show them"] : [], ["--", done ? spent + (spent === 1 ? " minute" : " minutes") + " done" : "Focus stopped",
-            count > 0 ? (count === 1 ? "1 message waited: " : count + " messages waited: ") + names : "Nobody wrote"])
+            count > 0 ? (count === 1 ? "1 message waited: " : count + " messages waited: ") + w.names : "Nobody wrote"])
         card.running = true
     }
 

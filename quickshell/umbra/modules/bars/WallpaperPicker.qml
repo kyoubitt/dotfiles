@@ -115,7 +115,7 @@ Scope {
             readonly property bool mine: Quickshell.screens.length < 2 || win.modelData.name === NiriService.currentOutput
 
             property real shown: root.open ? 1 : 0
-            Behavior on shown { NumberAnimation { duration: root.open ? 150 : 110; easing.type: root.open ? Easing.OutCubic : Easing.InCubic } }
+            Behavior on shown { NumberAnimation { duration: BarStyle.motionFast; easing.type: root.open ? Easing.OutCubic : Easing.InCubic } }
 
             screen: modelData
             visible: win.mine && (root.open || win.shown > 0.001)
@@ -263,7 +263,7 @@ Scope {
 
             // ---- The slices. One number, `pos`, glides to the focus; every slice's place and width follow from it.
             property real pos: root.index
-            Behavior on pos { enabled: win.shown > 0.5; NumberAnimation { duration: root.fast ? 150 : 260; easing.type: Easing.OutCubic } }
+            Behavior on pos { enabled: win.shown > 0.5; NumberAnimation { duration: root.fast ? BarStyle.motionFast : BarStyle.motionSlow; easing.type: Easing.OutCubic } }
             readonly property bool moving: Math.abs(pos - root.index) > 0.02
             readonly property real step: sliceW - overlap
             readonly property real firstGap: wFocus / 2 - overlap + sliceW / 2
@@ -283,10 +283,17 @@ Scope {
                 sourceComponent: Item {
                     Repeater {
                         model: root.view
-                        delegate: Item {
-                            id: sl
+                        // Hundreds of pictures, fifteen on screen: only those are built.
+                        delegate: Loader {
+                            id: cell
                             required property var modelData
                             required property int index
+                            active: Math.abs(index - win.pos) < 8
+                            z: 10 - Math.min(10, Math.abs(index - win.pos))
+                            sourceComponent: Item {
+                            id: sl
+                            readonly property var modelData: cell.modelData
+                            readonly property int index: cell.index
                             readonly property real d: index - win.pos
                             readonly property bool focused: root.index === index
                             readonly property bool near: Math.abs(d) < 8
@@ -304,7 +311,6 @@ Scope {
                             height: win.sliceH
                             x: win.width / 2 + win.centreOf(d) - width / 2
                             y: (1 - rise) * 24
-                            z: 10 - Math.min(10, Math.abs(d))
                             opacity: rise * Math.max(0, 1 - Math.max(0, Math.abs(d) - 2) / 6) * win.shown
 
                             // The slanted window: clipped, then sheared; the picture inside is sheared back, so only the
@@ -387,6 +393,7 @@ Scope {
                                 width: 8; height: 8; radius: 4
                                 color: BarStyle.accent
                             }
+                        }
                         }
                     }
                 }

@@ -26,11 +26,11 @@ SettingsRow {
     readonly property var saved: Config.getNestedValue(spec.path, spec.def)
     // an old name for a choice counts as the usual one
     readonly property var value: spec.t === "choice" && !(spec.opts ?? []).some(o => (typeof o === "object" ? o.v : o) === saved) ? spec.def : saved
-    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot"].includes(spec.t)
+    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
     highlightId: view.highlightId
-    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser"].includes(spec.t) ? "" : spec.label
+    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser", "screentime"].includes(spec.t) ? "" : spec.label
     icon: spec.t === "overview" || spec.t === "user" ? "" : (spec.icon ?? "")
     hint: spec.t === "overview" ? "" : (spec.hint ?? "")
     stacked: block || !!spec.art || !!spec.wrap || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
@@ -55,7 +55,7 @@ SettingsRow {
     Loader {
         sourceComponent: ({ browser: browserC, looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
-            overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC, dayslots: dayC, phone: phoneC, boot: bootC })[row.spec.t]
+            overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC, dayslots: dayC, phone: phoneC, boot: bootC, screentime: timeC, forget: forgetC })[row.spec.t]
     }
 
     // ---- controls
@@ -72,6 +72,12 @@ SettingsRow {
     Component { id: browserC; BrowserTiles { width: row.inner } }
     Component { id: bootC; BootRow { width: row.inner } }
     Component { id: dayC; DaySlots { width: row.inner } }
+    Component { id: timeC; ScreenTimePage { width: row.inner } }
+    // pressed twice, because it cannot be undone
+    Component { id: forgetC; BarButton { id: fb; property bool sure: false; tone: sure ? "filled" : "tonal"; accentColor: BarStyle.danger; onAccentColor: BarStyle.surface; width: fbText.width + 32; height: 36; radius: 18
+        onTapped: { if (!sure) { sure = true; calm.restart() } else { sure = false; ScreenTime.forget() } }
+        Timer { id: calm; interval: 4000; onTriggered: fb.sure = false }
+        BarText { id: fbText; anchors.centerIn: parent; text: fb.sure ? "Press again to delete" : "Delete all"; color: fb.ink; font.weight: Font.DemiBold } } }
     Component { id: phoneC; PhoneSection { width: row.inner; watching: true } }
     Component { id: looksC; LookTiles { width: row.inner } }
     // every row that is not as it came; a click goes there

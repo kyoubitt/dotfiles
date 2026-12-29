@@ -87,7 +87,7 @@ Column {
         Round { icon: BarTools.recording ? "stop_circle" : "videocam"; title: BarTools.recording ? BarTools.clock(BarTools.recordSeconds) : "Record"; on: BarTools.recording
             onTapped: { if (BarTools.recordPhase !== "idle") BarTools.stopRecording(); else { BarState.closeAll(); away.go = () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "screenshot", "video"]); away.restart() } }
             onMore: { BarState.closeAll(); BarState.settingsPage("Screen capture") } }
-        Round { icon: "colorize"; title: "Pick colour"; onTapped: { BarState.closeAll(); away.go = () => Quickshell.execDetached(["hyprpicker", "-a", "-n"]); away.restart() } }
+        Round { icon: "sports_esports"; title: "Game mode"; on: GameMode.active; onTapped: GameMode.toggle(); onMore: { BarState.closeAll(); BarState.settingsPage("Game mode") } }
         // power mode: saver, balanced and, where the laptop has it, fast
         Round {
             id: mode
