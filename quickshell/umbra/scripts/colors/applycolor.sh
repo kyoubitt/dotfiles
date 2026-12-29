@@ -16,6 +16,23 @@ if [ ! -d "$STATE_DIR"/user/generated ]; then
 fi
 cd "$CONFIG_DIR" || exit
 
+# Ghostty's colours, see-through and text size (palette.py terminal). First, because it also sets the sixteen colours below.
+tune_terminal() {
+  local out="$XDG_CONFIG_HOME/ghostty/colors" conf="$XDG_CONFIG_HOME/umbra-shell/config.json" args=() picture tall new
+  [ -f "$XDG_CACHE_HOME/wallust/colors.json" ] || return
+  picture=$(jq -r '.background | if (.thumbnailPath // "") != "" then .thumbnailPath else .wallpaperPath // "" end' "$conf" 2>/dev/null)
+  if [ "$(jq -r '.appearance.wallpaperTheming.tuneTerminal' "$conf" 2>/dev/null)" = "false" ]; then
+    args=(--plain)
+  # a text size of your own in the config stays
+  elif ! grep -qs '^ *font-size' "$XDG_CONFIG_HOME/ghostty/config" "$XDG_CONFIG_HOME/ghostty/config.ghostty"; then
+    tall=$(niri msg --json focused-output 2>/dev/null | jq -r '.logical.height // 0' 2>/dev/null)
+    args=(--tall "${tall:-0}")
+  fi
+  new=$(python3 "$SCRIPT_DIR/palette.py" terminal --image "$picture" "${args[@]}") && [ -n "$new" ] || return
+  mkdir -p "${out%/*}" && printf '%s\n' "$new" > "$out.new" && mv -f "$out.new" "$out"
+}
+[ "$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$XDG_CONFIG_HOME/umbra-shell/config.json" 2>/dev/null)" = "false" ] || tune_terminal
+
 colornames=''
 colorstrings=''
 colorlist=()
@@ -74,33 +91,8 @@ apply_gtk_kde() {
   "$SCRIPT_DIR/apply-gtk-theme.sh" "$bg" "$fg" "$primary" "$on_primary" "$surface" "$surface_dim"
 }
 
-# Ghostty reads a static "colors" config file (config-file = "colors"), not
-# OSC escape sequences, so unlike apply_term() this has to write a file
-# rather than inject into open ptys. The sixteen colours are wallust's (palette.py fill).
+# Ghostty reads its colours from a file (config-file = colors). They were written further up, before the open terminals got theirs.
 apply_ghostty() {
-  local scss_file="$STATE_DIR/user/generated/material_colors.scss"
-  if [ ! -f "$scss_file" ]; then
-    return
-  fi
-
-  get_color() {
-    grep "^\$$1:" "$scss_file" | cut -d: -f2 | tr -d ' ;#'
-  }
-
-  local ghostty_colors_file="$HOME/.config/ghostty/colors"
-  mkdir -p "$(dirname "$ghostty_colors_file")"
-
-  {
-    echo "background = $(get_color term0)"
-    echo "foreground = $(get_color term7)"
-    echo "cursor-color = $(get_color term7)"
-    echo "selection-background = $(get_color term8)"
-    echo "selection-foreground = $(get_color term15)"
-    echo ""
-    for i in $(seq 0 15); do
-      echo "palette = $i=$(get_color term$i)"
-    done
-  } > "$ghostty_colors_file"
   # open terminals read their colours again; only those that listen for the signal (it would close an older Ghostty)
   local pid caught
   for pid in $(pgrep -u "$UID" -x ghostty); do
@@ -147,6 +139,9 @@ else
   apply_term & apply_pids+=($!)
   apply_ghostty & apply_pids+=($!)
 fi
+
+# only the terminals: the switch in Settings, or another screen
+if [ "$1" = "--terminal" ]; then wait "${apply_pids[@]}" 2>/dev/null; exit 0; fi
 
 # App launcher (waffle Start Menu) colors - always kept in sync with the bar
 apply_startmenu & apply_pids+=($!)

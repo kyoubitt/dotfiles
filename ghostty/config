@@ -5,4 +5,8 @@ font-family = "JetBrainsMono Nerd Font"
 font-style = Medium
 adjust-cell-height = 10%
 command = /usr/bin/zsh
+# wheel and touchpad go further with each move
+mouse-scroll-multiplier = precision:1.8,discrete:4
+scrollbar = system
+# colours, see-through and text size for this wallpaper and screen (Settings, Apps, Terminal)
 config-file = ?colors

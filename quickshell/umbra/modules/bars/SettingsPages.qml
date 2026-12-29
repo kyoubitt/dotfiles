@@ -134,6 +134,9 @@ QtObject {
                 { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "best", l: "Best" }] },
                 { t: "choice", icon: "speed", label: "Frames per second", hint: "60 is smoother and keeps the processor busier", path: "bars.shots.fps", def: 30, opts: [{ v: 24, l: "24" }, { v: 30, l: "30" }, { v: 60, l: "60" }] },
                 { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ] } ] },
+        { head: "Apps", name: "Terminal", icon: "terminal", blurb: "Ghostty", groups: [
+            { title: "", rows: [
+                { t: "toggle", icon: "auto_fix_high", label: "Terminal tunes itself", hint: "Readable colours, see-through and text size, by wallpaper and screen", path: "appearance.wallpaperTheming.tuneTerminal", def: true } ] } ] },
         { head: "Apps", name: "Files", icon: "folder", blurb: "Umbra's own file manager", groups: [
             { title: "", rows: [
                 { t: "choice", icon: "home", label: "Opens with", path: "files.start", def: "home", opts: [{ v: "home", l: "Home" }, { v: "last", l: "The last folder" }] },

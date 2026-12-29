@@ -8,8 +8,12 @@ palette.py make [--image P | --theme F] [--accent #RRGGBB]
 palette.py fill
     The Material shades (matugen, generate_colors_material.py) are made from that accent; here they get the exact accent,
     background, text and sixteen terminal colours, so nothing is merely similar.
+palette.py terminal [--image P] [--tall N] [--plain]
+    Ghostty's colour file, printed. Unless it is plain it is tuned: washed-out colours get stronger, red looks red and green
+    green, the window is as see-through as the wallpaper allows, every colour can be read on the brightest part that shines
+    through, and the text follows the height of the screen. The open terminals get the same colours (material_colors.scss).
 """
-import argparse, colorsys, json, os, re, subprocess, sys, tempfile
+import argparse, colorsys, json, math, os, re, subprocess, sys, tempfile
 
 HOME = os.path.expanduser('~')
 CACHE = os.environ.get('XDG_CACHE_HOME', HOME + '/.cache')
@@ -101,8 +105,85 @@ def fill():
         open(f + '.new', 'w').write(json.dumps(c, indent=2)); os.replace(f + '.new', f)
 
 
+def lch(h):
+    r, g, b = (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb(h))
+    l, m, s = (abs(v) ** (1 / 3) for v in (.4122215 * r + .5363325 * g + .0514460 * b, .2119035 * r + .6806995 * g + .1073970 * b, .0883025 * r + .2817188 * g + .6299787 * b))
+    L, x, y = .2104543 * l + .7936178 * m - .0040720 * s, 1.9779985 * l - 2.4285922 * m + .4505937 * s, .0259040 * l + .7827718 * m - .8086758 * s
+    return L, math.hypot(x, y), math.degrees(math.atan2(y, x)) % 360
+
+
+def unlch(L, c, h):
+    """back to #RRGGBB, with less colour where the screen cannot show that much"""
+    while True:
+        x, y = c * math.cos(math.radians(h)), c * math.sin(math.radians(h))
+        l, m, s = (L + .3963378 * x + .2158038 * y) ** 3, (L - .1055613 * x - .0638542 * y) ** 3, (L - .0894842 * x - 1.2914855 * y) ** 3
+        v = (4.0767417 * l - 3.3077116 * m + .2309699 * s, -1.2684380 * l + 2.6097574 * m - .3413194 * s, -.0041961 * l - .7034186 * m + 1.7076147 * s)
+        if c <= 0 or all(-.001 <= i <= 1.001 for i in v):
+            return hexa([12.92 * i if i <= .0031308 else 1.055 * i ** (1 / 2.4) - .055 for i in (max(0, min(1, i)) for i in v)])
+        c = max(0, c - .005)
+
+
+# what these colours mean everywhere: errors, all well, careful. (hue, how far the wallpaper may pull it)
+MEANS = {1: (25, 12), 2: (145, 25), 3: (85, 20)}
+
+
+def stronger(c, i, accent):
+    L, strong, hue = lch(c)
+    if strong < .02:
+        hue = MEANS[i][0] if i in MEANS else lch(accent)[2]
+    if i in MEANS:
+        home, far = MEANS[i]; off = (hue - home + 180) % 360 - 180
+        hue = home + max(-far, min(far, off))
+    return unlch(L, max(strong, .11 if i in MEANS else .06), hue)
+
+
+def shines(image, bg):
+    """how solid the window must be for this wallpaper, and the worst background that leaves behind the text"""
+    dark = light(bg) < .18
+    try:
+        from PIL import Image
+        im = Image.open(image); im.draft('RGB', (480, 270)); im = im.convert('RGB').resize((48, 27), Image.BOX)
+    except Exception:
+        return .85, bg
+    px = list(im.get_flattened_data() if hasattr(im, 'get_flattened_data') else im.getdata())
+    px = sorted((hexa([v / 255 for v in p]) for p in px), key=light, reverse=dark)
+    worst = px[len(px) // 20]
+    grey = [light(p) for p in px]; mean = sum(grey) / len(grey)
+    busy = min(1, (sum((g - mean) ** 2 for g in grey) / len(grey)) ** .5 / .25)
+    through = lambda a: hexa([a * x + (1 - a) * y for x, y in zip(rgb(bg), rgb(worst))])
+    a = .78 + .06 * busy
+    while a < .96 and contrast(through(a), bg) > 1.3:
+        a += .01
+    return round(a, 2), through(a)
+
+
+def terminal(a):
+    p = json.load(open(NOW)); col = p['colors']; bg, fg = p['special']['background'], p['special']['foreground']
+    c = {i: col[f'color{i}'] for i in range(16)}; c[0], c[7] = bg, fg
+    extra = []
+    if not a.plain:
+        solid, behind = shines(a.image, bg)
+        for i in (1, 2, 3, 5, 6):                  # 4 is the accent and stays exactly that, as far as it can be read
+            c[i], c[i + 8] = stronger(c[i], i, c[4]), stronger(c[i + 8], i, c[4])
+        for i in range(1, 16):
+            c[i] = readable(c[i], behind, 7 if i in (7, 15) else 4.5)
+        fg = c[7]
+        extra = [f'background-opacity = {solid}', 'minimum-contrast = 1.5']
+        if a.tall:
+            extra.append(f'font-size = {11 if a.tall <= 800 else 12 if a.tall <= 1200 else 13 if a.tall <= 1500 else 14}')
+    f = STATE + '/material_colors.scss'
+    if os.path.exists(f):
+        s = open(f).read()
+        for i, v in c.items():
+            s = re.sub(rf'(?m)^\$term{i}: .*$', f'$term{i}: {v};', s)
+        open(f, 'w').write(s)
+    print('\n'.join([f'background = {bg[1:]}', f'foreground = {fg[1:]}', f'cursor-color = {fg[1:]}', f'selection-background = {c[8][1:]}', f'selection-foreground = {c[15][1:] if contrast(c[15], c[8]) >= 4.5 else bg[1:]}']
+                    + [f'palette = {i}={v[1:]}' for i, v in c.items()] + extra))
+
+
 if __name__ == '__main__':
-    q = argparse.ArgumentParser(); q.add_argument('what', choices=['make', 'fill'])
+    q = argparse.ArgumentParser(); q.add_argument('what', choices=['make', 'fill', 'terminal'])
     q.add_argument('--image', default=''); q.add_argument('--theme', default=''); q.add_argument('--accent', default='')
+    q.add_argument('--tall', type=int, default=0); q.add_argument('--plain', action='store_true')
     a = q.parse_args()
-    make(a) if a.what == 'make' else fill()
+    {'make': lambda: make(a), 'fill': fill, 'terminal': lambda: terminal(a)}[a.what]()

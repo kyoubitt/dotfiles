@@ -195,6 +195,7 @@ Singleton {
                     property bool enableAppsAndShell: true
                     property bool enableQtApps: true
                     property bool enableTerminal: true
+                    property bool tuneTerminal: true         // stronger, readable colours; see-through and text size by wallpaper and screen
                     property bool enableVesktop: true
                     property JsonObject terminalGenerationProps: JsonObject {
                         property real harmony: 0.6

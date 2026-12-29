@@ -32,6 +32,11 @@ Singleton {
         onTriggered: Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/colors/switchwall.sh"), "--noswitch", "--theme", root.wanted, "--mode", "dark"])
     }
 
+    // the terminal follows its switch and the size of the screen as well
+    readonly property string terminal: `${Config.options?.appearance?.wallpaperTheming?.tuneTerminal ?? true} ${Quickshell.screens.map(s => s.height).join(" ")}`
+    onTerminalChanged: if (awake) tune.restart()
+    Timer { id: tune; interval: 600; onTriggered: Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/colors/applycolor.sh"), "--terminal"]) }
+
     Process {
         running: true
         command: ["sh", "-c", "cd \"$1\" && for f in *.json; do jq -c --arg id \"${f%.json}\" '{id: $id, name, folder, back: .special.background, ink: .special.foreground, accent}' \"$f\"; done", "sh", Quickshell.shellPath("themes")]
