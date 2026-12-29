@@ -6,7 +6,8 @@ log="$HOME/.cache/quickshell-umbra.log"
 pids() { # the shell's processes in this Wayland session, under this name or an old one
   local pid
   for pid in $(pgrep -u "$(id -u)" -f '^(/usr/bin/)?(qs|quickshell) (.* )?-c (umbra|carthic|zerd)( |$)'); do
-    tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -qx "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" && echo "$pid"
+    # another session can have a display of the same name: its folder tells them apart
+    [[ "$(tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -cxF -e "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" -e "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}")" == 2 ]] && echo "$pid"
   done
 }
 
