@@ -12,14 +12,12 @@ Singleton {
     id: root
     property string distroName: "Unknown"
     property string distroId: "unknown"
-    property string distroIcon: "linux-symbolic"
     property string username: "user"
     property string homeUrl: ""
     property string documentationUrl: ""
     property string supportUrl: ""
     property string bugReportUrl: ""
     property string privacyPolicyUrl: ""
-    property string logo: ""
     property string desktopEnvironment: ""
     property string windowingSystem: ""
 
@@ -54,35 +52,6 @@ Singleton {
             bugReportUrl = bugReportUrlMatch ? bugReportUrlMatch[1] : ""
             const privacyPolicyUrlMatch = textOsRelease.match(/^PRIVACY_POLICY_URL="(.+?)"/m)
             privacyPolicyUrl = privacyPolicyUrlMatch ? privacyPolicyUrlMatch[1] : ""
-            const logoFieldMatch = textOsRelease.match(/^LOGO="?(.+?)"?$/m)
-            logo = logoFieldMatch ? logoFieldMatch[1] : ""
-
-            // Update the distroIcon property based on distroId
-            switch (distroId) {
-                case "arch": distroIcon = "arch-symbolic"; break;
-                case "endeavouros": distroIcon = "endeavouros-symbolic"; break;
-                case "cachyos": distroIcon = "cachyos-symbolic"; break;
-                case "nixos": distroIcon = "nixos-symbolic"; break;
-                case "fedora": distroIcon = "fedora-symbolic"; break;
-                case "linuxmint":
-                case "ubuntu":
-                case "zorin":
-                case "popos": distroIcon = "ubuntu-symbolic"; break;
-                case "debian":
-                case "raspbian":
-                case "kali": distroIcon = "debian-symbolic"; break;
-                case "funtoo":
-                case "gentoo": distroIcon = "gentoo-symbolic"; break;
-                default: distroIcon = "linux-symbolic"; break;
-            }
-            if (textOsRelease.toLowerCase().includes("nyarch")) {
-                distroIcon = "nyarch-symbolic"
-            }
-
-            if (logo.trim().length === 0) {
-                logo = distroIcon
-            }
-
         }
     }
 

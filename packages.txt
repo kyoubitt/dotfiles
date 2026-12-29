@@ -1,0 +1,88 @@
+# What install.sh installs: one package on each line, then what it is for. From Arch's repos or, when it isn't there, the AUR.
+
+[required]
+# The desktop doesn't work without these. None of your configs are touched until they are in.
+niri                                window manager
+quickshell                          runs the shell
+awww                                draws the wallpaper
+wallust                             colours from the wallpaper, for terminals and apps
+matugen                             colours from the wallpaper, for the shell
+jq                                  reads and writes the settings file
+sddm                                login screen
+kirigami                            interface parts for the shell
+qt6-declarative                     interface parts for the shell
+qt6-svg                             icons
+qt6-5compat                         blur and colour effects
+qt6-multimedia                      sound and video
+qt6-wayland                         Qt apps on Wayland
+python                              the shell's helper scripts
+python-pillow                       reads wallpapers
+python-numpy                        reads wallpapers
+python-materialyoucolor             makes the shell's palette
+ttf-material-symbols-variable-git   the shell's icons
+
+[optional]
+# If one of these fails, only what it is for is missing.
+fastfetch                           computer overview in the terminal
+ghostty                             terminal
+kitty                               second terminal
+starship                            prompt
+fish                                terminal shell
+thunar                              file manager
+zathura                             document reader
+zathura-pdf-mupdf                   PDFs in zathura
+polkit-gnome                        password window, when the shell's own isn't running
+gnome-keyring                       keeps app passwords
+libsecret                           lets apps reach the keyring
+networkmanager                      Wi-Fi and network
+libnotify                           messages from scripts
+ffmpeg                              video and sound
+imagemagick                         edits pictures
+libvips                             wallpaper previews
+unzip                               zip files
+bc                                  sums in the colour scripts
+curl                                downloads, weather
+eza                                 nicer ls
+dust                                what takes up space
+mission-center                      task manager
+minizip                             zip support for other programs
+hyprpicker                          picks a colour off the screen
+grim                                screenshots
+slurp                               choosing an area
+wf-recorder                         screen recording
+gst-plugin-pipewire                 recording: screen and sound
+gst-plugins-bad                     recording: video formats
+gst-plugins-ugly                    recording: video formats
+python-gobject                      recording and thumbnails
+wl-clipboard                        clipboard
+cliphist                            clipboard history
+ydotool                             pastes from the clipboard history
+wireplumber                         sound
+pavucontrol                         sound mixer
+brightnessctl                       screen brightness
+cava                                moving sound bars
+playerctl                           media keys
+swayidle                            locks when you are away
+wlsunset                            night light
+ddcutil                             brightness of external screens
+translate-shell                     translator
+zenity                              small windows from scripts
+xwayland-satellite                  older X11 apps
+xdg-desktop-portal-gnome            screen sharing
+xdg-desktop-portal-gtk              file choosers
+qt6ct                               look of Qt apps
+kvantum                             look of Qt apps
+inter-font                          font
+ttf-jetbrains-mono-nerd             font for the terminal
+ttf-nerd-fonts-symbols              font with icons for the terminal
+maplemono-nf-cn                     font for code
+ttf-roboto-flex                     font for the clock
+ttf-gabarito-git                    font for headings
+ttf-google-sans-flex-variable       font of the shell
+
+# Not installed unless you want it (sudo pacman -S kdeconnect):
+# kdeconnect                        your phone: battery, messages, ring it, send files
+
+[fingerprint]
+# Only when a fingerprint reader is found.
+fprintd                             unlock with a finger

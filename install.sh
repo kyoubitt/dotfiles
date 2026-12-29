@@ -1,87 +1,96 @@
 #!/usr/bin/env bash
 # Umbra installer. Safe to run again at any time: it only does what is missing.
-set -Euo pipefail
+# What it installs is listed in packages.txt.
+set -uo pipefail
 
-readonly VERSION="4.0"
-readonly REPO_URL="https://github.com/kyoubitt/dotfiles.git"
-readonly CONFIG_DIR="$HOME/.config"
-readonly STAMP="$(date +%Y%m%d_%H%M%S)"
-readonly BACKUP_DIR="$HOME/.config_backup_$STAMP"
-readonly LOG_FILE="$HOME/.cache/umbra-install-$STAMP.log"
-readonly DEFAULT_WALLPAPER="$HOME/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg"
+VERSION="5.0"
+REPO_URL="https://github.com/kyoubitt/dotfiles.git"
+FILES_URL="https://github.com/kyoubitt/eclipse-files.git"
+CONFIG="$HOME/.config"
+STAMP="$(date +%Y%m%d_%H%M%S)"
+BACKUP="$HOME/.config_backup_$STAMP"
+LOG="$HOME/.cache/umbra-install-$STAMP.log"
+LAST_WALLPAPER="$HOME/.cache/awww/last-wallpaper"
 
 # Work from the checkout this script is in. Without one (curl | bash) the repo is cloned here:
-DOTDIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2> /dev/null && pwd || true)"
-[[ -f "$DOTDIR/quickshell/umbra/shell.qml" ]] || DOTDIR="$HOME/.dotfiles-umbra"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2> /dev/null && pwd)"
+[[ -f "$REPO/quickshell/umbra/shell.qml" ]] || REPO="$HOME/.dotfiles-umbra"
 
-# ---------- packages ----------
-
-# The desktop does not work without these. Nothing in ~/.config is touched until they are there.
-readonly CORE=(
-  niri quickshell awww matugen jq sddm wallust
-  kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-wayland
-  python python-pillow python-numpy python-materialyoucolor
-  ttf-material-symbols-variable-git
-)
-# One of these failing only costs the feature it is for.
-readonly EXTRA=(
-  fastfetch ghostty kitty starship fish thunar zathura zathura-pdf-mupdf
-  polkit-gnome gnome-keyring libsecret networkmanager libnotify
-  ffmpeg imagemagick libvips unzip bc curl eza dust mission-center minizip
-  hyprpicker grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool
-  wireplumber pavucontrol brightnessctl cava playerctl
-  swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite
-  xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-  qt6ct kvantum
-  inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
-  maplemono-nf-cn ttf-roboto-flex ttf-gabarito-git ttf-google-sans-flex-variable
+# Linked into ~/.config. Single files where apps keep their own state next to them.
+CONFIGS=(
+  niri quickshell fish zsh fastfetch ghostty starship zathura wallust matugen scripts
+  gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-4.0/settings.ini gtk-4.0/gtk.css qt6ct/qt6ct.conf fontconfig/fonts.conf
 )
 # CachyOS's fork claims to be quickshell, conflicts with it, and can't run this shell.
-readonly BANNED_QUICKSHELL="noctalia-qs"
+FAKE_QUICKSHELL="noctalia-qs"
 
-readonly CONFIG_FOLDERS=(niri quickshell fish zsh fastfetch ghostty starship zathura wallust matugen scripts)
-# Single files: apps keep their own state next to these.
-readonly CONFIG_FILES=(
-  gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-4.0/settings.ini gtk-4.0/gtk.css
-  qt6ct/qt6ct.conf fontconfig/fonts.conf
-)
+UPDATE=false ASSUME_YES=false
+WANT_FISH=false WANT_SDDM=false WANT_THEMES=false ALL_THEMES=false
+NOTES=()            # warnings, listed again at the end
+SPINNER="" SUDO_LOOP=""
+export GIT_TERMINAL_PROMPT=0 # a repo that isn't there is an error, not a question for a password
 
-# ---------- options ----------
+# ---------- on screen ----------
 
-UPDATE=false
-ASSUME_YES=false
-WANT_SHELL=keep
-WANT_THEMES=true
-WANT_LOGIN=true
-SUDO_PID=""
-FAILED=()
-NOTES=()
+FANCY=false BOLD="" RED="" GREEN="" YELLOW="" ACCENT="" OFF=""
+if [[ -t 1 && "${TERM:-dumb}" != dumb ]]; then
+  FANCY=true BOLD=$'\e[1m' RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' ACCENT=$'\e[35m' OFF=$'\e[0m'
+fi
+TURNING=(◐ ◓ ◑ ◒) DONE=✓ FAILED=✗
+# the font of a bare console doesn't have those
+[[ "${TERM:-}" != linux ]] || { TURNING=('|' / - "\\") DONE=+ FAILED=x; }
 
-# ---------- output ----------
+log() { printf '[%(%F %T)T] %s\n' -1 "$*" >> "$LOG"; }
+line() { still; printf '  %s%s%s %s\n' "$1" "$2" "$OFF" "$3"; log "$2 $3"; } # line <colour> <sign> <text>
 
-readonly B=$'\033[1m' DIM=$'\033[2m' RED=$'\033[31m' GREEN=$'\033[32m' YELLOW=$'\033[33m' MAGENTA=$'\033[35m' NC=$'\033[0m'
+# busy <text>: what is going on now, with a moving sign until the next line
+busy() {
+  BUSY="$1"
+  if ! $FANCY; then line "" · "$1"; return; fi
+  still
+  log "$1"
+  (while kill -0 $$ 2> /dev/null; do
+    for sign in "${TURNING[@]}"; do
+      printf '\r\e[?7l  %s%s%s %s\e[K\e[?7h' "$ACCENT" "$sign" "$OFF" "$1" # ?7: cut off long text, don't wrap it
+      sleep 0.15
+    done
+  done) &
+  SPINNER=$!
+}
+still() {
+  [[ -n "$SPINNER" ]] || return 0
+  kill "$SPINNER" 2> /dev/null
+  wait "$SPINNER" 2> /dev/null
+  SPINNER=""
+  printf '\r\e[K\e[?7h'
+}
 
-log() { printf '[%(%F %T)T] %s\n' -1 "$*" >> "$LOG_FILE"; }
-step() { printf '\n%s%s◐ %s%s\n' "$B" "$MAGENTA" "$1" "$NC"; log "== $1"; }
-ok() { printf '  %s✓%s %s\n' "$GREEN" "$NC" "$1"; log "ok: $1"; }
-info() { printf '  %s·%s %s\n' "$DIM" "$NC" "$1"; log "$1"; }
-warn() { printf '  %s!%s %s\n' "$YELLOW" "$NC" "$1"; log "WARNING: $1"; NOTES+=("$1"); }
+# step <text> <function>: ends with a tick, unless the function had something to warn about
+step() {
+  local warnings=${#NOTES[@]}
+  busy "$1"
+  "$2"
+  still
+  [[ ${#NOTES[@]} -gt $warnings ]] || line "$GREEN" "$DONE" "$1"
+}
+warn() { NOTES+=("$1"); line "$YELLOW" ! "$1"; ! $FANCY || busy "$BUSY"; }
 die() {
-  printf '\n  %s✗ %s%s\n' "$RED" "$1" "$NC" >&2
-  printf '  Fix that and run this again: it carries on where it stopped.\n  Log: %s\n' "$LOG_FILE" >&2
+  still
+  printf '\n  %s%s %s%s\n  Fix that and run this again: it carries on where it stopped.\n  Log: %s\n' "$RED" "$FAILED" "$1" "$OFF" "$LOG" >&2
   log "FATAL: $1"
   exit 1
 }
-quiet() { log "\$ $*"; "$@" >> "$LOG_FILE" 2>&1 < /dev/null; }
-retry() { local n; for n in 1 2 3; do quiet "$@" && return 0; sleep $((n * 2)); done; return 1; }
 
-# ask "question" default(y/n): the default is used without a terminal and with --yes
+quiet() { log "\$ $*"; "$@" >> "$LOG" 2>&1 < /dev/null; }
+try() { quiet "${@:2}" || { warn "$1"; return 1; }; } # try <warning if it fails> <command>
+download() { quiet "$@" || { sleep 3; quiet "$@"; } || { sleep 6; quiet "$@"; }; }
+
+# ask <question> <y or n>: that answer is used with --yes and without a terminal
 ask() {
-  local reply=""
-  if [[ "$ASSUME_YES" == false ]] && { : < /dev/tty; } 2> /dev/null; then
-    read -r -p "  $1 [$([[ $2 == y ]] && echo Y/n || echo y/N)] " reply < /dev/tty || true
-  fi
-  [[ "${reply:-$2}" =~ ^[Yy] ]]
+  local reply="" choice="y/N"
+  [[ "$2" == n ]] || choice="Y/n"
+  if ! $ASSUME_YES && { : < /dev/tty; } 2> /dev/null; then read -r -p "  $1 [$choice] " reply < /dev/tty; fi
+  [[ "${reply:-$2}" == [Yy]* ]]
 }
 
 usage() {
@@ -89,397 +98,316 @@ usage() {
 Umbra installer $VERSION
 
   ./install.sh            install everything
-  ./install.sh --update   repair or update an existing setup: missing packages, links,
-                          login screen, services. No system upgrade, no questions.
+  ./install.sh --update   repair or update: only what is missing, no questions
   ./install.sh --yes      install everything, take every default
-  ./install.sh --help
+  ./install.sh --themes   also get the extra GTK themes (Colloid Grey, Rose Pine, Osaka)
 
-Uses this checkout, or clones $REPO_URL to ~/.dotfiles-umbra.
 Your old configs are moved to ~/.config_backup_<date>, never deleted.
 EOF
 }
 
-# ---------- checks ----------
+# ---------- before anything changes ----------
 
-preflight() {
-  step "Checking this machine"
+check_machine() {
   [[ $EUID -ne 0 ]] || die "Run this as your normal user, not as root. It asks for your password when needed."
   command -v pacman > /dev/null || die "This needs Arch Linux or something based on it (pacman is missing)."
-
   local free
   free="$(df -Pm "$HOME" | awk 'NR == 2 {print $4}')"
   [[ "$free" -ge 2000 ]] || die "Only $free MB free, at least 2000 MB is needed."
-  [[ "$free" -ge 6000 ]] || warn "Only $free MB free, building packages may run out of space"
 
-  printf '  Your password is needed for packages and the login screen.\n'
+  echo "  Your password is needed for packages and the login screen."
   if ! sudo -v; then
     # three wrong passwords lock the account for ten minutes, and then the right one is refused as well
     [[ "$(LC_ALL=C faillock --user "$(id -un)" 2> /dev/null | grep -c ' V$')" -lt 3 ]] ||
       die "Your account is locked for a few minutes after too many wrong passwords. The right one is refused until then: wait ten minutes and run this again."
     die "sudo did not accept you."
   fi
-  (while kill -0 $$ 2> /dev/null; do sudo -n true 2> /dev/null; sleep 45; done) &
-  SUDO_PID=$!
-  ok "$(. /etc/os-release && echo "$NAME"), $((free / 1024)) GB free"
+  # sudo may be set to ask every time: keep the moving sign from drawing over that
+  sudo -n true 2> /dev/null || FANCY=false
+  (while kill -0 $$ 2> /dev/null; do sudo -n true; sleep 45; done) > /dev/null 2>&1 &
+  SUDO_LOOP=$!
+  [[ "$free" -ge 6000 ]] || NOTES+=("Only $free MB were free, building packages may run out of space")
 }
 
 questions() {
-  $UPDATE && return 0
-  step "Two questions, then it runs by itself"
-  local current
-  current="$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")"
-  if [[ "$current" != fish && "$current" != zsh ]] && ask "Make fish your terminal shell? (now: $current)" y; then WANT_SHELL=fish; fi
-  ask "Also download the GTK and icon themes the theme menu uses? (a few minutes)" y || WANT_THEMES=false
+  LOGIN_MANAGER="$(basename "$(readlink /etc/systemd/system/display-manager.service)" .service)"
+  if $UPDATE; then return; fi
+  local shell
+  shell="$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")"
+  if [[ "$shell" != fish && "$shell" != zsh ]] && ask "Make fish your terminal shell? (now: $shell)" y; then WANT_FISH=true; fi
+  if [[ -n "$LOGIN_MANAGER" && "$LOGIN_MANAGER" != sddm ]] && ask "Your login manager is $LOGIN_MANAGER. Switch to SDDM, which Umbra's login screen is for?" y; then WANT_SDDM=true; fi
+  if $ALL_THEMES || ask "Also download the Colloid theme and icons for your apps? (a few minutes)" y; then WANT_THEMES=true; fi
+}
+
+get_repo() {
+  if [[ ! -f "$REPO/quickshell/umbra/shell.qml" ]]; then
+    command -v git > /dev/null || quiet sudo pacman -S --needed --noconfirm git
+    [[ ! -e "$REPO" ]] || mv "$REPO" "$REPO.backup.$STAMP"
+    busy "Downloading Umbra (it includes the wallpapers)"
+    download git clone --depth=1 "$REPO_URL" "$REPO" || die "Could not download $REPO_URL."
+  elif [[ -z "$(git -C "$REPO" status --porcelain 2>&1)" ]]; then
+    quiet git -C "$REPO" pull --ff-only # only without changes of your own in there
+  fi
+  [[ -f "$REPO/quickshell/umbra/shell.qml" && -f "$REPO/packages.txt" ]] ||
+    die "$REPO is older than this installer. If you changed something there, commit it, then run git pull."
 }
 
 # ---------- packages ----------
 
-has_package() { pacman -Qq 2> /dev/null | grep -qx -- "$1"; }
+# listed <part>: the names under [part] in packages.txt
+listed() { awk -v part="[$1]" '/^\[/ {on = $1 == part; next} on && NF && !/^#/ {print $1}' "$REPO/packages.txt"; }
+
+# by its own name: pacman also answers for another package that provides it
+has_package() { [[ "$(pacman -Qq "$1" 2> /dev/null)" == "$1" ]]; }
 
 missing_of() {
-  local package
-  for package in "$@"; do
-    # -T also accepts another package that provides it, which must not count for quickshell
-    if [[ "$package" == quickshell ]]; then has_package quickshell || echo "$package"
-    else pacman -T "$package" > /dev/null 2>&1 || echo "$package"; fi
-  done
+  pacman -T "$@" | grep -vx quickshell
+  if [[ " $* " == *" quickshell "* ]] && ! has_package quickshell; then echo quickshell; fi
 }
 
-install_yay() {
-  command -v yay > /dev/null && yay --version > /dev/null 2>&1 && return 0
-  info "Installing yay, for the packages Arch doesn't ship"
-  quiet sudo pacman -S --needed --noconfirm yay && yay --version > /dev/null 2>&1 && return 0
+get_yay() {
+  yay --version > /dev/null 2>&1 && return
+  busy "Installing yay, for the packages Arch doesn't have"
+  quiet sudo pacman -S --needed --noconfirm yay && yay --version > /dev/null 2>&1 && return
   local build
   build="$(mktemp -d)"
-  retry git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$build/yay" &&
-    (cd "$build/yay" && quiet makepkg -si --noconfirm)
+  download git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$build/yay" && (cd "$build/yay" && quiet makepkg -si --noconfirm)
   rm -rf "$build"
   yay --version > /dev/null 2>&1
 }
 
-# Together first (fast), then one by one, so a single broken package can't stop the others.
-install_packages() {
-  local missing=() repo=() aur=() package
-  mapfile -t missing < <(missing_of "$@")
-  [[ ${#missing[@]} -eq 0 ]] && return 0
-  for package in "${missing[@]}"; do
-    if pacman -Si "$package" > /dev/null 2>&1; then repo+=("$package"); else aur+=("$package"); fi
+# install_all <package>...: together first (fast), then one by one, so a broken one can't stop the others. MISSING is what failed.
+install_all() {
+  local package from_arch from_aur
+  mapfile -t MISSING < <(missing_of "$@")
+  [[ ${#MISSING[@]} -gt 0 ]] || return 0
+  mapfile -t from_arch < <(printf '%s\n' "${MISSING[@]}" | grep -Fxf <(pacman -Slq))
+  mapfile -t from_aur < <(printf '%s\n' "${MISSING[@]}" | grep -vFxf <(pacman -Slq))
+
+  if [[ ${#from_arch[@]} -gt 0 ]]; then
+    busy "Installing ${#from_arch[@]} packages"
+    if ! quiet sudo pacman -S --needed --noconfirm "${from_arch[@]}"; then
+      busy "That didn't go through in one go. Updating the system, then trying each one"
+      try "System update failed, see the log" sudo pacman -Syu --noconfirm
+      for package in "${from_arch[@]}"; do
+        busy "Installing $package"
+        quiet sudo pacman -S --needed --noconfirm "$package" || from_aur+=("$package")
+      done
+    fi
+  fi
+
+  if [[ ${#from_aur[@]} -gt 0 ]] && ! get_yay; then
+    warn "yay could not be installed, so these are skipped: ${from_aur[*]}"
+    from_aur=()
+  fi
+  for package in "${from_aur[@]}"; do
+    busy "Building $package"
+    quiet yay -S --needed --noconfirm --ignore "$FAKE_QUICKSHELL" "$package"
   done
-
-  if [[ ${#repo[@]} -gt 0 ]]; then
-    info "Installing ${#repo[@]}: ${repo[*]}"
-    if ! quiet sudo pacman -S --needed --noconfirm "${repo[@]}"; then
-      info "That didn't go through in one go. Refreshing the system, then trying each one"
-      quiet sudo pacman -Syu --noconfirm || warn "System update failed, see the log"
-      for package in "${repo[@]}"; do
-        quiet sudo pacman -S --needed --noconfirm "$package" || aur+=("$package")
-      done
-    fi
-  fi
-
-  if [[ ${#aur[@]} -gt 0 ]]; then
-    if install_yay; then
-      for package in "${aur[@]}"; do
-        info "Building $package"
-        quiet yay -S --needed --noconfirm --ignore "$BANNED_QUICKSHELL" "$package" || log "failed: $package"
-      done
-    else
-      warn "yay could not be installed, so these are skipped: ${aur[*]}"
-    fi
-  fi
-  mapfile -t missing < <(missing_of "${missing[@]}")
-  FAILED+=("${missing[@]}")
-  return 0
+  mapfile -t MISSING < <(missing_of "${MISSING[@]}")
 }
 
-# The makers of the readers fprintd knows. Some also make touchpads: then a small package is installed for nothing.
-has_fingerprint_reader() {
-  cat "${USB_DEVICES:-/sys/bus/usb/devices}"/*/idVendor 2> /dev/null | grep -qxE '04f3|05ba|06cb|08ff|10a5|138a|147e|1c7a|27c6|2808'
-}
+update_system() { download sudo pacman -Syu --noconfirm || warn "System update failed, continuing with what is there"; }
 
-packages() {
-  if ! $UPDATE; then
-    step "Updating the system"
-    if retry sudo pacman -Syu --noconfirm; then ok "Up to date"; else warn "System update failed, continuing with what is there"; fi
-  fi
-  step "Installing packages"
-  quiet sudo pacman -S --needed --noconfirm git base-devel || warn "base-devel could not be installed, building packages may fail"
+required_packages() {
+  try "base-devel could not be installed, building packages may fail" sudo pacman -S --needed --noconfirm git base-devel
   # rustup without a toolchain breaks every Rust build. Never add rustup itself: it conflicts with rust.
   if ! has_package wallust && command -v rustup > /dev/null && ! rustup default > /dev/null 2>&1; then
-    quiet rustup default stable || warn "Could not set up Rust, wallust may not build"
+    try "Could not set up Rust, wallust may not build" rustup default stable
   fi
-  if has_package "$BANNED_QUICKSHELL"; then
-    info "Replacing $BANNED_QUICKSHELL with the real quickshell"
-    quiet sudo pacman -Rdd --noconfirm "$BANNED_QUICKSHELL" || die "Could not remove $BANNED_QUICKSHELL."
+  if has_package "$FAKE_QUICKSHELL"; then
+    quiet sudo pacman -Rdd --noconfirm "$FAKE_QUICKSHELL" || die "Could not remove $FAKE_QUICKSHELL, which is in the way of the real quickshell."
   fi
-
-  install_packages "${CORE[@]}"
-  [[ ${#FAILED[@]} -eq 0 ]] || die "These are required and could not be installed: ${FAILED[*]}"
-  ok "Everything the shell needs"
-  local extra=("${EXTRA[@]}")
-  if has_fingerprint_reader; then extra+=(fprintd); fi
-  install_packages "${extra[@]}"
-  if [[ ${#FAILED[@]} -eq 0 ]]; then ok "Everything else"; else warn "Not installed (their feature is missing, the rest works): ${FAILED[*]}"; fi
+  install_all $(listed required)
+  [[ ${#MISSING[@]} -eq 0 ]] || die "These are required and could not be installed: ${MISSING[*]}"
 }
 
-# ---------- files ----------
-
-get_repo() {
-  step "Getting the files"
-  if [[ -f "$DOTDIR/quickshell/umbra/shell.qml" ]]; then
-    # Your own edits live in this folder too: update only a clean checkout, never delete it.
-    if [[ -z "$(git -C "$DOTDIR" status --porcelain 2> /dev/null || echo x)" ]] && quiet git -C "$DOTDIR" pull --ff-only; then
-      ok "Up to date: $DOTDIR"
-    else
-      ok "Using $DOTDIR as it is"
-    fi
-  else
-    command -v git > /dev/null || quiet sudo pacman -S --needed --noconfirm git
-    [[ ! -e "$DOTDIR" ]] || mv "$DOTDIR" "$DOTDIR.backup.$STAMP"
-    info "Downloading (it includes the wallpapers)"
-    retry git clone --depth=1 "$REPO_URL" "$DOTDIR" || die "Could not download $REPO_URL."
-    [[ -f "$DOTDIR/quickshell/umbra/shell.qml" ]] || die "The copy on GitHub is older than this installer (no Umbra in it)."
-    ok "Downloaded to $DOTDIR"
-  fi
+optional_packages() {
+  local reader=""
+  # The makers of the readers fprintd knows. Some also make touchpads: then a small package is installed for nothing.
+  if grep -qsxE '04f3|05ba|06cb|08ff|10a5|138a|147e|1c7a|27c6|2808' "${USB_DEVICES:-/sys/bus/usb/devices}"/*/idVendor; then reader=fingerprint; fi
+  install_all $(listed optional) $(listed "$reader")
+  [[ ${#MISSING[@]} -eq 0 ]] || warn "Not installed (only what they are for is missing): ${MISSING[*]}"
 }
+
+# ---------- your files ----------
 
 # link <file in the repo> <place>: whatever was there is moved to the backup folder
 link() {
-  local src="$1" dst="$2" keep
-  [[ -e "$src" ]] || return 0
-  [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]] && return 0
-  mkdir -p "${dst%/*}" || return 1
-  if [[ -e "$dst" || -L "$dst" ]]; then
-    keep="$BACKUP_DIR/${dst#"$HOME"/}"
-    mkdir -p "${keep%/*}" && mv -T "$dst" "$keep" || return 1
+  local from="$1" to="$2" kept="$BACKUP/${2#"$HOME"/}"
+  [[ -e "$from" ]] || return 0
+  [[ "$(readlink "$to")" != "$from" ]] || return 0
+  if [[ -e "$to" || -L "$to" ]]; then
+    { mkdir -p "${kept%/*}" && mv -T "$to" "$kept"; } 2>> "$LOG" || { warn "Could not move $to out of the way"; return; }
   fi
-  ln -s "$src" "$dst"
+  { mkdir -p "${to%/*}" && ln -s "$from" "$to"; } 2>> "$LOG" || warn "Could not link $to"
 }
 
-link_everything() {
-  step "Linking the configs"
-  local item bad=()
-  for item in "${CONFIG_FOLDERS[@]}" "${CONFIG_FILES[@]}"; do
-    link "$DOTDIR/$item" "$CONFIG_DIR/$item" || bad+=("$item")
-  done
-  for item in "$DOTDIR"/local-bin/*; do link "$item" "$HOME/.local/bin/${item##*/}" || bad+=("${item##*/}"); done
-  link "$DOTDIR/wallpapers" "$HOME/Pictures/Wallpapers" || bad+=(wallpapers)
-  # commands of the old names that lead nowhere now
-  for item in "$HOME/.local/bin"/*; do
-    [[ -L "$item" && ! -e "$item" && "$(readlink "$item")" == "$DOTDIR"/local-bin/* ]] && rm -f "$item"
-  done
-  [[ ${#bad[@]} -eq 0 ]] || warn "Could not link: ${bad[*]}"
-  ok "Configs point to $DOTDIR"
-  [[ ! -d "$BACKUP_DIR" ]] || info "What was there before: $BACKUP_DIR"
-
+link_configs() {
+  local item
+  for item in "${CONFIGS[@]}"; do link "$REPO/$item" "$CONFIG/$item"; done
+  for item in "$REPO"/local-bin/*; do link "$item" "$HOME/.local/bin/${item##*/}"; done
+  link "$REPO/systemd/user/low-battery-notify.service" "$CONFIG/systemd/user/low-battery-notify.service"
+  link "$REPO/wallpapers" "$HOME/Pictures/Wallpapers"
   # zsh reads ~/.zshrc: add one line to yours, or make one
   if command -v zsh > /dev/null && ! grep -qs 'zsh/config.zsh' "$HOME/.zshrc"; then
     printf '\n# Umbra\nsource "$HOME/.config/zsh/config.zsh"\n' >> "$HOME/.zshrc"
   fi
 }
 
-# This shell had other names (carthic, before that zerd): bring its settings, notes and caches along.
-migrate_old_names() {
-  local base name old new moved=false
-  for base in "$HOME/.local/state" "$HOME/.local/share" "$HOME/.cache" "$CONFIG_DIR"; do
-    for name in carthic zerda zerd; do # the newest name first: what is already there is never replaced
-      for old in "$base/$name" "$base/$name"-*; do
-        [[ -e "$old" && ! -L "$old" && "$old" != *-backup ]] || continue
-        new="${old##*/}"
-        new="$base/umbra${new#"$name"}"
-        [[ -e "$new" ]] && continue
-        quiet cp -a "$old" "$new" || continue
-        moved=true
-        [[ "$new" != "$CONFIG_DIR/umbra-shell" ]] || new_look "$new/config.json"
-      done
-    done
-  done
-  ! $moved || ok "Settings and notes carried over from the old name"
-}
-
-# Once, when old settings are carried over: the bar settings the new look is made for. Everything else stays.
-new_look() {
-  local config="$1"
-  [[ -s "$config" ]] || return 0
-  if jq '.login.followWallpaper = true
-      | .bars.top.look = "tabs" | .bars.top.height = 36 | .bars.top.clockShowDate = true
-      | .bars.sidebars.expanded = ["notifications"]
-      | if (.bars.top.layoutHidden // [] | index("workspaces")) and (.bars.top.layoutLeft | type) == "array"
-        then .bars.top.layoutHidden -= ["workspaces"] | .bars.top.layoutLeft = (.bars.top.layoutLeft[:1] + ["workspaces"] + .bars.top.layoutLeft[1:])
-        else . end' "$config" > "$config.new" 2>> "$LOG_FILE"; then mv "$config.new" "$config"; else rm -f "$config.new"; fi
-  chmod 600 "$config"
-}
-
-# Our own file manager is small and gets built here. Thunar stays: without this one nothing is missing.
-file_manager() {
-  step "Umbra Files"
-  if [[ -x "$HOME/.local/bin/umbra-files" ]] && [[ -z "$(find "$DOTDIR/apps/files" -newer "$HOME/.local/bin/umbra-files" -type f -print -quit)" ]]; then ok "Already built"
-  elif quiet bash "$DOTDIR/apps/files/build.sh"; then ok "Built, find it in the launcher"
-  else warn "Umbra Files could not be built, Thunar is still there"; fi
-}
-
-settings_and_colours() {
-  step "Settings and colours"
-  migrate_old_names
-  # your settings may hold API keys, and the shell writes them again and again: close the folder, not the file
-  mkdir -p "$CONFIG_DIR/umbra-shell" && chmod 700 "$CONFIG_DIR/umbra-shell"
-  local config="$CONFIG_DIR/umbra-shell/config.json" wallpaper file
-  # A copy, not a link: the shell rewrites it, and your settings may hold API keys.
+# The shell rewrites this file and it may hold API keys: a copy, not a link, in a folder only you can open.
+settings() {
+  local config="$CONFIG/umbra-shell/config.json"
+  mkdir -p "$CONFIG/umbra-shell" && chmod 700 "$CONFIG/umbra-shell"
   if ! jq -e . "$config" > /dev/null 2>&1; then
-    mkdir -p "${config%/*}"
     [[ ! -s "$config" ]] || mv "$config" "$config.broken.$STAMP"
-    jq --arg w "$DEFAULT_WALLPAPER" '.background.wallpaperPath = $w' "$DOTDIR/umbra-shell/config.json" > "$config" || die "Could not write $config."
-    chmod 600 "$config"
-    ok "Default settings"
-  else
-    chmod 600 "$config"
-    ok "Your settings are kept"
+    jq --arg home "$HOME" '.background.wallpaperPath = $home + "/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg"' \
+      "$REPO/umbra-shell/config.json" > "$config" || die "Could not write $config."
   fi
+  chmod 600 "$config"
 
-  wallpaper="$(cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null || true)"
-  [[ -f "$wallpaper" ]] || wallpaper="$(jq -r '.background.wallpaperPath // ""' "$config")"
-  [[ -f "$wallpaper" ]] || wallpaper="$DEFAULT_WALLPAPER"
-  mkdir -p "$HOME/.cache/awww"
-  printf '%s\n' "$wallpaper" > "$HOME/.cache/awww/last-wallpaper"
-  quiet bash "$DOTDIR/scripts/link-colours.sh"      # btop and mpv: where their colours are
-  quiet timeout 90 bash "$CONFIG_DIR/quickshell/umbra/scripts/colors/switchwall.sh" --mode dark --image "$wallpaper"
-  for file in "$HOME/.cache/wallust/colors.json" "$HOME/.local/state/quickshell/user/generated/colors.json" "$CONFIG_DIR/ghostty/colors"; do
-    [[ -s "$file" ]] || { warn "Some colours were not generated (${file##*/}). Pick a wallpaper with Super+W to retry."; return 0; }
-  done
-  # the welcome window is for a shell without settings
-  file="$HOME/.local/state/quickshell/user/first_run.txt"
-  [[ -e "$file" ]] || echo "Set up by install.sh" > "$file"
-  ok "Colours taken from ${wallpaper##*/}"
+  WALLPAPER="$(cat "$LAST_WALLPAPER" 2> /dev/null)"
+  [[ -f "$WALLPAPER" ]] || WALLPAPER="$(jq -r '.background.wallpaperPath // ""' "$config")"
+  [[ -f "$WALLPAPER" ]] || WALLPAPER="$HOME/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg"
+  mkdir -p "${LAST_WALLPAPER%/*}"
+  echo "$WALLPAPER" > "$LAST_WALLPAPER"
 }
 
 login_screen() {
-  step "Login screen"
-  local wallpaper current
-  wallpaper="$(cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null || true)"
-  if ! quiet bash "$DOTDIR/sddm/umbra-login/install.sh" "$wallpaper"; then
-    warn "The login theme was not installed. Try: $DOTDIR/sddm/umbra-login/install.sh"
-    return 0
-  fi
-  # colour it like the wallpaper now, not at the next wallpaper change
-  [[ ! -f "$wallpaper" ]] || quiet timeout 60 bash "$CONFIG_DIR/quickshell/umbra/scripts/colors/switchwall.sh" --mode dark --image "$wallpaper"
-  ok "Umbra login theme, following the wallpaper"
-
-  current="$(basename "$(readlink /etc/systemd/system/display-manager.service 2> /dev/null || true)" .service)"
-  if [[ -z "$current" ]]; then
-    if quiet sudo systemctl enable sddm; then ok "SDDM starts at boot"; else warn "Could not enable SDDM: sudo systemctl enable sddm"; fi
-  elif [[ "$current" != sddm ]]; then
-    if ! $UPDATE && ask "Your login manager is $current. Switch to SDDM, which this theme is for?" y && quiet sudo systemctl enable --force sddm; then ok "SDDM replaces $current at the next boot"
-    else warn "Still using $current as login manager, so the Umbra login screen isn't shown (sudo systemctl enable --force sddm)"; fi
+  try "The login screen was not installed. Try: $REPO/sddm/umbra-login/install.sh" bash "$REPO/sddm/umbra-login/install.sh" "$WALLPAPER" || return
+  if [[ -z "$LOGIN_MANAGER" ]]; then try "Could not switch on the login screen: sudo systemctl enable sddm" sudo systemctl enable sddm
+  elif [[ "$LOGIN_MANAGER" != sddm ]] && ! { $WANT_SDDM && quiet sudo systemctl enable --force sddm; }; then
+    warn "Still using $LOGIN_MANAGER, so Umbra's login screen isn't shown (sudo systemctl enable --force sddm)"
   fi
 }
 
-# theme <name> <folder it creates> <git url> <subfolder> <install.sh arguments>...
+# After the login screen: this colours it too.
+colours() {
+  quiet bash "$REPO/scripts/link-colours.sh" # btop and mpv: where their colours are
+  quiet timeout 90 bash "$CONFIG/quickshell/umbra/scripts/colors/switchwall.sh" --mode dark --image "$WALLPAPER"
+  local file state="$HOME/.local/state/quickshell/user"
+  for file in "$HOME/.cache/wallust/colors.json" "$state/generated/colors.json" "$CONFIG/ghostty/colors"; do
+    [[ -s "$file" ]] || { warn "Some colours were not made (${file##*/}). Pick a wallpaper with Super+W to try again."; return; }
+  done
+  # the welcome window is for a shell without settings
+  [[ -e "$state/first_run.txt" ]] || echo "Set up by install.sh" > "$state/first_run.txt"
+}
+
+# Eclipse has its own repo and is built here. ECLIPSE_FILES_DIR: build it from your own copy.
+file_manager() {
+  local source="${ECLIPSE_FILES_DIR:-$HOME/.local/share/eclipse-files-src}" app="$HOME/.local/bin/eclipse-files"
+  if [[ -z "${ECLIPSE_FILES_DIR:-}" ]]; then
+    if [[ -d "$source/.git" ]]; then quiet git -C "$source" pull --ff-only
+    else quiet git clone --depth=1 "$FILES_URL" "$source"; fi
+  fi
+  if [[ ! -f "$source/build.sh" ]]; then
+    warn "Eclipse, the file manager, could not be downloaded. Thunar still works"
+  elif [[ ! -x "$app" || -n "$(find "$source" -name .git -prune -o -type f -newer "$app" -print -quit)" ]]; then
+    try "Eclipse, the file manager, could not be built. Thunar still works" bash "$source/build.sh"
+  fi
+}
+
+# theme <name> <folder it makes> <git url> <folder with its install.sh> <arguments>...
 theme() {
-  local name="$1" made="$2" url="$3" sub="$4" dir
-  shift 4
-  compgen -G "$made" > /dev/null && return 0
-  info "Downloading $name"
-  dir="$(mktemp -d)" || return 0
-  if ! { retry git clone --depth=1 "$url" "$dir/t" && (cd "$dir/t/$sub" && quiet ./install.sh "$@"); }; then warn "The $name theme was not installed (optional)"; fi
-  rm -rf "$dir"
+  [[ ! -d "$HOME/$2" ]] || return 0
+  local build
+  busy "Downloading $1"
+  build="$(mktemp -d)"
+  { download git clone --depth=1 "$3" "$build/theme" && (cd "$build/theme/$4" && quiet ./install.sh "${@:5}"); } || warn "$1 could not be installed"
+  rm -rf "$build"
 }
 
 themes() {
-  if $UPDATE || ! $WANT_THEMES; then return 0; fi
-  step "GTK and icon themes"
+  local colloid=https://github.com/vinceliuice/Colloid others=https://github.com/Fausto-Korpsvart
   mkdir -p "$HOME/.themes" "$HOME/.icons"
-  theme "Colloid" "$HOME/.themes/Colloid*" https://github.com/vinceliuice/Colloid-gtk-theme . --libadwaita --tweaks all rimless
-  theme "Colloid Grey" "$HOME/.themes/Colloid-Grey*" https://github.com/vinceliuice/Colloid-gtk-theme . --libadwaita --theme grey --tweaks black rimless
-  theme "Rose Pine" "$HOME/.themes/Rosepine*" https://github.com/Fausto-Korpsvart/Rose-Pine-GTK-Theme themes --libadwaita --tweaks moon macos
-  theme "Osaka" "$HOME/.themes/Osaka*" https://github.com/Fausto-Korpsvart/Osaka-GTK-Theme themes --libadwaita --tweaks solarized macos
-  theme "Colloid icons" "$HOME/.icons/Colloid*" https://github.com/vinceliuice/Colloid-icon-theme . -d "$HOME/.icons" --scheme all --bold
-  ok "Done"
+  theme "Colloid" .themes/Colloid-Dark $colloid-gtk-theme . --libadwaita --tweaks all rimless
+  theme "Colloid icons" .icons/Colloid-Dark $colloid-icon-theme . -d "$HOME/.icons" --scheme all --bold
+  $ALL_THEMES || return
+  theme "Colloid Grey" .themes/Colloid-Grey-Dark $colloid-gtk-theme . --libadwaita --theme grey --tweaks black rimless
+  theme "Rose Pine" .themes/Rosepine-Dark-Moon $others/Rose-Pine-GTK-Theme themes --libadwaita --tweaks moon macos
+  theme "Osaka" .themes/Osaka-Dark-Solarized $others/Osaka-GTK-Theme themes --libadwaita --tweaks solarized macos
 }
 
 services() {
-  step "Services"
-  local units="$CONFIG_DIR/systemd/user" now=()
-  link "$DOTDIR/systemd/user/low-battery-notify.service" "$units/low-battery-notify.service"
-  quiet systemctl --user daemon-reload || true
-  # They need a graphical session: from a text console they only start with the next login.
+  # The first two need a graphical session: from a text console they start with the next login.
+  local now=()
   [[ -z "${WAYLAND_DISPLAY:-}" ]] || now=(--now)
-  quiet systemctl --user enable "${now[@]}" low-battery-notify.service || warn "The low battery warning could not be enabled"
-  quiet systemctl --user enable "${now[@]}" cliphist.service || warn "Clipboard history could not be enabled"
-  quiet sudo systemctl enable --now NetworkManager || warn "NetworkManager could not be enabled"
-  ! has_package bluez || quiet sudo systemctl enable --now bluetooth || warn "Bluetooth could not be enabled"
-  if [[ "$WANT_SHELL" != keep ]]; then
-    if quiet sudo chsh -s "$(command -v "$WANT_SHELL")" "$(id -un)"; then ok "$WANT_SHELL is your shell from the next login"; else warn "Could not change your shell to $WANT_SHELL"; fi
-  fi
-  ok "Battery warning, clipboard history, network"
+  quiet systemctl --user daemon-reload
+  try "The low battery warning could not be switched on" systemctl --user enable "${now[@]}" low-battery-notify.service
+  try "Clipboard history could not be switched on" systemctl --user enable "${now[@]}" cliphist.service
+  try "NetworkManager could not be switched on" sudo systemctl enable --now NetworkManager
+  if has_package bluez; then try "Bluetooth could not be switched on" sudo systemctl enable --now bluetooth; fi
+  if $WANT_FISH; then try "Could not make fish your shell" sudo chsh -s "$(command -v fish)" "$(id -un)"; fi
+}
+
+start_shell() {
+  try "niri reports a problem in its config: run niri validate" niri validate
+  [[ -n "${NIRI_SOCKET:-}" && -n "${WAYLAND_DISPLAY:-}" ]] || return
+  quiet "$REPO/niri/scripts/shell.sh" restart
+  local shell_log="$HOME/.cache/quickshell-umbra.log" _
+  for _ in {1..60}; do grep -qs 'Configuration Loaded\|Failed to load' "$shell_log" && break; sleep 0.25; done
+  grep -qs 'Configuration Loaded' "$shell_log" || warn "The shell did not start: umbra log"
 }
 
 finish() {
-  step "Last checks"
-  if quiet niri validate; then ok "niri config is valid"; else warn "niri reports a problem in its config: run niri validate"; fi
-  if [[ -n "${NIRI_SOCKET:-}" && -n "${WAYLAND_DISPLAY:-}" ]]; then
-    quiet "$DOTDIR/niri/scripts/shell.sh" restart
-    local _
-    for _ in {1..60}; do grep -qs 'Configuration Loaded\|Failed to load' "$HOME/.cache/quickshell-umbra.log" && break; sleep 0.25; done
-    if grep -qs 'Configuration Loaded' "$HOME/.cache/quickshell-umbra.log"; then
-      ok "Umbra is running"
-      # the copies under the old names are not used any more
-      local old
-      for old in zerd carthic; do
-        [[ -d "$DOTDIR/quickshell/$old" && ! -L "$DOTDIR/quickshell/$old" ]] || continue
-        mkdir -p "$BACKUP_DIR" && mv "$DOTDIR/quickshell/$old" "$BACKUP_DIR/quickshell-$old"
-      done
-    else
-      warn "The shell did not start: umbra log"
-    fi
-  fi
-
-  printf '\n%s%s◐ Umbra is installed%s\n' "$B" "$MAGENTA" "$NC"
-  if [[ ${#NOTES[@]} -gt 0 ]]; then
-    printf '\n  %sWorth a look:%s\n' "$YELLOW" "$NC"
-    printf '   - %s\n' "${NOTES[@]}"
-  fi
+  printf '\n  %sUmbra is installed%s\n' "$BOLD" "$OFF"
+  [[ ${#NOTES[@]} -eq 0 ]] || { printf '\n  %sWorth a look:%s\n' "$YELLOW" "$OFF"; printf '   - %s\n' "${NOTES[@]}"; }
   cat << EOF
 
-  Super+A  launcher        Super+D  left panel      Super+W        wallpapers
-  Super+N  right panel     Super+Shift+E  power     Super+Shift+Q  lock
+  Super+A       launcher      Super+W        wallpapers
+  Super+Escape  overview      Super+Shift+E  power
+  Super+E       files         Super+Shift+Q  lock
 
-$(command -v fprintd-enroll > /dev/null && echo "  umbra fingerprint lets you unlock with a finger.")
-  umbra-boot preview shows the matching boot, shutdown and login screens, umbra-boot install puts them in.
-  umbra doctor checks everything, umbra help lists the commands.
-  Log: $LOG_FILE
+  umbra help          all commands
+  umbra doctor        checks everything
+  umbra-boot preview  shows the matching boot screens, umbra-boot install puts them in
 EOF
-  [[ -n "${NIRI_SOCKET:-}" ]] || printf '\n  Now reboot and pick niri on the login screen.\n'
+  ! command -v fprintd-enroll > /dev/null || echo "  umbra fingerprint   unlock with a finger"
+  [[ ! -d "$BACKUP" ]] || echo "  Your old configs: $BACKUP"
+  echo "  Log: $LOG"
+  [[ -n "${NIRI_SOCKET:-}" ]] || printf '\n  Now restart the computer and pick niri on the login screen.\n'
 }
 
-cleanup() { [[ -z "$SUDO_PID" ]] || kill "$SUDO_PID" 2> /dev/null; }
+cleanup() { still; [[ -z "$SUDO_LOOP" ]] || kill "$SUDO_LOOP" 2> /dev/null; }
 
 main() {
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
+  local option
+  for option in "$@"; do
+    case "$option" in
       --update | -u) UPDATE=true ;;
       --yes | -y) ASSUME_YES=true ;;
+      --themes) ALL_THEMES=true WANT_THEMES=true ;;
       --help | -h) usage; exit 0 ;;
       --version | -v) echo "$VERSION"; exit 0 ;;
-      *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+      *) echo "Unknown option: $option" >&2; usage >&2; exit 2 ;;
     esac
-    shift
   done
   mkdir -p "$HOME/.cache"
-  : > "$LOG_FILE"
   trap cleanup EXIT
-  trap 'echo; echo "Stopped. Run it again to carry on."; exit 130' INT TERM
+  trap 'still; printf "\n  Stopped. Run it again to carry on.\n"; exit 130' INT TERM
 
-  printf '\n%s%s  ◐ Umbra%s  %sinstaller %s%s\n' "$B" "$MAGENTA" "$NC" "$DIM" "$VERSION" "$NC"
-  preflight
+  cat << EOF
+$ACCENT
+     ▄▀▀▀█▄
+    ▀     ██    $OFF${BOLD}Umbra$OFF$ACCENT
+    ▄     ██    ${OFF}installer $VERSION$ACCENT
+     ▀▄▄▄█▀
+$OFF
+EOF
+  check_machine
   questions
-  get_repo
-  packages
-  link_everything
-  file_manager
-  settings_and_colours
-  if $WANT_LOGIN; then login_screen; fi
-  themes
-  services
+  step "Files" get_repo
+  $UPDATE || step "System update" update_system
+  step "What the desktop needs" required_packages
+  step "Apps, fonts and extras" optional_packages
+  step "Configs" link_configs
+  step "Settings" settings
+  step "Login screen" login_screen
+  step "Colours from the wallpaper" colours
+  step "File manager" file_manager
+  ! $WANT_THEMES || step "Themes and icons" themes
+  step "Services" services
+  step "Last checks" start_shell
   finish
 }
 

@@ -6,7 +6,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 bad=0
 fail() { printf '  ✗ %s\n' "$*"; bad=1; }
 step() { printf '%s\n' "$*"; }
-files() { find . \( -path ./.git -o -path ./wallpapers -o -path ./.enola -o -path ./quickshell/zerd \) -prune -o -type f "$@" -print0; }
+files() { find . \( -path ./.git -o -path ./wallpapers -o -path ./.enola \) -prune -o -type f "$@" -print0; }
 
 step "Shell scripts"
 while IFS= read -r -d '' f; do
@@ -39,6 +39,13 @@ else step "  · qmllint is not installed, skipped"; fi
 step "niri"
 if command -v niri > /dev/null; then niri validate -c niri/config.kdl > /dev/null 2>&1 || { niri validate -c niri/config.kdl; fail niri/config.kdl; }
 else step "  · niri is not installed, skipped"; fi
+
+step "Packages"
+# a name and what it is for on every line, under a heading, and no name twice
+out="$(awk '/^#/ || !NF {next} /^\[/ {part = $0; seen[part]++; next}
+  !part || NF < 2 || names[$1]++ {print "packages.txt:" FNR ": " $0}
+  END {n = split("[required] [optional] [fingerprint]", need, " "); for (i = 1; i <= n; i++) if (!seen[need[i]]) print "packages.txt has no " need[i]}' packages.txt)"
+[[ -z "$out" ]] || fail "$out"
 
 step "README"
 while read -r f; do [[ -e "$f" ]] || fail "README.md points to $f, which is missing"; done < <(grep -oE '\]\([^)#:]+\)|src="[^":]+"' README.md | sed -E 's/^\]\(|\)$|^src="|"$//g')

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Umbra Files
-Comment=Look through, copy and tidy your files
-Exec=umbra-files %f
-Icon=system-file-manager
-Categories=System;FileTools;FileManager;
-Keywords=files;folders;explorer;manager;
-StartupWMClass=umbra-files
