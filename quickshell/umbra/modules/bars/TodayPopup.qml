@@ -340,10 +340,10 @@ Item {
                     }
                     BarText {
                         anchors.centerIn: parent; text: cell.when.getDate()
-                        color: cell.today ? BarStyle.onAccent : cell.inside ? BarStyle.text : BarStyle.faint
+                        color: cell.today ? BarStyle.inkOnAccent : cell.inside ? BarStyle.text : BarStyle.faint
                         font.weight: cell.today ? Font.Bold : Font.Normal
                     }
-                    Rectangle { visible: cell.busy; width: 4; height: 4; radius: 2; anchors.horizontalCenter: parent.horizontalCenter; y: 28; color: cell.today ? BarStyle.onAccent : BarStyle.accent }
+                    Rectangle { visible: cell.busy; width: 4; height: 4; radius: 2; anchors.horizontalCenter: parent.horizontalCenter; y: 28; color: cell.today ? BarStyle.inkOnAccent : BarStyle.accent }
                     MouseArea { id: dma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!root.quiet) { root.pick(cell.when); if (!cell.inside) root.shown = cell.when } }
                 }
             }
@@ -387,7 +387,7 @@ Item {
                 id: add
                 x: 12; width: parent.width - 24; height: parent.height; clip: true
                 verticalAlignment: TextInput.AlignVCenter
-                color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
+                color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
                 font.family: BarStyle.displayFont; font.pixelSize: BarStyle.fontSize; renderType: Text.NativeRendering
                 Keys.onEscapePressed: e => { if (text === "") e.accepted = false; else text = "" }
                 onAccepted: {

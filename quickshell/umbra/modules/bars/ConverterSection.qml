@@ -36,7 +36,7 @@ Column {
         width: chipText.implicitWidth + 18; height: 26; radius: BarStyle.radiusSmall
         color: on ? BarStyle.accent : (chipArea.pressed ? BarStyle.border : BarStyle.cardHigh)
         Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
-        BarText { id: chipText; anchors.centerIn: parent; text: chip.label; font.pixelSize: BarStyle.px(12); color: chip.on ? BarStyle.onAccent : BarStyle.text }
+        BarText { id: chipText; anchors.centerIn: parent; text: chip.label; font.pixelSize: BarStyle.px(12); color: chip.on ? BarStyle.inkOnAccent : BarStyle.text }
         MouseArea { id: chipArea; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: chip.tapped() }
     }
 

@@ -47,7 +47,6 @@ Rectangle {
             id: tile
             x: 8; anchors.verticalCenter: parent.verticalCenter
             width: 32; height: 32
-            SoftLight { anchors.centerIn: parent; width: 48; height: 48; strength: 0.5; on: root.open && !root.empty }
             BarIcon { anchors.centerIn: parent; name: root.icon; size: 24; fill: 1; color: root.open && !root.empty ? BarStyle.accent : BarStyle.text }
         }
         Column {

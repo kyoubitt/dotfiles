@@ -13,7 +13,7 @@ Item {
     property bool rippleEnabled: true
     // a filled button uses these; Orbit tints them from the cover
     property color accentColor: BarStyle.accent
-    property color onAccentColor: BarStyle.onAccent
+    property color inkOnAccentColor: BarStyle.inkOnAccent
     readonly property bool hovered: hov.hovered
     readonly property bool pressed: ma.pressed
     default property alias content: slot.data
@@ -26,8 +26,8 @@ Item {
         : tone === "plain" || tone === "outlined" ? (toggled ? BarStyle.accent : "transparent")
         : (toggled ? BarStyle.accent : BarStyle.card)
     // the colour of what sits on the button
-    readonly property color ink: tone === "filled" ? onAccentColor : (toggled ? BarStyle.onAccent : BarStyle.text)
-    readonly property color inkSoft: tone === "filled" ? onAccentColor : (toggled ? BarStyle.onAccent : BarStyle.subtext)
+    readonly property color ink: tone === "filled" ? inkOnAccentColor : (toggled ? BarStyle.inkOnAccent : BarStyle.text)
+    readonly property color inkSoft: tone === "filled" ? inkOnAccentColor : (toggled ? BarStyle.inkOnAccent : BarStyle.subtext)
 
     scale: pressed ? Math.max(0.94, Math.min(0.995, 1 - 2 / Math.max(width, height))) : 1
     Behavior on scale { NumberAnimation { duration: root.pressed ? 60 : 130; easing.type: Easing.OutCubic } }
@@ -74,6 +74,6 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onPressed: mouse => { rx = mouse.x; ry = mouse.y; if (root.rippleEnabled) rippleAnim.restart() }
-        onClicked: mouse => { if (mouse.button === Qt.RightButton) root.secondary(); else if (mouse.button === Qt.MiddleButton) root.middle(); else { Ilya.Sounds.playSfx("reusables/clickbutton/click.wav", 0.6); root.tapped() } }
+        onClicked: mouse => { if (mouse.button === Qt.RightButton) root.secondary(); else if (mouse.button === Qt.MiddleButton) root.middle(); else { Ilya.Sounds.tap("press"); root.tapped() } }
     }
 }

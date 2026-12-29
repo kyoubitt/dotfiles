@@ -46,7 +46,7 @@ Item {
         verticalAlignment: TextInput.AlignVCenter
         color: root.textColor
         selectionColor: root.accentColor
-        selectedTextColor: BarStyle.onAccent
+        selectedTextColor: BarStyle.inkOnAccent
         font.family: Appearance.font.family.expressive
         font.pixelSize: Math.max(14, root.fontPixelSize)
         font.letterSpacing: root.charSpacing * 0.1

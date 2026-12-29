@@ -47,7 +47,6 @@ Item {
                 id: tank
                 width: 148; height: 148
                 Rectangle { anchors.fill: parent; radius: width / 2; color: BarStyle.card }
-                SoftLight { z: -1; anchors.centerIn: parent; width: 216; height: 216; on: root.plugged; tone: root.tone; strength: 0.26 }
                 Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; moving: root.plugged && !root.full }
                 GlassPane { anchors.fill: parent; radius: width / 2; bevel: 40; color: "transparent" }
                 // the number twice: light over the glass, dark where the liquid is
@@ -61,7 +60,7 @@ Item {
                 Item {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom } clip: true
                     height: root.ready ? Math.round(parent.height * root.shown) : 0
-                    Figure { y: parent.height - 148; ink: BarStyle.onAccent }
+                    Figure { y: parent.height - 148; ink: BarStyle.inkOnAccent }
                 }
             }
             Column {

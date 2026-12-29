@@ -13,7 +13,7 @@ Item {
     property real bgOpacity: 1
     property color accentColor: BarStyle.accent
     property color textColor: BarStyle.text
-    property color activeTextColor: BarStyle.onAccent
+    property color activeTextColor: BarStyle.inkOnAccent
     signal valueChanged(int index, var value)
     signal toggled(int index)
 

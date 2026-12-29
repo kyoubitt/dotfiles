@@ -20,7 +20,7 @@ Column {
                 width: 18; height: 18; radius: 9
                 color: modelData.done ? BarStyle.accent : "transparent"
                 border.width: 1.5; border.color: modelData.done ? BarStyle.accent : BarStyle.subtext
-                BarIcon { anchors.centerIn: parent; visible: modelData.done; name: "check"; size: 12; color: BarStyle.onAccent }
+                BarIcon { anchors.centerIn: parent; visible: modelData.done; name: "check"; size: 12; color: BarStyle.inkOnAccent }
                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: modelData.done ? Todo.markUnfinished(index) : Todo.markDone(index) }
             }
             BarText { x: 30; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30 - 26; text: modelData.content; elide: Text.ElideRight; color: modelData.done ? BarStyle.subtext : BarStyle.text; font.strikeout: modelData.done }

@@ -184,8 +184,8 @@ Scope {
                         property real angle: 0
                         color: lit ? BarStyle.accent : BarStyle.cardHigh
                         transform: Rotation { origin.x: 22; origin.y: 22; axis { x: 0; y: 1; z: 0 } angle: coin.angle }
-                        BarIcon { visible: root.kind === "mic"; anchors.centerIn: parent; name: coin.lit ? "mic" : "mic_off"; size: 24; fill: 1; color: coin.lit ? BarStyle.onAccent : BarStyle.text }
-                        BarText { visible: root.kind === "caps"; anchors.centerIn: parent; text: coin.lit ? "A" : "a"; font.pixelSize: 22; font.weight: Font.Bold; color: coin.lit ? BarStyle.onAccent : BarStyle.text }
+                        BarIcon { visible: root.kind === "mic"; anchors.centerIn: parent; name: coin.lit ? "mic" : "mic_off"; size: 24; fill: 1; color: coin.lit ? BarStyle.inkOnAccent : BarStyle.text }
+                        BarText { visible: root.kind === "caps"; anchors.centerIn: parent; text: coin.lit ? "A" : "a"; font.pixelSize: 22; font.weight: Font.Bold; color: coin.lit ? BarStyle.inkOnAccent : BarStyle.text }
                         SequentialAnimation {
                             id: turn
                             NumberAnimation { target: coin; property: "angle"; from: 0; to: 90; duration: BarStyle.ms(130); easing.type: Easing.InQuad }

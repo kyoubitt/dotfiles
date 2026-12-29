@@ -38,10 +38,9 @@ Column {
                 required property string modelData
                 readonly property bool op: ["÷", "×", "−", "+", "="].includes(modelData)
                 width: parent.cell; height: 38; radius: BarStyle.radiusSmall
-                color: modelData === "=" ? BarStyle.accent : (ma.pressed ? BarStyle.border : (op || modelData === "C" ? BarStyle.cardHigh : "transparent"))
-                border.width: modelData === "=" || op || modelData === "C" ? 0 : 1; border.color: BarStyle.edge
+                color: modelData === "=" ? BarStyle.accent : (ma.pressed ? BarStyle.border : BarStyle.card)
                 Behavior on color { ColorAnimation { duration: BarStyle.ms(90) } }
-                BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: modelData === "=" ? BarStyle.onAccent : (op ? BarStyle.accent : BarStyle.text) }
+                BarText { anchors.centerIn: parent; text: modelData; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold; color: modelData === "=" ? BarStyle.inkOnAccent : (op ? BarStyle.accent : BarStyle.text) }
                 MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.press(modelData) }
             }
         }

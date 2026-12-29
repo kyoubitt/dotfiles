@@ -52,8 +52,8 @@ Item {
                         fragmentShader: Qt.resolvedUrl("../sessionScreen/fluid_wave.frag.qsb")
                         NumberAnimation on phase { running: line.level > 0 && line.level < 1; loops: Animation.Infinite; from: 0; to: Math.PI * 2; duration: 800 }
                     }
-                    BarIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: line.modelData.i; size: 22; fill: 1; color: line.level > 0.15 ? BarStyle.onAccent : line.modelData.k === "off" ? BarStyle.danger : BarStyle.text }
-                    BarText { x: 52; anchors.verticalCenter: parent.verticalCenter; text: line.told ? "Keep holding" : line.modelData.t; font.weight: Font.DemiBold; color: line.level > 0.5 ? BarStyle.onAccent : BarStyle.text }
+                    BarIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: line.modelData.i; size: 22; fill: 1; color: line.level > 0.15 ? BarStyle.inkOnAccent : line.modelData.k === "off" ? BarStyle.danger : BarStyle.text }
+                    BarText { x: 52; anchors.verticalCenter: parent.verticalCenter; text: line.told ? "Keep holding" : line.modelData.t; font.weight: Font.DemiBold; color: line.level > 0.5 ? BarStyle.inkOnAccent : BarStyle.text }
                     HoldLogic { id: hold; onHoldingChanged: if (holding && !fired) Ilya.Sounds.charge(fillSeconds); else Ilya.Sounds.chargeEnd()
                         onFiredChanged: if (fired) { Ilya.Sounds.chargeEnd(); Ilya.Sounds.power("full") }
                         anchors.fill: parent; weight: line.modelData.w; base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)

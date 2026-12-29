@@ -184,8 +184,8 @@ Scope {
             WlrLayershell.namespace: "quickshell:umbra-bar-top"
             // what the compositor softens behind the glass
             BackgroundEffect.blurRegion: Region {
-                Region { item: BarStyle.blur && (win.onScreen && win.strip && !BarState.editingBar) ? stripPane : null }
-                component TabBlur: SheetBlur { required property Item tab; sheet: tab.glass; on: win.onScreen && tab.glass.visible && !BarState.editingBar; at: Qt.point(tab.x, 0) }
+                Region { item: BarStyle.frosted && (win.onScreen && win.strip && !BarState.editingBar) ? stripPane : null }
+                component TabBlur: SheetBlur { required property Item tab; sheet: tab.glass; on: BarStyle.frosted && win.onScreen && tab.glass.visible && !BarState.editingBar; at: Qt.point(tab.x, 0) }
                 TabBlur { tab: left }
                 TabBlur { tab: centre }
                 TabBlur { tab: right }

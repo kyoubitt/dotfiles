@@ -34,7 +34,7 @@ Rectangle {
             wrapMode: TextEdit.Wrap
             color: BarStyle.text
             selectionColor: BarStyle.accent
-            selectedTextColor: BarStyle.onAccent
+            selectedTextColor: BarStyle.inkOnAccent
             font.pixelSize: BarStyle.px(13)
             onTextChanged: if (root.loaded) save.restart()
             onCursorRectangleChanged: {

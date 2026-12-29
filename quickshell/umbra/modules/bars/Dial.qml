@@ -38,7 +38,7 @@ Item {
     Rectangle {
         visible: !root.fixed
         readonly property real a: (90 + root.gap / 2 + root.sweep * root.drawn) * Math.PI / 180
-        width: root.thick * 0.56; height: width; radius: width / 2; color: root.off ? BarStyle.text : BarStyle.onAccent
+        width: root.thick * 0.56; height: width; radius: width / 2; color: root.off ? BarStyle.text : BarStyle.inkOnAccent
         x: root.width / 2 + Math.cos(a) * ring.r - width / 2; y: root.width / 2 + Math.sin(a) * ring.r - height / 2
     }
     Item { id: middle; anchors.fill: parent }

@@ -37,11 +37,11 @@ Scope {
         SheetBlur {
             id: soft
             readonly property var it: dock.item
-            sheet: it?.glassSheet ?? none
+            sheet: it?.glassSheet ?? none; on: BarStyle.frosted && sheet.visible
             at: Qt.point(sheet.x, sheet.y + (it?.body.y ?? 0))
             Region {
                 readonly property var p: soft.it?.glassPane ?? null
-                readonly property bool live: BarStyle.blur && !!p && p.visible
+                readonly property bool live: BarStyle.frosted && !!p && p.visible
                 x: live ? p.x : 0; y: live ? p.y + soft.it.body.y : 0; width: live ? p.width : 0; height: live ? p.height : 0; radius: p?.radius ?? 0
             }
             Region {

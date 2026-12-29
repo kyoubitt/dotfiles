@@ -224,7 +224,7 @@ Scope {
                     id: dm
                     spacing: 6
                     readonly property string widget: root.popup?.widget ?? ""
-                    function run(f) { Ilya.Sounds.playSfx("reusables/clickbutton/click.wav", 0.6); root.close(); f() }
+                    function run(f) { Ilya.Sounds.tap("press"); root.close(); f() }
                     readonly property var icons: [
                         { i: "shuffle", t: "Shuffle", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"]) },
                         { i: "bedtime", t: Hyprsunset.active ? "Night on" : "Night", on: Hyprsunset.active, f: () => Hyprsunset.toggle() },
@@ -271,8 +271,8 @@ Scope {
                                     Behavior on scale { NumberAnimation { duration: BarStyle.ms(120); easing.type: Easing.OutCubic } }
                                     Column {
                                         anchors.centerIn: parent; spacing: 4
-                                        BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: ib.modelData.i; size: 22; color: ib.modelData.on ? BarStyle.onAccent : BarStyle.text }
-                                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ib.modelData.t; font.pixelSize: BarStyle.px(11); color: ib.modelData.on ? BarStyle.onAccent : BarStyle.subtext }
+                                        BarIcon { anchors.horizontalCenter: parent.horizontalCenter; name: ib.modelData.i; size: 22; color: ib.modelData.on ? BarStyle.inkOnAccent : BarStyle.text }
+                                        BarText { anchors.horizontalCenter: parent.horizontalCenter; text: ib.modelData.t; font.pixelSize: BarStyle.px(11); color: ib.modelData.on ? BarStyle.inkOnAccent : BarStyle.subtext }
                                     }
                                 }
                                 MouseArea { id: ima; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dm.run(ib.modelData.f) }

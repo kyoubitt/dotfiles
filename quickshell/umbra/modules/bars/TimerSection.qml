@@ -28,7 +28,7 @@ Column {
                 width: (root.width - 12) / (Focus.offered ? 3 : 2); height: 30; radius: BarStyle.radiusSmall
                 color: on ? BarStyle.accent : BarStyle.cardHigh
                 Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
-                BarText { anchors.centerIn: parent; text: modelData.label; font.pixelSize: BarStyle.px(12); color: parent.on ? BarStyle.onAccent : BarStyle.text }
+                BarText { anchors.centerIn: parent; text: modelData.label; font.pixelSize: BarStyle.px(12); color: parent.on ? BarStyle.inkOnAccent : BarStyle.text }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = modelData.id }
             }
         }
@@ -42,7 +42,7 @@ Column {
         width: primary ? 56 : 40; height: primary ? 56 : 40; radius: width / 2
         color: primary ? BarStyle.accent : (m.pressed ? BarStyle.border : BarStyle.cardHigh)
         Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
-        BarIcon { anchors.centerIn: parent; name: b.icon; size: primary ? 26 : 20; fill: 1; color: primary ? BarStyle.onAccent : BarStyle.text }
+        BarIcon { anchors.centerIn: parent; name: b.icon; size: primary ? 26 : 20; fill: 1; color: primary ? BarStyle.inkOnAccent : BarStyle.text }
         MouseArea { id: m; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: b.tapped() }
     }
 

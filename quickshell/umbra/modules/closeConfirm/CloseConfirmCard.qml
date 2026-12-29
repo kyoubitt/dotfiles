@@ -44,8 +44,6 @@ Item {
         anchors.centerIn: parent
         radius: 28
         color: BarStyle.surface
-        border.width: 1
-        border.color: BarStyle.border
         opacity: root.shown ? 1 : 0
         scale: root.shown ? 1 : 0.94
         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -82,12 +80,11 @@ Item {
                     property bool primary: false
                     signal tapped()
                     width: (body.width - 10) / 2; height: 44; radius: 22
-                    color: area.pressed ? BarStyle.border : (primary ? BarStyle.accent : (hv.hovered ? BarStyle.plateHover : BarStyle.plate))
-                    border.width: primary ? 0 : 1; border.color: BarStyle.border
+                    color: area.pressed ? BarStyle.border : (primary ? BarStyle.accent : (hv.hovered ? BarStyle.cardHigh : BarStyle.card))
                     scale: area.pressed ? 0.97 : 1
                     Behavior on color { ColorAnimation { duration: 100 } }
                     Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                    BarText { anchors.centerIn: parent; text: b.label; font.weight: Font.DemiBold; color: b.primary ? BarStyle.onAccent : BarStyle.text }
+                    BarText { anchors.centerIn: parent; text: b.label; font.weight: Font.DemiBold; color: b.primary ? BarStyle.inkOnAccent : BarStyle.text }
                     MouseArea { id: area; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: b.tapped() }
                     HoverHandler { id: hv }
                 }

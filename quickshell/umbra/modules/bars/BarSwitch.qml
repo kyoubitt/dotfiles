@@ -17,7 +17,6 @@ Item {
         color: root.checked ? BarStyle.accent : BarStyle.cardHigh
         Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
     }
-    GlassPane { anchors.fill: parent; radius: height / 2; color: "transparent"; bevel: 10 }
     Rectangle {
         property real l: root.checked ? root.width - 25 : 3
         property real r: root.checked ? root.width - 3 : 25
@@ -27,9 +26,9 @@ Item {
         Behavior on squash { NumberAnimation { duration: BarStyle.motionFast } }
         x: l; width: r - l; height: 22 - squash; radius: height / 2
         anchors.verticalCenter: parent.verticalCenter
-        color: root.checked ? BarStyle.onAccent : BarStyle.text
+        color: root.checked ? BarStyle.inkOnAccent : BarStyle.text
         Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    MouseArea { id: ma; anchors.fill: parent; onClicked: { Ilya.Sounds.playSfx("reusables/toggle/sfx.wav", 0.7); root.toggled() } }
+    MouseArea { id: ma; anchors.fill: parent; onClicked: { Ilya.Sounds.tap(root.checked ? "off" : "on"); root.toggled() } }
 }

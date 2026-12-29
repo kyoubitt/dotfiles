@@ -50,7 +50,6 @@ Item {
                     readonly property string name: Ilya.Audio.friendlyName(modelData)
                     width: Math.min(104, Math.floor((body.width - 36) / Math.max(1, Ilya.Audio.outputs.length))); spacing: 6
                     BarButton {
-                        SoftLight { z: -1; anchors.centerIn: parent; width: 92; height: 92; on: parent.parent.toggled }
                         anchors.horizontalCenter: parent.horizontalCenter; width: 54; height: 54; radius: 27; tone: "plain"
                         toggled: dev.modelData.name === root.out?.name; onTapped: Ilya.Audio.setDefaultOutput(dev.modelData)
                         BarIcon { anchors.centerIn: parent; name: root.deviceIcon(dev.name); size: 22; fill: parent.parent.toggled ? 1 : 0; color: parent.parent.ink }

@@ -5,6 +5,7 @@ import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import qs
 import qs.services
+import "ilya" as Ilya
 
 // The switches of the left panel: Wi-Fi and Bluetooth with their name and a way into their panel, eight round ones below.
 Column {
@@ -26,13 +27,12 @@ Column {
         color: "transparent"
         BarHoverFill { anchors.fill: parent; radius: parent.radius; hovered: wh.hovered; pressed: wm.pressed }
         HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else wide.tapped() } }
-        SoftLight { x: -12; y: -12; width: 80; height: 80; on: wide.on }
+        MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else { Ilya.Sounds.tap(wide.on ? "off" : "on"); wide.tapped() } } }
         Rectangle {
             x: 6; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: 22
             color: wide.on ? BarStyle.accent : BarStyle.card
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            BarIcon { anchors.centerIn: parent; name: wide.icon; size: 23; fill: 1; color: wide.on ? BarStyle.onAccent : BarStyle.subtext }
+            BarIcon { anchors.centerIn: parent; name: wide.icon; size: 23; fill: 1; color: wide.on ? BarStyle.inkOnAccent : BarStyle.subtext }
         }
         Column {
             x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 48
@@ -49,7 +49,6 @@ Column {
         signal tapped()
         signal more()
         width: Math.floor(root.width / 4); height: 80
-        SoftLight { anchors.horizontalCenter: parent.horizontalCenter; y: -18; width: 92; height: 92; on: rd.on }
         BarButton {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 56; height: 56; radius: 28; tone: "plain"; toggled: rd.on

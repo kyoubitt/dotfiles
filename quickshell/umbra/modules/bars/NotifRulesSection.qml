@@ -35,7 +35,6 @@ Column {
                 anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                 width: segRow.width + 4; height: 28; radius: BarStyle.radiusSmall
                 color: BarStyle.cardHigh
-                border.width: 1; border.color: BarStyle.edge
                 Row {
                     id: segRow
                     x: 2; y: 2
@@ -48,7 +47,7 @@ Column {
                             width: optText.implicitWidth + 20; height: 24; radius: 12
                             color: on ? (modelData.m === "mute" ? BarStyle.danger : BarStyle.accent) : "transparent"
                             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-                            BarText { id: optText; anchors.centerIn: parent; text: opt.modelData.t; font.pixelSize: BarStyle.px(11); font.weight: opt.on ? Font.DemiBold : Font.Medium; color: opt.on ? (opt.modelData.m === "mute" ? Appearance.colors.colOnError : BarStyle.onAccent) : BarStyle.subtext }
+                            BarText { id: optText; anchors.centerIn: parent; text: opt.modelData.t; font.pixelSize: BarStyle.px(11); font.weight: opt.on ? Font.DemiBold : Font.Medium; color: opt.on ? (opt.modelData.m === "mute" ? Appearance.colors.colOnError : BarStyle.inkOnAccent) : BarStyle.subtext }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: NotifRules.setMode(row.modelData, opt.modelData.m) }
                         }
                     }

@@ -49,22 +49,26 @@ Singleton {
     readonly property ColorQuantizer seen: ColorQuantizer { depth: 0; rescaleSize: 32; source: clear && (Config.options?.background?.wallpaperPath ?? "") !== "" ? Qt.resolvedUrl("file://" + Config.options.background.wallpaperPath) : "" }
     readonly property color average: seen.colors[0] ?? "#000000"
     readonly property real glare: Math.max(0, Math.min(1, (0.3 * average.r + 0.59 * average.g + 0.11 * average.b - 0.3) / 0.3))
-    readonly property real glassTint: solid ? 1 : Math.min(0.95, Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.6 + 0.6 * glare : 0.95))
-    readonly property bool blur: glassStyle === "frosted" && (look?.glass?.blur ?? true)
+    readonly property real baseTint: solid ? 1 : Math.min(0.95, Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.75 + 0.45 * glare : 0.95))
+    // Clear glass is for the bar and the dock, which lie on the wallpaper. What opens has text in it and can lie over anything:
+    // it is always soft and nearly solid, so every panel looks the same.
+    readonly property real glassTint: clear ? Math.max(0.9, baseTint) : baseTint
+    readonly property bool frosted: glassStyle === "frosted" && (look?.glass?.blur ?? true)
+    readonly property bool blur: frosted || (clear && (look?.glass?.blur ?? true))                 // what opens; the bar and the dock only when `frosted`
     readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100 * (clear ? 1.25 : solid ? 0.45 : 1)
     readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100
     readonly property real thin: solid ? 1 : clear ? 0.86 : 0.96           // the bar is a little clearer than what opens from it
     readonly property color glass: Qt.alpha(surface, glassTint)                       // panes with text in them
-    readonly property color glassClear: Qt.alpha(surface, glassTint * thin)           // the bar, the volume pill: a word or two
+    readonly property color glassClear: Qt.alpha(surface, baseTint * thin)           // the bar, the volume pill: a word or two
     // a tab is as clear as the bar and gets the popup's tint as it grows into one
-    function pouring(p: real): color { return Qt.alpha(surface, glassTint * (thin + (1 - thin) * Math.max(0, Math.min(1, p)))) }
+    function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); return Qt.alpha(surface, baseTint * thin * (1 - q) + glassTint * q) }
     readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
     // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
     readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
     readonly property color plate: surface
     readonly property color pillPlate: card
-    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : blur && !pale ? Qt.tint(shade, Qt.alpha(ice, 0.055)) : shade
+    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : frosted && !pale ? Qt.tint(shade, Qt.alpha(ice, 0.055)) : shade
     readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
     readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
     // the same two without glass, for what floats on its own
@@ -75,10 +79,11 @@ Singleton {
     readonly property color border: Qt.tint(surface, Qt.rgba(text.r, text.g, text.b, 0.14))
     readonly property color faint: Qt.alpha(text, 0.55)        // off, empty, not yet
     readonly property color accent: schemed ? IrisStyle.accent : pale ? deep(WallustTheme.accent, 0.5) : WallustTheme.accent
-    readonly property color onAccent: schemed ? IrisStyle.inkOnAccent : pale ? "#ffffff" : WallustTheme.textOnAccent
+    // not called onAccent: beside a property `accent` QML takes that for a handler, and it would stay black
+    readonly property color inkOnAccent: schemed ? IrisStyle.inkOnAccent : pale ? Qt.rgba(1, 1, 1, 1) : WallustTheme.textOnAccent
     // tonal accent: the accent faintly over the surface, for selected chips, tonal buttons, icon tiles
     readonly property color accentContainer: Qt.tint(card, Qt.rgba(accent.r, accent.g, accent.b, 0.26))
-    readonly property color onAccentContainer: Qt.tint(text, Qt.rgba(accent.r, accent.g, accent.b, 0.35))
+    readonly property color inkOnAccentContainer: Qt.tint(text, Qt.rgba(accent.r, accent.g, accent.b, 0.35))
     // state layers: the text colour faintly over a surface (hover 8 %, press 12 %)
     readonly property color plateHover: Qt.tint(plate, Qt.rgba(text.r, text.g, text.b, 0.08))
     readonly property color plateActive: Qt.tint(plate, Qt.rgba(text.r, text.g, text.b, 0.12))

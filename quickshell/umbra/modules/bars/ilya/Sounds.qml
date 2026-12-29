@@ -48,6 +48,10 @@ Item {
     readonly property bool capture: !root.isMuted && root.masterVolume > 0 && (cfg.capture ?? true)
     function power(what) { if (root.cfg.power ?? true) root.play(root.ownDir + what + ".wav", 0.9); }
     function shot(what) { if (root.capture) root.play(root.ownDir + what + ".wav", 0.9); }
+    // buttons and sliders. what: press, on, off, step, zero, preset, eq-0 (lowest) to eq-12. None while something is recorded
+    property bool recording: false             // BarTools says so
+    readonly property bool taps: (cfg.taps ?? true) && !root.recording && !Svc.GameMode.active
+    function tap(what) { if (root.taps) root.play(root.ownDir + "tap-" + what + ".wav", 0.8); }
     // a held button: rises with the liquid for as long as it takes to fill, and is gone when let go. A tap stays silent.
     property int _charge: -1
     function charge(sec) { if (root.cfg.power ?? true) { rise.ms = sec * 1000; rise.restart(); } }

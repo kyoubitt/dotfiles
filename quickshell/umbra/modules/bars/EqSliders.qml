@@ -1,4 +1,5 @@
 import QtQuick
+import "ilya" as Ilya
 import qs.services
 import qs.modules.common
 
@@ -18,6 +19,12 @@ Item {
     function up(v: real): real { return (v + Equaliser.reach) / (2 * Equaliser.reach) }
     function yOf(v: real): real { return topGap + (1 - up(v)) * run }
 
+    // every whole dB is heard, higher the further up; zero has a sound of its own
+    function set(i: int, v: real): void {
+        const was = Math.round(Equaliser.bands[i] ?? 0); Equaliser.move(i, v)
+        const now = Math.round(Equaliser.bands[i] ?? 0)
+        if (now !== was) Ilya.Sounds.tap(now === 0 ? "zero" : "eq-" + Math.max(0, Math.min(12, Math.round(up(now) * 12))))
+    }
     property real on: Equaliser.on ? 1 : 0
     Behavior on on { NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
 
@@ -35,7 +42,7 @@ Item {
     property real bolt: 0
     property real gone: 1
     property real clock: 0
-    function strike(): void { if ((Config.options?.bars?.eq?.lightning ?? true) && BarStyle.motion !== "off") storm.restart() }
+    function strike(): void { Ilya.Sounds.tap("preset"); if ((Config.options?.bars?.eq?.lightning ?? true) && BarStyle.motion !== "off") storm.restart() }
     SequentialAnimation {
         id: storm
         ScriptAction { script: { root.bolt = 0; root.gone = 0; root.clock = 0 } }
@@ -75,12 +82,11 @@ Item {
                 id: track
                 x: (parent.width - width) / 2; y: root.topGap - 8; width: 12; height: root.run + 16; radius: 6
                 color: band.active ? BarStyle.cardHigh : BarStyle.card
-                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.07)
                 Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
                 Rectangle { width: 4; height: 2; radius: 1; x: 4; y: 8 + root.run / 2 - 1; color: BarStyle.faint }    // zero
                 Rectangle {
                     anchors.bottom: parent.bottom; width: 12; radius: 6; height: track.height - (root.yOf(band.drawn) - track.y) + 6
-                    gradient: Gradient { GradientStop { position: 0; color: Qt.tint(Qt.lighter(fillTone.c, 1.12), Qt.rgba(1, 1, 1, band.glow * 0.7)) } GradientStop { position: 1; color: Qt.darker(fillTone.c, 1.25) } }
+                    color: Qt.tint(fillTone.c, Qt.rgba(1, 1, 1, band.glow * 0.5))
                     QtObject { id: fillTone; readonly property color c: Qt.tint(BarStyle.faint, Qt.alpha(BarStyle.accent, root.on)) }
                 }
             }
@@ -91,7 +97,6 @@ Item {
                 scale: (band.held ? 1.3 : band.active ? 1.14 : 1) + band.glow * 0.3
                 Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutBack } }
                 color: Qt.tint(BarStyle.subtext, Qt.alpha("#ffffff", root.on))
-                border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.18)
             }
             BarText {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -127,12 +132,12 @@ Item {
         id: area
         anchors.fill: parent; hoverEnabled: true; preventStealing: true; cursorShape: Qt.PointingHandCursor
         property bool undone: false
-        function put(y: real): void { Equaliser.move(root.sel, (1 - (y - root.topGap) / root.run) * 2 * Equaliser.reach - Equaliser.reach) }
+        function put(y: real): void { root.set(root.sel, (1 - (y - root.topGap) / root.run) * 2 * Equaliser.reach - Equaliser.reach) }
         onPressed: m => { undone = false; root.sel = root.nearest(m.x); root.forceActiveFocus(); put(m.y) }
         onPositionChanged: m => { if (pressed && !undone) put(m.y) }
         onReleased: Equaliser.keep()
         onCanceled: Equaliser.keep()
-        onDoubleClicked: { undone = true; Equaliser.move(root.sel, 0) }
+        onDoubleClicked: { undone = true; root.set(root.sel, 0) }
         // one notch of a wheel is 1 dB, on a touchpad it goes with the fingers; sideways drift changes nothing
         property real pull: 0
         onWheel: w => {
@@ -141,7 +146,7 @@ Item {
             if (!rest.running) { root.sel = root.nearest(w.x); pull = Equaliser.bands[root.sel] }
             pull = Math.max(-Equaliser.reach, Math.min(Equaliser.reach, pull + d))
             rest.restart()
-            if (Math.round(pull * 2) / 2 !== Equaliser.bands[root.sel]) Equaliser.move(root.sel, pull)
+            if (Math.round(pull * 2) / 2 !== Equaliser.bands[root.sel]) root.set(root.sel, pull)
         }
     }
     Timer { id: rest; interval: 400; onTriggered: Equaliser.keep() }
@@ -149,7 +154,7 @@ Item {
         const at = Math.max(0, sel)
         if (e.key === Qt.Key_Left) sel = Math.max(0, at - 1)
         else if (e.key === Qt.Key_Right) sel = sel < 0 ? 0 : Math.min(9, at + 1)
-        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { sel = at; Equaliser.move(at, Equaliser.bands[at] + (e.key === Qt.Key_Up ? 1 : -1)); rest.restart() }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { sel = at; root.set(at, Equaliser.bands[at] + (e.key === Qt.Key_Up ? 1 : -1)); rest.restart() }
         else return
         e.accepted = true
     }

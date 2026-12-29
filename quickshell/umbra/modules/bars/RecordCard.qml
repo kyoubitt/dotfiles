@@ -104,7 +104,7 @@ Scope {
                         Rectangle {
                             anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: playHov.hovered ? BarStyle.accent : "#99000000"
                             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-                            BarIcon { anchors.centerIn: parent; name: "play_arrow"; size: 32; fill: 1; color: playHov.hovered ? BarStyle.onAccent : "white" }
+                            BarIcon { anchors.centerIn: parent; name: "play_arrow"; size: 32; fill: 1; color: playHov.hovered ? BarStyle.inkOnAccent : "white" }
                         }
                         Rectangle {
                             x: 8; y: parent.height - height - 8; width: lenText.width + 16; height: 24; radius: 12; color: "#a6000000"
@@ -145,7 +145,7 @@ Scope {
                             property bool end: false
                             readonly property real sec: end ? root.to : root.from
                             x: strip.s2x(sec) - (end ? 0 : 12); width: 12; height: 46; radius: 4; color: BarStyle.accent
-                            Rectangle { anchors.centerIn: parent; width: 2; height: 16; radius: 1; color: BarStyle.onAccent }
+                            Rectangle { anchors.centerIn: parent; width: 2; height: 16; radius: 1; color: BarStyle.inkOnAccent }
                             MouseArea {
                                 anchors { fill: parent; margins: -8 } cursorShape: Qt.SizeHorCursor; preventStealing: true
                                 onPositionChanged: m => {

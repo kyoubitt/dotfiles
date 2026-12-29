@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import "ilya" as Ilya
 
 // The panels' slider: a thick bar of the same liquid as the volume pop-up. Its icon mutes, the rest follows the pointer
 // exactly. While it is dragged the pointer decides; the service catches up on its own time.
@@ -43,8 +44,8 @@ Item {
         anchors.fill: parent
         property vector2d itemSize: Qt.vector2d(width, height)
         // the words lie on it: deep under light ones, pale under dark ones
-        property color toneA: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.35, 0.86, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.5, 1)
-        property color toneB: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.6, 0.82, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.76, 1)
+        property color toneA: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.5, 0.84, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.68, 1)
+        property color toneB: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.55, 0.83, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.72, 1)
         property vector4d params: Qt.vector4d(root.shown, 0.6 + 3.2 * root.slosh, root.clock, height / 2)
         property vector4d more: Qt.vector4d(0, 0.95, 0, 0)
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
@@ -53,7 +54,8 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent; preventStealing: true
-        function put(x: real): void { root.local = Math.max(0, Math.min(1, x / width)); root.holding = true; root.pending = true }
+        function put(x: real): void { root.local = Math.max(0, Math.min(1, x / width)); root.holding = true; root.pending = true; const s = Math.round(root.local * 20); if (s !== step) { step = s; Ilya.Sounds.tap("step") } }
+        property int step: -1
         onPressed: m => { release.stop(); put(m.x) }
         onPositionChanged: m => { if (pressed) put(m.x) }
         onReleased: release.restart()
@@ -66,7 +68,7 @@ Item {
         BarIcon { anchors.centerIn: parent; visible: root.image === ""; name: root.icon; size: 22; fill: 1; color: BarStyle.text }
         IconImage { anchors.centerIn: parent; visible: root.image !== ""; implicitSize: 24; source: root.image; opacity: root.off ? 0.45 : 1; asynchronous: true }
         HoverHandler { id: ihov; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: ima; anchors.fill: parent; onClicked: root.iconTapped() }
+        MouseArea { id: ima; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); root.iconTapped() } }
     }
     BarText { visible: root.label !== ""; x: head.width + 2; anchors.verticalCenter: parent.verticalCenter; width: root.width - x - 64; elide: Text.ElideRight; text: root.label; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: w => roll.wheel(w) }

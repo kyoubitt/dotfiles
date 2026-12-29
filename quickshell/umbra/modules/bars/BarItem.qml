@@ -278,7 +278,7 @@ Item {
         id: cCaps
         Status {
             tip: "Caps Lock is on"
-            art: Component { Rectangle { width: 18; height: 18; radius: 5; color: BarStyle.accent; BarText { anchors.centerIn: parent; text: "A"; font.pixelSize: 12; font.weight: Font.Bold; color: BarStyle.onAccent } } }
+            art: Component { Rectangle { width: 18; height: 18; radius: 5; color: BarStyle.accent; BarText { anchors.centerIn: parent; text: "A"; font.pixelSize: 12; font.weight: Font.Bold; color: BarStyle.inkOnAccent } } }
         }
     }
     // while the screen is being recorded: a red dot, the time, how loud it is, pause and stop

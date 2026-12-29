@@ -30,7 +30,7 @@ Item {
                 border.width: on ? 2 : 0; border.color: BarStyle.accent
                 Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
                 SmartAppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 20; icon: tile.modelData.icon; iconSize: 48; scale: hov.hovered ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } } }
-                BarText { y: 82; width: parent.width - 16; x: 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: tile.modelData.name; font.weight: tile.on ? Font.DemiBold : Font.Normal; color: tile.on ? BarStyle.onAccentContainer : BarStyle.text }
+                BarText { y: 82; width: parent.width - 16; x: 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: tile.modelData.name; font.weight: tile.on ? Font.DemiBold : Font.Normal; color: tile.on ? BarStyle.inkOnAccentContainer : BarStyle.text }
                 HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: { root.wanted = tile.modelData.id + ".desktop"; root.now = root.wanted; put.running = true } }
             }

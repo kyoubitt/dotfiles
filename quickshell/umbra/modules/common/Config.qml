@@ -364,6 +364,7 @@ Singleton {
                     // The shell's own sounds (read by the sound service); Settings has the switch and the volume.
                     property bool enable: true
                     property real volume: 0.5
+                    property bool taps: true              // buttons and sliders
                     property bool power: true              // the power menu and the lock screen
                     property bool capture: true            // screenshots and recordings
                 }

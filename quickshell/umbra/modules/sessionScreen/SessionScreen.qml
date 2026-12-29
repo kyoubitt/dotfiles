@@ -25,7 +25,7 @@ Scope {
         required property ShaderEffectSource backdrop
         property point origin                   // of this lens, on the backdrop
         property color tone: BarStyle.accent
-        property color ink: BarStyle.onAccent
+        property color ink: BarStyle.inkOnAccent
         property real weight: 1
         property bool selected: false
         readonly property real level: hold.level
@@ -236,7 +236,7 @@ Scope {
                                 readonly property bool chosen: content.chosen === index
                                 icon: modelData.icon; label: modelData.label
                                 backdrop: behind; origin: Qt.point(content.x + x, content.y + down)
-                                tone: modelData.danger ? "#e5534b" : BarStyle.accent; ink: modelData.danger ? "#ffffff" : BarStyle.onAccent
+                                tone: modelData.danger ? "#e5534b" : BarStyle.accent; ink: modelData.danger ? "#ffffff" : BarStyle.inkOnAccent
                                 weight: modelData.weight ?? 1
                                 selected: content.sel === index
                                 opacity: appear * (chosen && content.fadeBackdrop ? 1 : 1 - content.leave)

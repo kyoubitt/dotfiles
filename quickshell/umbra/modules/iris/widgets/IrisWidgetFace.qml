@@ -38,7 +38,7 @@ Item {
     readonly property bool moving: root.live && root.widget.motionActive
 
     // The cards are the same glass as the panels: clear, frosted or dark (Settings > Look). A bare one stays bare.
-    readonly property string material: root.widget.irisMaterial === "clear" ? "clear" : BarStyle.blur ? "glass" : "solid"
+    readonly property string material: root.widget.irisMaterial === "clear" ? "clear" : BarStyle.frosted ? "glass" : "solid"
     readonly property bool glass: root.material === "glass"
     readonly property bool clear: root.material === "clear"
     readonly property bool opaque: !root.glass && !root.clear
@@ -105,7 +105,7 @@ Item {
         && (IrisStyle.glassEdgeLight > 0 || IrisStyle.glassEdgeLine > 0)
     readonly property bool flatRim: root.rimShown && !root.glassEdge
         && !(root.glass && !root.lightBackdrop && root.widget.irisOutline === "auto" && !GlobalStates.widgetEditMode)
-    readonly property color plateColor: root.clear ? "transparent" : BarStyle.glass
+    readonly property color plateColor: root.clear ? "transparent" : Qt.alpha(BarStyle.surface, BarStyle.baseTint)
     readonly property color knockout: BarStyle.surface
 
     // In a stack the plate stays and the pages' contents slide over it (DesktopWidgetStacks).

@@ -271,7 +271,7 @@ Scope {
                 x: Math.max(8, Math.min(win.width - width - 8, win.ghost?.x ?? 0))
                 y: (win.ghost?.y ?? 0) > 40 ? (win.ghost?.y ?? 0) - height - 8 : (win.ghost?.y ?? 0) + (win.ghost?.h ?? 0) + 8
                 width: ghostText.implicitWidth + 20; height: 24; radius: 12
-                color: BarStyle.surface; border.width: 1; border.color: BarStyle.edge
+                color: BarStyle.surface
                 BarText { id: ghostText; anchors.centerIn: parent; text: Math.round(win.ghost?.x ?? 0) + ", " + Math.round(win.ghost?.y ?? 0); font.pixelSize: BarStyle.px(11); color: BarStyle.accent }
             }
             BarText { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 136; text: "Drag a card. It locks to the grid; hold Alt to place it freely. Arrows nudge, Delete removes."; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
@@ -336,7 +336,7 @@ Scope {
                         visible: frame.selected || dragHover.hovered
                         anchors { left: parent.left; bottom: parent.top; bottomMargin: 6 }
                         height: 26; width: tagText.implicitWidth + 20; radius: BarStyle.radiusSmall
-                        color: BarStyle.surface; border.width: 1; border.color: BarStyle.edge
+                        color: BarStyle.surface
                         BarText { id: tagText; anchors.centerIn: parent; text: frame.modelData.title + (frame.selected ? "  ·  " + frame.width + " × " + frame.height : ""); font.pixelSize: BarStyle.px(11) }
                     }
                     MouseArea {
@@ -399,7 +399,7 @@ Scope {
                         anchors { right: parent.right; bottom: parent.bottom; margins: -6 }
                         width: 22; height: 22; radius: 11
                         color: BarStyle.accent; border.width: 2; border.color: BarStyle.surface
-                        BarIcon { anchors.centerIn: parent; name: "open_in_full"; size: 12; color: BarStyle.onAccent }
+                        BarIcon { anchors.centerIn: parent; name: "open_in_full"; size: 12; color: BarStyle.inkOnAccent }
                         property real startScale: 1
                         property real startW: 1
                         MouseArea {
@@ -448,7 +448,7 @@ Scope {
                         x: 38; width: parent.width - 66; height: parent.height
                         verticalAlignment: TextInput.AlignVCenter
                         color: BarStyle.text; font.pixelSize: BarStyle.fontSize; clip: true
-                        selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
+                        selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
                         onVisibleChanged: if (visible && win.pickerOpen) forceActiveFocus(); else text = ""
                         Keys.onEscapePressed: win.pickerOpen = false
                     }

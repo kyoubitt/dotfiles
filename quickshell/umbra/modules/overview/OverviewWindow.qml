@@ -331,7 +331,7 @@ PanelWindow {
                     readonly property bool on: win.pickApp === index
                     width: 48 + name.width; height: 40; radius: 20; color: on ? BarStyle.accent : ah.hovered ? BarStyle.cardHigh : "transparent"
                     SmartAppIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; icon: app.modelData.icon ?? ""; iconSize: 24 }
-                    BarText { id: name; x: 40; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 120); elide: Text.ElideRight; text: app.modelData.name ?? ""; color: app.on ? BarStyle.onAccent : BarStyle.text }
+                    BarText { id: name; x: 40; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 120); elide: Text.ElideRight; text: app.modelData.name ?? ""; color: app.on ? BarStyle.inkOnAccent : BarStyle.text }
                     HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { win.pickApp = app.index; win.choose() } }
                 }

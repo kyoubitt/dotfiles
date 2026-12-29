@@ -200,7 +200,7 @@ Scope {
                             id: chipContent
                             anchors.centerIn: parent; spacing: 7
                             Rectangle { visible: chip.dot.a > 0; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: chip.dot }
-                            BarText { visible: chip.label.length > 0; anchors.verticalCenter: parent.verticalCenter; text: chip.label; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: chip.picked ? BarStyle.onAccent : "white" }
+                            BarText { visible: chip.label.length > 0; anchors.verticalCenter: parent.verticalCenter; text: chip.label; font.pixelSize: BarStyle.px(13); font.weight: Font.DemiBold; color: chip.picked ? BarStyle.inkOnAccent : "white" }
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.filter = chip.key; root.index = 0 } }
                         HoverHandler { id: chipHover }

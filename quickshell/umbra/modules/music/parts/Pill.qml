@@ -11,7 +11,7 @@ BarButton {
     readonly property bool big: filled && (icon === "play_arrow" || icon === "pause")
     tone: filled ? "filled" : "outlined"
     accentColor: MusicStore.accent
-    onAccentColor: MusicStore.onAccent
+    inkOnAccentColor: MusicStore.onAccent
     width: big ? 48 : label.implicitWidth + (icon.length > 0 ? 62 : 40); height: 48
     radius: height / 2
     Row {

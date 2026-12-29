@@ -81,6 +81,7 @@ Singleton {
         if (root.recordMuted[key]) root.recordMuted = Object.assign({}, root.recordMuted, { [key]: false })
     }
     readonly property string levels: root.recordLevel("computer") + " " + root.recordLevel("mic")
+    onRecordingChanged: Ilya.Sounds.recording = recording
     onLevelsChanged: if (root.recording) sayLevels.restart()
     Timer {
         id: sayLevels; interval: 60

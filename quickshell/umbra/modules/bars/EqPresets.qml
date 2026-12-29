@@ -16,7 +16,7 @@ Grid {
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
             scale: tap.pressed ? 0.95 : 1
             Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
-            BarText { anchors.centerIn: parent; text: tile.modelData.t; color: tile.on ? BarStyle.onAccent : BarStyle.text; font.weight: Font.DemiBold }
+            BarText { anchors.centerIn: parent; text: tile.modelData.t; color: tile.on ? BarStyle.inkOnAccent : BarStyle.text; font.weight: Font.DemiBold }
             HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: tap; onTapped: root.picked(tile.modelData.b) }
         }

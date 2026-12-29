@@ -380,7 +380,6 @@ Scope {
                                             required property string modelData
                                             height: 34; radius: BarStyle.radiusSmall; width: hcRow.implicitWidth + 26
                                             color: hcHover.hovered ? BarStyle.cardHover : BarStyle.card
-                                            border.width: 1; border.color: BarStyle.edge
                                             Behavior on color { ColorAnimation { duration: BarStyle.ms(120) } }
                                             HoverHandler { id: hcHover; cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: root.toggleBlock(hc.modelData) }

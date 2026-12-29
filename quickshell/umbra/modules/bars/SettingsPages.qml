@@ -31,7 +31,7 @@ QtObject {
         // ---- Look
         { head: "Look", name: "Glass", icon: "blur_on", blurb: "What panels, bar and windows are made of", groups: [
             { title: "", rows: [
-                { t: "looktiles", icon: "blur_on", label: "Glass", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
+                { t: "looktiles", icon: "blur_on", label: "Glass", hint: "Clear is for the bar and the dock. Panels stay easy to read with all three", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
             { title: "Fine-tune", rows: [
                 { t: "step", icon: "opacity", hint: "Raise it if text is hard to read", label: "Darkness", path: "bars.glassTint", min: 0, max: 100, by: 5, def: 65, unit: "%" },
                 { t: "choice", icon: "water_drop", hint: "White is milk glass with dark text", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
@@ -173,6 +173,7 @@ QtObject {
                 { t: "toggle", icon: "music_note", label: "Clicks and chimes", path: "bars.sounds.enable", def: true },
                 { t: "slider", icon: "volume_up", label: "How loud", path: "bars.sounds.volume", def: 0.5 },
                 { t: "toggle", icon: "power_settings_new", label: "Power menu and lock screen", hint: "Rises while you hold a button. Lock, unlock, wrong password", path: "bars.sounds.power", def: true },
+                { t: "toggle", icon: "touch_app", label: "Buttons and sliders", hint: "Quiet taps, also in the equaliser. None in game mode or while recording", path: "bars.sounds.taps", def: true },
                 { t: "toggle", icon: "photo_camera", label: "Screenshots and recordings", hint: "None of them is in the video", path: "bars.sounds.capture", def: true } ] } ] },
         // ---- Lock and power
         { head: "Lock and power", name: "Fingerprint", icon: "fingerprint", blurb: "", groups: [

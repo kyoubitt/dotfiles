@@ -57,7 +57,7 @@ Flow {
                 Rectangle { anchors.fill: parent; radius: frame.radius; color: "transparent"; border.width: tile.on ? 2 : 0; border.color: BarStyle.accent }
                 Rectangle {
                     visible: tile.on; anchors { right: parent.right; top: parent.top; margins: 8 } width: 22; height: 22; radius: 11; color: BarStyle.accent
-                    BarIcon { anchors.centerIn: parent; name: "check"; size: 16; color: BarStyle.onAccent }
+                    BarIcon { anchors.centerIn: parent; name: "check"; size: 16; color: BarStyle.inkOnAccent }
                 }
             }
             BarText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: tile.modelData.l; color: tile.on ? BarStyle.text : BarStyle.subtext; font.weight: tile.on ? Font.DemiBold : Font.Normal }

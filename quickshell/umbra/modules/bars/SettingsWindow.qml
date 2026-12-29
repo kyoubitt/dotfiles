@@ -310,12 +310,12 @@ Scope {
                                     Behavior on y { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
                                     Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
                                     Rectangle { visible: !ent.on && (navHover.hovered || nav.cursor === ent.index); anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: BarStyle.hoverFill; z: -1 }
-                                    Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.onAccent : BarStyle.accent }
+                                    Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.inkOnAccent : BarStyle.accent }
                                     // the line the pages of a heading hang from
                                     Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 36; color: BarStyle.cardHigh }
-                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
-                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 14 : 15); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
-                                    BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.onAccent : BarStyle.faint
+                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.inkOnAccent : BarStyle.subtext }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 14 : 15); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.inkOnAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.inkOnAccent : BarStyle.faint
                                         rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
                                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: { searchIn.text = ""; nav.cursor = -1; view.focusId = ""; nav.press(ent.index); view.forceActiveFocus() } }
@@ -460,12 +460,12 @@ Scope {
                                     Rectangle {
                                         x: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: BarStyle.radiusSmall
                                         color: res.sel ? BarStyle.accent : BarStyle.cardHigh
-                                        BarIcon { anchors.centerIn: parent; name: root.pages[res.modelData.page]?.icon ?? "settings"; size: 20; color: res.sel ? BarStyle.onAccent : BarStyle.subtext }
+                                        BarIcon { anchors.centerIn: parent; name: root.pages[res.modelData.page]?.icon ?? "settings"; size: 20; color: res.sel ? BarStyle.inkOnAccent : BarStyle.subtext }
                                     }
                                     Column {
                                         x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 76; spacing: 1
-                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(res.sel ? BarStyle.onAccent : BarStyle.accent)); font.weight: Font.DemiBold; color: res.sel ? BarStyle.onAccentContainer : BarStyle.text }
-                                        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: res.sel ? BarStyle.onAccent : BarStyle.subtext
+                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(res.sel ? BarStyle.inkOnAccent : BarStyle.accent)); font.weight: Font.DemiBold; color: res.sel ? BarStyle.inkOnAccentContainer : BarStyle.text }
+                                        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: res.sel ? BarStyle.inkOnAccent : BarStyle.subtext
                                             text: res.modelData.pageName + (res.modelData.group ? "  ›  " + res.modelData.group : "") }
                                     }
                                     HoverHandler { id: resHov; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) view.picked = res.index }

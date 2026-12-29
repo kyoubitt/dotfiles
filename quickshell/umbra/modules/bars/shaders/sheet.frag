@@ -52,10 +52,9 @@ void main() {
     vec2 n = vec2(shape(place(p + vec2(0.5, 0.0))) - shape(place(p - vec2(0.5, 0.0))), shape(place(p + vec2(0.0, 0.5))) - shape(place(p - vec2(0.0, 0.5))));
     n /= max(length(n), 0.0001);
     float edge = 1.0 - clamp(-d / max(bevel, 1.0), 0.0, 1.0);
-    // light from the upper left; the far side catches a little of it on the way out
+    // no outline: a little light from the upper left where the edge turns
     float facing = dot(n, normalize(vec2(-0.45, -0.9)));
-    float lit = facing > 0.0 ? 0.34 + 0.66 * facing * facing : 0.24 + 0.46 * facing * facing;
-    float light = rim * (smoothstep(-2.0, -0.9, d) * lit * 0.62 + edge * edge * edge * 0.07);
+    float light = rim * (smoothstep(-2.0, -0.9, d) * 0.12 * pow(max(facing, 0.0), 2.0) + edge * edge * edge * 0.03 * max(facing, 0.0));
     vec4 lamp = glow * (1.0 - smoothstep(glowDeep, glowDeep * 1.8, at.y));
     vec4 glass = tint * (1.0 - lamp.a) + lamp;
     fragColor = (glass * (1.0 - light) + vec4(light)) * cover * qt_Opacity;

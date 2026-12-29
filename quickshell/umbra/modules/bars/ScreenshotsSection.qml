@@ -60,7 +60,7 @@ Column {
                     x: parent.width - width - 6; y: 6
                     width: 26; height: 26; radius: BarStyle.radiusSmall
                     color: editArea.containsMouse ? BarStyle.accent : BarStyle.surface
-                    BarIcon { anchors.centerIn: parent; name: cell.modelData.video ? "content_cut" : "draw"; size: 15; color: editArea.containsMouse ? BarStyle.onAccent : BarStyle.text }
+                    BarIcon { anchors.centerIn: parent; name: cell.modelData.video ? "content_cut" : "draw"; size: 15; color: editArea.containsMouse ? BarStyle.inkOnAccent : BarStyle.text }
                     MouseArea { id: editArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "screenshot", cell.modelData.video ? "clip" : "edit", cell.modelData.file]) }
                 }
                 HoverHandler { id: cellHover }

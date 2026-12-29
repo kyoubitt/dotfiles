@@ -24,7 +24,7 @@ Item {
     MouseArea {
         id: ma
         anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; enabled: root.clickable
-        onClicked: m => { if (m.button === Qt.RightButton) root.secondary(); else { Ilya.Sounds.playSfx("reusables/clickbutton/click.wav", 0.6); root.tapped() } }
+        onClicked: m => { if (m.button === Qt.RightButton) root.secondary(); else { Ilya.Sounds.tap("press"); root.tapped() } }
     }
     BarIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; visible: root.image === ""; name: root.icon; size: 22; fill: root.on ? 1 : 0; color: root.danger ? BarStyle.danger : root.on ? BarStyle.accent : BarStyle.subtext }
     IconImage { x: 11; anchors.verticalCenter: parent.verticalCenter; visible: root.image !== ""; implicitSize: 22; source: root.image; asynchronous: true }

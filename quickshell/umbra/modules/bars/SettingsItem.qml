@@ -74,7 +74,7 @@ SettingsRow {
     Component { id: dayC; DaySlots { width: row.inner } }
     Component { id: timeC; ScreenTimePage { width: row.inner } }
     // pressed twice, because it cannot be undone
-    Component { id: forgetC; BarButton { id: fb; property bool sure: false; tone: sure ? "filled" : "tonal"; accentColor: BarStyle.danger; onAccentColor: BarStyle.surface; width: fbText.width + 32; height: 36; radius: 18
+    Component { id: forgetC; BarButton { id: fb; property bool sure: false; tone: sure ? "filled" : "tonal"; accentColor: BarStyle.danger; inkOnAccentColor: BarStyle.surface; width: fbText.width + 32; height: 36; radius: 18
         onTapped: { if (!sure) { sure = true; calm.restart() } else { sure = false; ScreenTime.forget() } }
         Timer { id: calm; interval: 4000; onTriggered: fb.sure = false }
         BarText { id: fbText; anchors.centerIn: parent; text: fb.sure ? "Press again to delete" : "Delete all"; color: fb.ink; font.weight: Font.DemiBold } } }
@@ -361,9 +361,9 @@ SettingsRow {
           Row {
             spacing: 16
             Rectangle { width: 92; height: 34; radius: BarStyle.radiusSmall; color: BarStyle.accent
-                BarText { anchors.centerIn: parent; text: "Button"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.onAccent } }
+                BarText { anchors.centerIn: parent; text: "Button"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.inkOnAccent } }
             Rectangle { width: 92; height: 34; radius: BarStyle.radiusSmall; color: BarStyle.accentContainer
-                BarText { anchors.centerIn: parent; text: "Chip"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.onAccentContainer } }
+                BarText { anchors.centerIn: parent; text: "Chip"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.inkOnAccentContainer } }
             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 120; height: 8; radius: 4; color: BarStyle.cardHigh
                 Rectangle { width: 72; height: 8; radius: 4; color: BarStyle.accent } }
             BarSwitch { checked: true; enabled: false }
@@ -489,7 +489,7 @@ SettingsRow {
                                 id: cap
                                 required property var modelData
                                 height: 26; width: Math.max(26, capText.implicitWidth + 16); radius: 8
-                                color: BarStyle.card; border.width: 1; border.color: BarStyle.edge
+                                color: BarStyle.card
                                 BarText { id: capText; anchors.centerIn: parent; text: cap.modelData === "Mod" ? "Super" : cap.modelData; font.pixelSize: BarStyle.px(11); font.weight: Font.Medium }
                             }
                         }

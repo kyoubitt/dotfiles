@@ -43,26 +43,20 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: BarStyle.plateHover
-        border.width: 1
-        border.color: BarStyle.edge
         clip: true
 
         Rectangle {
             width: Math.max(parent.height, parent.width * root.shown)
             height: parent.height
             radius: height / 2
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: root.muted ? BarStyle.plateActive : Qt.darker(root.tone, 1.15) }
-                GradientStop { position: 1; color: root.muted ? BarStyle.plateActive : Qt.lighter(root.tone, 1.12) }
-            }
+            color: root.muted ? BarStyle.plateActive : root.tone
             // the handle: a short bar at the end of the fill that thickens under the pointer
             Rectangle {
                 visible: root.shown > 0.04 && root.shown < 0.985
                 anchors.verticalCenter: parent.verticalCenter
                 x: parent.width - width - 6
                 width: root.dragging ? 6 : (hov.hovered ? 5 : 4); height: Math.max(12, parent.height - 14); radius: width / 2
-                color: BarStyle.onAccent; opacity: 0.85
+                color: BarStyle.inkOnAccent; opacity: 0.85
                 Behavior on width { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutBack } }
             }
         }
@@ -72,7 +66,7 @@ Item {
         visible: root.icon.length > 0
         x: 10; anchors.verticalCenter: parent.verticalCenter
         name: root.icon; fill: 1
-        color: BarStyle.onAccent
+        color: BarStyle.inkOnAccent
     }
     BarText {
         visible: root.showValue
@@ -80,14 +74,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.label.length > 0 ? root.label : Math.round(root.shown * 100) + "%"
         font.weight: Font.DemiBold
-        color: root.shown > 0.88 ? BarStyle.onAccent : BarStyle.text
+        color: root.shown > 0.88 ? BarStyle.inkOnAccent : BarStyle.text
         Behavior on color { ColorAnimation { duration: BarStyle.ms(100) } }
     }
 
     property real lastTick: -1
     function fromX(x: real): void {
         root.local = Math.max(0, Math.min(1, x / width))
-        if (Math.abs(root.local - root.lastTick) >= 0.04) { root.lastTick = root.local; Ilya.Sounds.playSfx("reusables/draggable/tick.wav", 0.4) }
+        if (Math.abs(root.local - root.lastTick) >= 0.04) { root.lastTick = root.local; Ilya.Sounds.tap("step") }
         root.holding = true
         root.shown = root.local
         root.pending = true

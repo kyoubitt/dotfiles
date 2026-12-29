@@ -400,7 +400,7 @@ Scope {
                                 width: ListView.view.width; height: panel.line
                                 SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData); iconSize: 28 }
                                 BarText { x: 54; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
-                                    text: root.nameOf(line.modelData); color: root.index === line.index ? BarStyle.onAccent : BarStyle.text }
+                                    text: root.nameOf(line.modelData); color: root.index === line.index ? BarStyle.inkOnAccent : BarStyle.text }
                                 MouseArea {
                                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                     // moving the pointer selects; a pointer that merely sits there does not

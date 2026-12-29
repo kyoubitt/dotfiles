@@ -61,7 +61,7 @@ MaterialShape { // App icon
             anchors.fill: parent
             color: false
                 ? (isUrgent ? Appearance.zzz.onSecondary : Appearance.zzz.ink)
-                : isUrgent ? Appearance.colors.colOnErrorContainer : BarStyle.onAccentContainer
+                : isUrgent ? Appearance.colors.colOnErrorContainer : BarStyle.inkOnAccentContainer
             iconSize: root.materialIconSize
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

@@ -40,7 +40,7 @@ Column {
         property string code: ""
         property bool copied: false
         width: root.width; height: stepCol.height
-        Rectangle { width: 24; height: 24; radius: 12; color: BarStyle.accentContainer; BarText { anchors.centerIn: parent; text: step.n; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.onAccentContainer } }
+        Rectangle { width: 24; height: 24; radius: 12; color: BarStyle.accentContainer; BarText { anchors.centerIn: parent; text: step.n; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.inkOnAccentContainer } }
         Column {
             id: stepCol
             x: 34; width: parent.width - x; spacing: 6; topPadding: 2; bottomPadding: 2

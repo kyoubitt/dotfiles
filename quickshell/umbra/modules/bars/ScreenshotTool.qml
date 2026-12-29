@@ -617,7 +617,7 @@ Scope {
                     property string icon
                     property string label
                     property bool on: false
-                    readonly property color ink: on ? BarStyle.onAccent : halfHov.hovered ? BarStyle.text : BarStyle.subtext
+                    readonly property color ink: on ? BarStyle.inkOnAccent : halfHov.hovered ? BarStyle.text : BarStyle.subtext
                     signal tapped()
                     width: halfRow.width + 26; height: 34
                     Row {

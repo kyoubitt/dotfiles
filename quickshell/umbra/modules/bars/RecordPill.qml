@@ -105,7 +105,7 @@ Scope {
                     }
                     component Key: PanelButton { visible: !root.folded && BarTools.recordPhase !== "saving"; tone: "plain"; size: 36; iconSize: 20; radius: 18 }
                     Key { icon: BarTools.recordPhase === "paused" ? "play_arrow" : "pause"; tip: BarTools.recordPhase === "paused" ? "Go on" : "Pause"; onTapped: BarTools.pauseRecording() }
-                    Key { icon: "stop"; solid: true; tone: "filled"; accentColor: BarStyle.danger; onAccentColor: BarStyle.surface; tip: "Stop and save"; onTapped: BarTools.stopRecording() }
+                    Key { icon: "stop"; solid: true; tone: "filled"; accentColor: BarStyle.danger; inkOnAccentColor: BarStyle.surface; tip: "Stop and save"; onTapped: BarTools.stopRecording() }
                     // press to mute, scroll for how loud
                     component Voice: Key {
                         id: v

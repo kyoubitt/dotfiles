@@ -69,7 +69,7 @@ Item {
             text: root.title.length > 0 ? root.title[0].toUpperCase() : "?"
             font.pixelSize: BarStyle.px(19); font.weight: Font.DemiBold; color: BarStyle.accent
         }
-        BarIcon { anchors.centerIn: parent; visible: !root.avatar; name: root.icon; size: 22; fill: 1; color: BarStyle.onAccent }
+        BarIcon { anchors.centerIn: parent; visible: !root.avatar; name: root.icon; size: 22; fill: 1; color: BarStyle.inkOnAccent }
     }
 
     Column {

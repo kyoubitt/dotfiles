@@ -44,9 +44,9 @@ Item {
             visible: key.main; anchors.fill: parent; radius: width / 2; color: BarStyle.accent; scale: km.pressed ? 0.93 : kh.hovered ? 1.05 : 1
             Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
         }
-        BarIcon { anchors.centerIn: parent; name: key.icon; size: key.main ? 26 : 24; fill: 1; color: key.main ? BarStyle.onAccent : BarStyle.text }
+        BarIcon { anchors.centerIn: parent; name: key.icon; size: key.main ? 26 : 24; fill: 1; color: key.main ? BarStyle.inkOnAccent : BarStyle.text }
         HoverHandler { id: kh; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: km; anchors.fill: parent; onClicked: { Ilya.Sounds.playSfx("reusables/iconbutton/click.wav", 0.6); key.tapped() } }
+        MouseArea { id: km; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); key.tapped() } }
     }
     component Chip: Rectangle {
         id: chip
@@ -57,9 +57,9 @@ Item {
         width: ct.width + 2 * pad; height: 32; radius: 16
         color: on ? BarStyle.accent : ch.hovered ? BarStyle.cardHigh : BarStyle.card
         Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-        BarText { id: ct; anchors.centerIn: parent; text: chip.text; color: chip.on ? BarStyle.onAccent : BarStyle.text; font.weight: chip.on ? Font.DemiBold : Font.Normal }
+        BarText { id: ct; anchors.centerIn: parent; text: chip.text; color: chip.on ? BarStyle.inkOnAccent : BarStyle.text; font.weight: chip.on ? Font.DemiBold : Font.Normal }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor }
-        MouseArea { anchors.fill: parent; onClicked: { Ilya.Sounds.playSfx("reusables/clickbutton/click.wav", 0.6); chip.tapped() } }
+        MouseArea { anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); chip.tapped() } }
     }
 
     PanelBody {
@@ -135,7 +135,7 @@ Item {
                 BarText { x: fl.x + fl.width + 10; anchors.verticalCenter: parent.verticalCenter; text: fold.said; color: BarStyle.subtext; visible: !fold.open }
                 BarIcon { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } name: "expand_more"; size: 20; color: BarStyle.subtext; rotation: fold.open ? 180 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } } }
                 HoverHandler { id: fh; cursorShape: Qt.PointingHandCursor }
-                MouseArea { id: fm; anchors.fill: parent; onClicked: fold.open = !fold.open }
+                MouseArea { id: fm; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); fold.open = !fold.open } }
             }
             // left and right
             Rectangle {

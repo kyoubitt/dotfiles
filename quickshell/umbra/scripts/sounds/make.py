@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Makes Umbra's own sounds: power menu, lock screen, screenshots and recordings. Only sums, nothing sampled from anywhere.
+"""Makes Umbra's own sounds: power menu, lock screen, screenshots, recordings, buttons and sliders. Only sums, nothing sampled from anywhere.
 make.py [FOLDER]    writes them to FOLDER, or to where the shell looks for them
 One family: soft round tones from one chord (D, A, D, F#, A), a breath of air at the start, all quieter than speech.
 """
@@ -87,3 +87,16 @@ s = tone(D2, 0.12, fade=14); add(s, tone(FS, 0.2, fade=16), 0.06, 0.95)
 save(to, 'record-start', s, 0.42)
 s = tone(FS, 0.14, fade=14); add(s, tone(D2, 0.38, fade=11), 0.09, 0.95)
 save(to, 'record-stop', s, 0.42)
+# buttons and sliders: a soft tap of wood with a little of the same chord, very short
+def tap(freq, body=0.5, sec=0.07, fade=70):
+    return add(air(0.012, 900, 4500, 320), tone(freq, sec, soft=0.0015, fade=fade, bright=0.12), 0, body)
+save(to, 'tap-press', tap(A), 0.30)
+s = tap(D2); add(s, tap(A2, 0.7, 0.10, 45), 0.045); save(to, 'tap-on', s, 0.30)
+s = tap(D2); add(s, tap(A, 0.7, 0.10, 45), 0.045); save(to, 'tap-off', s, 0.30)
+save(to, 'tap-step', tap(D2, 0.35, 0.03, 130), 0.18)
+s = tap(D, 0.9, 0.09, 50); add(s, air(0.02, 500, 2500, 220), 0.004, 0.6); save(to, 'tap-zero', s, 0.36)
+s = []
+for k, f in enumerate((D2, FS, A2)): add(s, tone(f, 0.30, soft=0.003, fade=13), 0.045 * k, 0.8)
+save(to, 'tap-preset', s, 0.34)
+for k in range(13):         # the equaliser: from -12 to +12 dB, an octave and a half up
+    save(to, f'tap-eq-{k}', tap(A * 2 ** (k / 8), 0.6, 0.06, 65), 0.26)

@@ -193,7 +193,7 @@ Item {
                     selectByMouse: true
                     color: BarStyle.text
                     selectionColor: BarStyle.accent
-                    selectedTextColor: BarStyle.onAccent
+                    selectedTextColor: BarStyle.inkOnAccent
                     font.family: Appearance.font.family.expressive
                     font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
@@ -227,8 +227,6 @@ Item {
             Layout.minimumHeight: 96
             radius: BarStyle.radiusMedium
             color: Qt.tint(BarStyle.card, Qt.rgba(BarStyle.accent.r, BarStyle.accent.g, BarStyle.accent.b, 0.10))
-            border.width: 1
-            border.color: BarStyle.edge
             Flickable {
                 id: outFlick
                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: outFoot.top; margins: 14; bottomMargin: 2 }
@@ -245,7 +243,7 @@ Item {
                     text: root.translatedText
                     color: BarStyle.text
                     selectionColor: BarStyle.accent
-                    selectedTextColor: BarStyle.onAccent
+                    selectedTextColor: BarStyle.inkOnAccent
                     font.family: Appearance.font.family.expressive
                     font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
@@ -318,8 +316,6 @@ Item {
                 anchors.margins: 6
                 radius: BarStyle.radiusMedium
                 color: BarStyle.surface
-                border.width: 1
-                border.color: BarStyle.edge
                 MouseArea { anchors.fill: parent }
                 ColumnLayout {
                     anchors.fill: parent
@@ -348,7 +344,7 @@ Item {
                             id: search
                             x: 38; width: parent.width - 38 - 12; height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
-                            color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.onAccent
+                            color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
                             font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(13)
                             renderType: Text.NativeRendering
                             clip: true
@@ -379,8 +375,8 @@ Item {
                             height: 38
                             radius: BarStyle.radiusSmall
                             color: isCurrent ? BarStyle.accentContainer : (ListView.isCurrentItem || rowMouse.containsMouse) ? BarStyle.hoverFill : "transparent"
-                            BarText { anchors { left: parent.left; leftMargin: 12; right: tick.left; verticalCenter: parent.verticalCenter } text: modelData === "auto" ? "Detect language" : modelData; elide: Text.ElideRight; color: parent.isCurrent ? BarStyle.onAccentContainer : BarStyle.text }
-                            BarIcon { id: tick; visible: parent.isCurrent; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "check"; size: 18; color: BarStyle.onAccentContainer }
+                            BarText { anchors { left: parent.left; leftMargin: 12; right: tick.left; verticalCenter: parent.verticalCenter } text: modelData === "auto" ? "Detect language" : modelData; elide: Text.ElideRight; color: parent.isCurrent ? BarStyle.inkOnAccentContainer : BarStyle.text }
+                            BarIcon { id: tick; visible: parent.isCurrent; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "check"; size: 18; color: BarStyle.inkOnAccentContainer }
                             MouseArea { id: rowMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.pick(modelData) }
                         }
                         BarText { visible: picker.shown.length === 0; anchors.centerIn: parent; text: "No match"; color: BarStyle.subtext }
