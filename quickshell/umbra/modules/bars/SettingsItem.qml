@@ -397,7 +397,7 @@ SettingsRow {
                     font.family: Appearance.font.family.expressive
                     onAccepted: { const w = row.spec.keepCase ? text.trim() : text.trim().toLowerCase(); if (w.length > 0) Config.setNestedValue(row.spec.path, Config.getNestedValue(row.spec.path, []).concat([w])); text = "" }
                 }
-                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addIn.text.length === 0; text: "Add a name, then Enter"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addIn.text.length === 0; text: row.spec.ghost ?? "Add a name, then Enter"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
             }
         }
     }

@@ -12,6 +12,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.bars
 import "./SearchProviders.js" as SearchProviders
+import "./Units.js" as Units
 
 PanelWindow {
     id: launcherWindow
@@ -53,7 +54,7 @@ PanelWindow {
     property real introItems: 0.0
     property int currentTabIndex: 0
 
-    property string tabAppsTitle: (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_applications", "Applications") : "Applications"
+    property string tabAppsTitle: (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_applications", "All") : "All"
     property string tabFilesTitle: (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_files", "Files") : "Files"
     property string tabEmojisTitle: (typeof I18n !== "undefined") ? I18n.t("applauncher.tab_emojis", "Emojis") : "Emojis"
 
@@ -374,39 +375,36 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     if (this.text && this.text.trim().length > 0) {
-                        let parsed = JSON.parse(this.text);
-                        let items = [];
-                        for (let i = 0; i < parsed.length; i++) {
-                            let p = parsed[i];
-                            items.push({
-                                name: p.name,
-                                description: p.path,
-                                desktop_id: "",
-                                icon: "",
-                                fontIcon: launcherWindow.getFileFontIcon(p.name, p.isDir),
-                                score: 0,
-                                isCommand: false,
-                                command: "",
-                                isCalc: false,
-                                isSearch: false,
-                                searchUrl: "",
-                                calcResult: "",
-                                isWidget: false,
-                                widgetTarget: "",
-                                isFile: true,
-                                filePath: p.path,
-                                isDir: p.isDir
-                            });
-                        }
-                        if (launcherWindow.currentTabIndex === 1) {
-                            launcherWindow.applyModelItems(items);
-                        }
+                        const items = JSON.parse(this.text).map(p => launcherWindow.row({ name: p.name, description: p.path.replace(Quickshell.env("HOME") + "/", "~/"), fontIcon: launcherWindow.getFileFontIcon(p.name, p.isDir), kind: "file", arg: p.path }));
+                        if (launcherWindow.currentTabIndex === 1) launcherWindow.applyModelItems(items);
+                        else if (launcherWindow.currentTabIndex === 0) launcherWindow.takeFiles(items);
                     } else if (launcherWindow.currentTabIndex === 1) {
                         launcherWindow.applyModelItems([]);
                     }
                 } catch(e) {}
             }
         }
+    }
+
+    // One line of the list. kind says what Enter does with arg: app, file, command, web, copy, action, setting.
+    function row(o) {
+        return Object.assign({ name: "", description: "", desktop_id: "", icon: "", fontIcon: "", glyph: "", tag: "", score: 0, kind: "app", arg: "" }, o);
+    }
+    LauncherActions { id: actions }
+
+    // files for what is typed come a moment later than the rest and go under it
+    property var foundFiles: []
+    function takeFiles(items) {
+        const q = searchInput.text.trim().toLowerCase();
+        launcherWindow.foundFiles = items.map(f => Object.assign(f, { tag: "File" }));
+        const mine = launcherWindow.filesFor(q);
+        for (let i = appModel.count - 1; i >= 0; i--) if (appModel.get(i).kind === "file") appModel.remove(i);
+        const at = appModel.count > 0 && appModel.get(appModel.count - 1).kind === "web" ? appModel.count - 1 : appModel.count;
+        mine.forEach((f, i) => appModel.insert(at + i, f));
+        if (appList.currentIndex < 0 && appModel.count > 0) appList.currentIndex = 0;
+    }
+    function filesFor(q) {
+        return q.length < 2 ? [] : launcherWindow.foundFiles.filter(f => f.name.toLowerCase().includes(q)).sort((a, b) => (b.name.toLowerCase().startsWith(q) ? 1 : 0) - (a.name.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 4);
     }
 
     function getFileFontIcon(name, isDir) {
@@ -616,6 +614,7 @@ PanelWindow {
             for (let i = 0; i < entries.length; i++) {
                 let e = entries[i];
                 if (e.noDisplay) continue;
+                const hide = (Config.options?.iris?.launcher?.hidden ?? []).some(h => h !== "" && (e.id.toLowerCase().includes(h.toLowerCase()) || (e.name || "").toLowerCase().includes(h.toLowerCase())));
 
                 let score = 0;
                 if (launcherWindow.smartRanking) {
@@ -643,50 +642,10 @@ PanelWindow {
                     searchTerms: [e.genericName || ""].concat(e.keywords || []).join(" ").toLowerCase(),
                     desktop_id: e.id,
                     icon: e.icon || "",
-                    fontIcon: "",
                     score: score,
-                    isCommand: false,
-                    command: "",
-                    isCalc: false,
-                    isSearch: false,
-                    searchUrl: "",
-                    calcResult: "",
-                    isWidget: false,
-                    widgetTarget: "",
-                    isFile: false,
-                    filePath: "",
-                    isDir: false
+                    hide: hide
                 });
             }
-        }
-
-        let widgetList = [];
-
-        for (let j = 0; j < widgetList.length; j++) {
-            let w = widgetList[j];
-            let wScore = 0;
-            if (launcherWindow.smartRanking) {
-                wScore = (usageRanks.launch && (usageRanks.launch[w.id] || usageRanks.launch[w.name] || usageRanks.launch["qs-widget-" + w.id])) || 0;
-            }
-            arr.push({
-                name: w.name,
-                description: w.description || "",
-                desktop_id: "qs-widget-" + w.id,
-                icon: w.icon || "",
-                fontIcon: w.fontIcon || "",
-                score: wScore,
-                isCommand: false,
-                command: "",
-                isCalc: false,
-                isSearch: false,
-                searchUrl: "",
-                calcResult: "",
-                isWidget: true,
-                widgetTarget: w.id,
-                isFile: false,
-                filePath: "",
-                isDir: false
-            });
         }
 
         arr.sort(function(a, b) {
@@ -820,23 +779,7 @@ PanelWindow {
         for (let i = 0; i < minCount; i++) {
             let cur = appModel.get(i);
             let target = filtered[i];
-            if (cur.name !== target.name
-                || cur.desktop_id !== target.desktop_id
-                || cur.description !== target.description
-                || cur.icon !== target.icon
-                || cur.fontIcon !== target.fontIcon
-                || cur.score !== target.score
-                || cur.command !== target.command
-                || cur.calcResult !== target.calcResult
-                || cur.isCommand !== target.isCommand
-                || cur.isCalc !== target.isCalc
-                || cur.isSearch !== target.isSearch
-                || cur.searchUrl !== target.searchUrl
-                || cur.isWidget !== target.isWidget
-                || cur.widgetTarget !== target.widgetTarget
-                || cur.isFile !== target.isFile
-                || cur.filePath !== target.filePath
-                || cur.isDir !== target.isDir) {
+            if (["name", "description", "desktop_id", "icon", "fontIcon", "glyph", "tag", "score", "kind", "arg"].some(k => cur[k] !== target[k])) {
                 appModel.set(i, target);
             }
         }
@@ -869,99 +812,34 @@ PanelWindow {
         let filtered = [];
 
         if (rawTrimmed.startsWith(">")) {
-            let cmd = rawTrimmed.substring(1).trim();
-            if (cmd.length > 0) {
-                filtered.push({
-                    name: "> " + cmd,
-                    description: typeof I18n !== "undefined" ? I18n.t("applauncher.command_run", { cmd: cmd }) : ("Execute command: " + cmd),
-                    desktop_id: "",
-                    icon: "",
-                    fontIcon: "󰆍",
-                    score: 10000000,
-                    isCommand: true,
-                    command: cmd,
-                    isCalc: false,
-                    isSearch: false,
-                    searchUrl: "",
-                    calcResult: "",
-                    isWidget: false,
-                    widgetTarget: "",
-                    isFile: false,
-                    filePath: "",
-                    isDir: false
-                });
-            } else {
-                filtered.push({
-                    name: "> ...",
-                    description: typeof I18n !== "undefined" ? I18n.t("applauncher.command_hint") : "Type a command to execute",
-                    desktop_id: "",
-                    icon: "",
-                    fontIcon: "󰆍",
-                    score: 10000000,
-                    isCommand: false,
-                    command: "",
-                    isCalc: false,
-                    isSearch: false,
-                    searchUrl: "",
-                    calcResult: "",
-                    isWidget: false,
-                    widgetTarget: "",
-                    isFile: false,
-                    filePath: "",
-                    isDir: false
-                });
-            }
+            const cmd = rawTrimmed.substring(1).trim();
+            applyModelItems([row({ name: cmd !== "" ? "> " + cmd : "> ...", description: cmd !== "" ? "Run it in a terminal" : "Type a command", fontIcon: "󰆍", kind: "command", arg: cmd })]);
+            return;
         }
-
+        const web = term => row({ name: "Search for \"" + term + "\"", description: "With " + SearchProviders.find(launcherWindow.searchProvider).name, glyph: "travel_explore", tag: "Web", score: -1, kind: "web", arg: SearchProviders.urlFor(launcherWindow.searchProvider, term) });
         if (rawTrimmed.startsWith("?")) {
-            let term = rawTrimmed.substring(1).trim();
-            let provider = SearchProviders.find(launcherWindow.searchProvider);
-            filtered.push({
-                name: term.length > 0 ? "? " + term : "? ...",
-                description: term.length > 0
-                    ? (typeof I18n !== "undefined" ? I18n.t("applauncher.search_run", { provider: provider.name }) : ("Search " + provider.name))
-                    : (typeof I18n !== "undefined" ? I18n.t("applauncher.search_hint", { provider: provider.name }) : "Type to search the web"),
-                desktop_id: "",
-                icon: "",
-                fontIcon: "󰖟",
-                score: 10000000,
-                isCommand: false,
-                command: "",
-                isCalc: false,
-                isSearch: term.length > 0,
-                searchUrl: term.length > 0 ? SearchProviders.urlFor(launcherWindow.searchProvider, term) : "",
-                calcResult: "",
-                isWidget: false,
-                widgetTarget: "",
-                isFile: false,
-                filePath: "",
-                isDir: false
-            });
-            applyModelItems(filtered);
+            const term = rawTrimmed.substring(1).trim();
+            applyModelItems(term !== "" ? [web(term)] : [row({ name: "? ...", description: "Type to search the web", glyph: "travel_explore", kind: "none" })]);
             return;
         }
 
-        let mathResult = evaluateMath(rawTrimmed);
-        if (mathResult !== null) {
-            filtered.push({
-                name: rawTrimmed + " = " + mathResult,
-                description: typeof I18n !== "undefined" ? I18n.t("applauncher.calc_result") : "Calculation result (Enter to copy)",
-                desktop_id: "",
-                icon: "",
-                fontIcon: "󰃬",
-                score: 9000000,
-                isCommand: false,
-                command: "",
-                isCalc: true,
-                isSearch: false,
-                searchUrl: "",
-                calcResult: mathResult,
-                isWidget: false,
-                widgetTarget: "",
-                isFile: false,
-                filePath: "",
-                isDir: false
-            });
+        const sum = evaluateMath(rawTrimmed), unit = Units.work(rawTrimmed);
+        if (sum !== null || unit) filtered.push(row({ name: unit ? unit.left + " = " + unit.right : rawTrimmed + " = " + sum, description: "Enter copies it", glyph: "calculate", tag: "Sum", score: 9000000, kind: "copy", arg: unit ? unit.copy : sum }));
+
+        if (q.length > 0) {
+            for (const a of actions.find(q)) {
+                const it = actions.list[a.i];
+                filtered.push(row({ name: it.n, description: it.d ?? "", glyph: it.i, tag: "Umbra", score: a.score, kind: "action", arg: it.n }));
+            }
+        }
+        if (q.length > 1 && !/^[\d\s.,:]+$/.test(q)) {
+            actions.settings(q).forEach((e, i) => filtered.push(row({ name: e.label, description: e.pageName, glyph: e.icon, tag: "Setting", score: (e.label.toLowerCase().startsWith(q) ? 8000 : 2500) - i, kind: "setting", arg: e.id })));
+            launcherWindow.filesFor(q).forEach((f, i) => filtered.push(Object.assign({}, f, { score: 500 - i })));
+            filtered.push(web(rawTrimmed));
+        }
+        if (q.length > 2) {
+            const found = ensureEmojiSearch()?.search(q, 3) ?? [];
+            found.forEach((e, i) => filtered.push(row({ name: e.name, description: "Enter copies it", fontIcon: e.emoji, tag: "Emoji", score: (e.name === q ? 9500 : 1500) - i, kind: "copy", arg: e.emoji })));
         }
 
         for (let i = 0; i < allApps.length; i++) {
@@ -974,8 +852,8 @@ PanelWindow {
             let matches = false;
 
             if (q.length === 0) {
-                matches = true;
-            } else if (!rawTrimmed.startsWith(">")) {
+                matches = !app.hide;
+            } else {
                 if (nameLower === q) {
                     matchQuality = 100000;
                     matches = true;
@@ -991,32 +869,14 @@ PanelWindow {
                 } else if (termsLower.includes(q)) {
                     matchQuality = 3000;
                     matches = true;
-                } else if (isSubsequence(q, nameLower)) {
+                } else if (q.length > 1 && isSubsequence(q, nameLower) && nameLower[0] === q[0]) {
                     matchQuality = 1000;
                     matches = true;
                 }
             }
 
             if (matches) {
-                filtered.push({
-                    name: app.name,
-                    description: app.description,
-                    desktop_id: app.desktop_id,
-                    icon: app.icon,
-                    fontIcon: app.fontIcon || "",
-                    score: app.score + matchQuality,
-                    isCommand: false,
-                    command: "",
-                    isCalc: false,
-                    isSearch: false,
-                    searchUrl: "",
-                    calcResult: "",
-                    isWidget: app.isWidget || false,
-                    widgetTarget: app.widgetTarget || "",
-                    isFile: false,
-                    filePath: "",
-                    isDir: false
-                });
+                filtered.push(row({ name: app.name, description: app.description, desktop_id: app.desktop_id, icon: app.icon, score: app.score + matchQuality }));
             }
         }
 
@@ -1037,7 +897,16 @@ PanelWindow {
         let item = appModel.get(index);
         if (!item) return;
 
-        if (item.isFile) {
+        if (item.kind === "none") return;
+        if (item.kind === "action" || item.kind === "setting") {
+            // closing fills the list anew, so what was picked is taken out first
+            const kind = item.kind, arg = item.arg;
+            closeLauncher();
+            if (kind === "setting") BarState.settingsRow(arg);
+            else actions.list.find(a => a.n === arg)?.f();
+            return;
+        }
+        if (item.kind === "file") {
             let script = "p=\"$1\"\n"
                 + "if [ -d \"$p\" ]; then\n"
                 + "  xdg-open \"$p\"\n"
@@ -1056,35 +925,26 @@ PanelWindow {
                 + "else\n"
                 + "  xdg-open \"$(dirname \"$p\")\" >/dev/null 2>&1 &\n"
                 + "fi";
-            Quickshell.execDetached(["bash", "-c", script, "_", item.filePath]);
+            Quickshell.execDetached(["bash", "-c", script, "_", item.arg]);
             closeLauncher();
             return;
         }
 
-        if (item.isSearch) {
-            if (item.searchUrl) Quickshell.execDetached(["xdg-open", item.searchUrl]);
+        if (item.kind === "web") {
+            Quickshell.execDetached(["xdg-open", item.arg]);
             closeLauncher();
             return;
         }
 
-        if (item.isCommand) {
-            if (item.command && item.command.trim().length > 0) {
-                let term = launcherWindow.terminalCommand ? launcherWindow.terminalCommand.trim() : "";
-                let fullCmd = term !== "" ? (term + " " + item.command) : item.command;
-                Quickshell.execDetached(["bash", "-c", fullCmd]);
-            }
+        if (item.kind === "command") {
+            if (item.arg !== "") Quickshell.execDetached(["bash", "-c", launcherWindow.terminalCommand + " " + item.arg]);
             closeLauncher();
             return;
         }
 
-        if (item.isCalc) {
-            Quickshell.execDetached(["wl-copy", "--", item.calcResult]);
+        if (item.kind === "copy") {
+            Quickshell.execDetached(["wl-copy", "--", item.arg]);
             closeLauncher();
-            return;
-        }
-
-        if (item.isWidget) {
-            launchWidget(item.name, item.widgetTarget);
             return;
         }
 
@@ -1096,15 +956,6 @@ PanelWindow {
         let item = emojiModel.get(index);
         if (!item) return;
         Quickshell.execDetached(["wl-copy", "--", item.emoji]);
-        closeLauncher();
-    }
-
-    function launchWidget(widgetName, widgetTarget) {
-        if (Caching.qsDir) {
-            Quickshell.execDetached(["bash", Caching.qsDir + "/../scripts/qs_manager.sh", "open", widgetTarget]);
-        } else {
-            Quickshell.execDetached(["qs_manager", "open", widgetTarget]);
-        }
         closeLauncher();
     }
 
@@ -1255,7 +1106,7 @@ PanelWindow {
                         } else if (launcherWindow.currentTabIndex === 2) {
                             return typeof I18n !== "undefined" ? I18n.t("applauncher.placeholder_emojis", "Search emojis by name or keyword...") : "Search emojis by name or keyword...";
                         }
-                        return typeof I18n !== "undefined" ? I18n.t("applauncher.placeholder", "Start with > for a command...") : "Start with > for a command...";
+                        return typeof I18n !== "undefined" ? I18n.t("applauncher.placeholder", "Apps, sums, files, settings, emoji") : "Apps, sums, files, settings, emoji";
                     }
                     showClearButton: true
 
@@ -1272,6 +1123,7 @@ PanelWindow {
                     onTextEdited: function(newText) {
                         if (launcherWindow.currentTabIndex === 0) {
                             filterApps(newText);
+                            if (newText.trim().length > 1 && !/^[>?]/.test(newText)) filterFiles(newText);
                         } else if (launcherWindow.currentTabIndex === 1) {
                             filterFiles(newText);
                         } else {
@@ -1716,10 +1568,10 @@ PanelWindow {
                                                 property bool failedLoad: false
                                                 cache: false
 
-                                                visible: (!model.fontIcon || model.fontIcon === "") && source !== "" && status === Image.Ready && !failedLoad
+                                                visible: model.fontIcon === "" && model.glyph === "" && source !== "" && status === Image.Ready && !failedLoad
 
                                                 source: {
-                                                    if (model.fontIcon && model.fontIcon !== "") return "";
+                                                    if (model.fontIcon !== "" || model.glyph !== "") return "";
                                                     let ic = model.icon || "";
                                                     if (!ic) return "";
                                                     if (ic.startsWith("file://") || ic.startsWith("image://") || ic.startsWith("http://") || ic.startsWith("https://")) return ic;
@@ -1749,14 +1601,14 @@ PanelWindow {
                                                 }
                                             }
 
+                                            BarIcon { visible: model.glyph !== ""; anchors.centerIn: parent; name: model.glyph; size: 18; color: delegateRoot.isSelected ? ThemeBackend.mauve : ThemeBackend.subtext0 }
+
                                             Text {
                                                 id: delegateFontIcon
                                                 anchors.centerIn: parent
-                                                visible: !delegateIcon.visible
+                                                visible: !delegateIcon.visible && model.glyph === ""
                                                 text: {
                                                     if (model.fontIcon && model.fontIcon !== "") return model.fontIcon;
-                                                    if (model.isCalc) return "󰃬";
-                                                    if (model.isCommand) return "󰆍";
                                                     return "󰵆";
                                                 }
                                                 renderType: Text.NativeRendering
@@ -1812,6 +1664,13 @@ PanelWindow {
 
                                             Behavior on color { ColorAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
                                         }
+                                    }
+                                    // what kind of thing it is, where it is not an app
+                                    Text {
+                                        visible: text !== ""
+                                        text: model.tag; renderType: Text.NativeRendering
+                                        font.family: ThemeBackend.fontFamily; font.pixelSize: launcherWindow.s(11); font.weight: Font.Medium
+                                        color: delegateText.color; opacity: 0.65
                                     }
                                 }
 

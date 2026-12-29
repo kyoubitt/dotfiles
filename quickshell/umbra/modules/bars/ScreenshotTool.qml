@@ -16,7 +16,8 @@ import qs.modules.common.widgets
 // (ShotCard): click it to draw on it, drag it into an app, or leave it.
 // Dragging works like slurp: every drag makes a new box (Space while dragging carries it along); the edges and corners resize it.
 // Arrows move the box, with Shift they resize it, with Ctrl in bigger steps.
-// Keys: Space or Enter copy, Ctrl+S save, 1 region, 2 window, 3 screen, S select, B I Z R E T M U G tools, Ctrl+Z/Y, Esc cancel.
+// Keys: Space or Enter copy, Ctrl+S save, 1 region, 2 window, 3 screen, S select, B I Z R E T M U G tools, V record, A its sound,
+// Ctrl+Z/Y, Esc cancel.
 // `ipc call screenshot open|region|window|screen|last|edit <png>|take <mode> <action>`.
 Scope {
     id: root
@@ -119,6 +120,20 @@ Scope {
             Timer { id: lastBit; property bool gone: false; interval: 500; running: root.countdown === 1; onTriggered: gone = true }
         }
     }
+
+    // Record what is chosen: the area, the window or the screen. The overlay has to be gone first.
+    readonly property bool sound: Config.options?.bars?.shots?.sound ?? true
+    function flipSound(): void { Config.setNestedValue("bars.shots.sound", !root.sound) }
+    function record(): void {
+        if (!root.ready || root.busy || root.exporting) return
+        const o = root.screenObj
+        later.mode = root.mode === "window" ? "window" : root.mode === "region" && root.hasRegion ? "area" : "screen"
+        later.target = later.mode === "window" ? String(root.windowId) : later.mode === "screen" ? root.outName
+            : Math.round(o.x + root.selX) + "," + Math.round(o.y + root.selY) + " " + Math.round(root.selW) + "x" + Math.round(root.selH)
+        root.cancel()
+        later.restart()
+    }
+    Timer { id: later; property string mode; property string target; interval: 200; onTriggered: BarTools.record(mode, target) }
 
     // Every script below starts with this: the folder exists, and a step that fails says so.
     readonly property string prelude: "set -o pipefail; fail() { notify-send -a Screenshot -u critical 'Screenshot failed' \"$1\"; }; mkdir -p \"" + root.shotsDir + "\"; "
@@ -226,6 +241,8 @@ Scope {
         function cancel(): void { root.cancel() }
         function edit(path: string): void { editor.edit(path) }
         function last(): void { root.editLast() }
+        // start or stop recording the whole screen
+        function record(): void { BarTools.toggleRecording() }
         // the scripts say when a shot is ready
         function done(path: string, saved: string): void { corner.show(path, saved === "yes") }
         // For scripts and fixed-area keybinds: take the area x, y, w, h straight away; action: copy or save.
@@ -485,6 +502,8 @@ Scope {
                     else if (event.key === Qt.Key_3) root.setMode("screen")
                     else if (event.key === Qt.Key_D) root.cycleDelay()
                     else if (event.key === Qt.Key_P) root.togglePointer()
+                    else if (event.key === Qt.Key_V) root.record()
+                    else if (event.key === Qt.Key_A) root.flipSound()
                     else if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
                         const dx = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0, dy = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
                         if (root.mode === "window") winList.step(dx + dy * winList.across)
@@ -540,6 +559,7 @@ Scope {
                         AnnotationTools { visible: win.annotating; ann: marks }
                         ShotButton { icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
                         ShotButton { icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
+                        ShotButton { icon: "videocam"; tip: "Record it  (V)"; onTapped: root.record() }
                         ShotButton { icon: "close"; tip: "Cancel  (Esc)"; onTapped: root.cancel() }
                     }
                     AnnotationStyle { visible: win.annotating; ann: marks }
@@ -580,6 +600,9 @@ Scope {
                         Gap {}
                         Named { id: timerBtn; icon: "timer"; label: root.delay > 0 ? root.delay + " s" : ""; onTapped: root.cycleDelay(); BarTip { text: "Take it again after 3, 5 or 10 seconds  (D)"; external: timerBtn.hovered } }
                         Named { id: pointerBtn; icon: "arrow_selector_tool"; toggled: root.cursor; onTapped: root.togglePointer(); BarTip { text: "Take it again with the pointer  (P)"; external: pointerBtn.hovered } }
+                        Gap {}
+                        Named { id: recBtn; icon: "videocam"; label: "Record"; onTapped: root.record(); BarTip { text: "Record it as a video  (V)"; external: recBtn.hovered } }
+                        Named { id: soundBtn; icon: root.sound ? "volume_up" : "volume_off"; onTapped: root.flipSound(); BarTip { text: root.sound ? "The video gets the sound  (A)" : "The video is silent  (A)"; external: soundBtn.hovered } }
                         Gap {}
                         ShotButton { height: 40; width: 40; visible: win.whole; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
                         ShotButton { height: 40; width: 40; visible: root.mode === "window"; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }

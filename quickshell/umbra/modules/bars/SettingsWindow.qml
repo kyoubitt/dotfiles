@@ -11,9 +11,9 @@ import qs.modules.settings
 import qs.services
 import "../settings/SettingsSearch.js" as Search
 
-// The shell's settings: seven pages down the left, cards of rows on the right, the rarer ones folded under More. What is on
-// the pages is in SettingsPages, how a row looks and works in SettingsItem. Keys: Tab changes the page, up and down pick a
-// row, left, right and Enter change it, and typing searches. Layout after ilyamiro's settings window (umbra,
+// The shell's settings: headings down the left, one of them open with its pages, and cards of rows on the right. What is on
+// the pages is in SettingsPages, how a row looks and works in SettingsItem. Keys: up and down move, right opens a heading and then
+// the page, left closes it; Tab changes sides. On a row left, right and Enter change it. Typing searches. Layout after ilyamiro's settings window (umbra,
 // AGPL-3.0: sidebar, grouped rows, search that jumps to the row) and iNiR's (page header, search scoring).
 // `ipc call settings toggle|open|close|page <name>`.
 Scope {
@@ -22,6 +22,8 @@ Scope {
 
     property bool open: false
     property int page: 0
+    property string heading: ""            // the heading whose pages are listed
+    onPageChanged: heading = book.list[page].head
     property string tzInfo: ""
     property string rebinding: ""          // the shortcut being changed
     readonly property var keyNames: ({ [Qt.Key_Left]: "Left", [Qt.Key_Right]: "Right", [Qt.Key_Up]: "Up", [Qt.Key_Down]: "Down", [Qt.Key_Return]: "Return", [Qt.Key_Enter]: "Return",
@@ -46,8 +48,10 @@ Scope {
     onOpenChanged: { GlobalStates.settingsOpen = root.open; if (root.open) { root.rebinding = ""; NiriBinds.reload(); tzProc.running = true } }
     Connections { target: GlobalStates; function onSettingsOpenChanged() { root.open = GlobalStates.settingsOpen } }
 
-    function show(name: string): void { const i = book.find(name); if (i >= 0) { root.page = i; root.open = true } }
-    Connections { target: BarState; function onSettingsPage(name) { root.show(name) } }
+    function show(name: string): void { const i = book.find(name); if (i >= 0) { root.page = i; root.heading = book.list[i].head; root.open = true } }
+    Connections { target: BarState; function onSettingsPage(name) { root.show(name) } function onSettingsRow(id) { root.wanted = id; root.open = true; root.rowWanted() } }
+    property string wanted: ""             // the row to go to, asked for from outside
+    signal rowWanted()
 
     IpcHandler {
         target: "settings"
@@ -118,10 +122,11 @@ Scope {
                     root.page = e.page
                     view.pendingId = e.id
                     view.tries = 0
-                    const at = /g(\d+)r/.exec(e.id)
-                    if (at && root.pages[e.page].groups[at[1]]?.kind === "more") Qt.callLater(() => { if (view.flicks[e.page]) view.flicks[e.page].more = true })
                     jumpTimer.restart()
                 }
+                function goWanted(): void { const id = root.wanted, at = /^p(\d+)g/.exec(id); root.wanted = ""; if (at) jump({ id: id, page: Number(at[1]) }) }
+                Connections { target: root; function onRowWanted() { view.goWanted() } }
+                Component.onCompleted: if (root.wanted !== "") goWanted()
                 Timer {
                     id: jumpTimer
                     interval: 50
@@ -159,10 +164,15 @@ Scope {
                     if (searchIn.activeFocus || root.rebinding !== "") return
                     if (event.key === Qt.Key_Escape) { root.open = false; event.accepted = true; return }
                     const on = view.rows[view.focusId] ?? null
-                    if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) { view.walk(event.key === Qt.Key_Down ? 1 : -1); event.accepted = true; return }
-                    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { const n = root.pages.length; root.page = (root.page + (event.key === Qt.Key_Tab ? 1 : n - 1)) % n; event.accepted = true; return }
+                    const goes = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key), by = event.key === Qt.Key_Down ? 1 : event.key === Qt.Key_Up ? -1 : 0
+                    const enter = () => { nav.cursor = -1; view.walk(1) }
+                    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { if (on) { view.focusId = ""; nav.cursor = nav.here } else enter(); event.accepted = true; return }
+                    if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) { const n = root.pages.length; nav.cursor = -1; root.page = (root.page + (event.key === Qt.Key_PageDown ? 1 : n - 1)) % n; event.accepted = true; return }
+                    if (by !== 0) { if (on) view.walk(by); else nav.step(by); event.accepted = true; return }
+                    if (!on && (event.key === Qt.Key_Right || goes)) { if (!nav.into()) enter(); event.accepted = true; return }
+                    if (!on && event.key === Qt.Key_Left) { nav.out(); event.accepted = true; return }
                     if (on && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) { on.act(event.key === Qt.Key_Right ? 1 : -1); event.accepted = true; return }
-                    if (on && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) { on.act(0); event.accepted = true; return }
+                    if (on && goes) { on.act(0); event.accepted = true; return }
                     const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                     if ((event.key === Qt.Key_K && (event.modifiers & Qt.ControlModifier)) || (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) || event.key === Qt.Key_Slash) {
                         searchIn.forceActiveFocus(); event.accepted = true
@@ -212,34 +222,70 @@ Scope {
                         BarText { x: nav.textLine - parent.x; anchors.verticalCenter: parent.verticalCenter; visible: searchIn.text.length === 0; text: "Search settings"; color: BarStyle.subtext }
                     }
 
-                    // heading rows and page rows with their y worked out once, so the pill can slide between them
+                    // headings with their pages under them; only the open heading shows its pages
                     readonly property var entries: {
                         const out = []
-                        let y = 0
-                        for (let i = 0; i < root.pages.length; i++) {
-                            out.push({ page: i, y: y }); y += 44
-                        }
+                        book.heads.forEach(h => {
+                            const first = root.pages.findIndex(p => p.head === h.name), own = root.pages.filter(p => p.head === h.name).length
+                            out.push({ head: h.name, name: h.name, icon: h.icon, page: own === 1 ? first : -1, sub: false })
+                            if (own > 1) root.pages.forEach((p, i) => { if (p.head === h.name) out.push({ head: h.name, name: p.name, icon: "", page: i, sub: true }) })
+                        })
                         return out
                     }
-                    readonly property var pageY: { const m = []; for (const e of entries) if (e.page !== undefined) m[e.page] = e.y; return m }
+                    function shown(i: int): bool { return !entries[i].sub || entries[i].head === root.heading }
+                    readonly property var tops: { const m = []; let y = 0; entries.forEach((e, i) => { m.push(y); if (shown(i)) y += e.sub ? 34 : 42 }); m.push(y); return m }
+                    // where the page that is open sits: its own line, or its heading while that is folded
+                    readonly property int here: { const i = entries.findIndex(e => e.page === root.page); return shown(i) ? i : entries.findIndex(e => !e.sub && e.head === entries[i].head) }
+                    property int cursor: -1                 // the line the keyboard is on; -1 while the mouse is used
+                    Connections { target: root; function onPageChanged() { if (nav.cursor >= 0 && nav.entries[nav.cursor].page !== root.page) nav.cursor = -1 } }
+                    // going to a heading with pages opens it (and closes it again); everything else is a page
+                    function press(i: int): void {
+                        const e = entries[i]
+                        if (e.page >= 0) { root.page = e.page; return }
+                        if (root.heading === e.head) root.heading = ""
+                        else { root.page = root.pages.findIndex(p => p.head === e.head); root.heading = e.head }
+                    }
+                    function step(by: int): void {
+                        let i = cursor < 0 ? here : cursor
+                        do i += by; while (i >= 0 && i < entries.length && !shown(i))
+                        if (i < 0 || i >= entries.length) return
+                        cursor = i
+                        if (entries[i].page >= 0) root.page = entries[i].page
+                        navFlick.contentY = Math.max(0, Math.min(tops[i] - 60, navFlick.contentHeight - navFlick.height))
+                    }
+                    // Right opens a heading, then goes into the page; Left goes back to the heading and closes it
+                    function into(): bool {
+                        const i = cursor < 0 ? here : cursor, e = entries[i]
+                        if (e.page >= 0) return false
+                        if (root.heading !== e.head) press(i)
+                        cursor = here; return true
+                    }
+                    function out(): void {
+                        const e = entries[cursor < 0 ? here : cursor], h = entries.findIndex(x => !x.sub && x.head === e.head)
+                        cursor = h; if (entries[h].page < 0) root.heading = ""
+                    }
                     Flickable {
-                        x: 0; y: 112; width: nav.width; height: nav.height - 122
-                        contentHeight: navBody.height + 12
+                        id: navFlick
+                        x: 0; y: 112; width: nav.width; height: nav.height - 118
+                        contentHeight: navBody.height + 6
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         Item {
                             id: navBody
                             x: 12; width: nav.width - 24
-                            height: nav.entries[nav.entries.length - 1].y + 40
+                            height: nav.tops[nav.entries.length]
                             // the mark runs to the page you pick like a drop: its front edge ahead, its tail behind
                             Rectangle {
                                 id: mark
-                                readonly property real goal: nav.pageY[root.page] ?? 0
+                                readonly property real goal: nav.tops[nav.here]
+                                readonly property real tall: nav.entries[nav.here].sub ? 32 : 40
                                 property bool down: true
                                 property real a: 0
                                 property real b: 40
-                                onGoalChanged: { down = goal > a; a = goal; b = goal + 40 }
-                                Component.onCompleted: { a = goal; b = goal + 40 }
+                                function run(): void { down = goal > a; a = goal; b = goal + tall }
+                                onGoalChanged: run()
+                                onTallChanged: run()
+                                Component.onCompleted: run()
                                 Behavior on a { NumberAnimation { duration: BarStyle.ms(mark.down ? 220 : 130); easing.type: mark.down ? BarStyle.settle : Easing.OutCubic; easing.overshoot: 0.6 } }
                                 Behavior on b { NumberAnimation { duration: BarStyle.ms(mark.down ? 130 : 220); easing.type: mark.down ? Easing.OutCubic : BarStyle.settle; easing.overshoot: 0.6 } }
                                 y: Math.min(a, b - 12); height: Math.max(12, b - a); width: parent.width; radius: Math.min(BarStyle.radiusMedium, 16)
@@ -250,23 +296,23 @@ Scope {
                                 delegate: Item {
                                     id: ent
                                     required property var modelData
-                                    readonly property bool isPage: modelData.page !== undefined
-                                    readonly property bool on: isPage && root.page === modelData.page
-                                    y: modelData.y; width: navBody.width; height: isPage ? 40 : 24
-                                    BarText {
-                                        visible: !ent.isPage
-                                        x: 14; y: 6; text: String(ent.modelData.heading ?? "")
-                                        font.pixelSize: BarStyle.px(11); color: BarStyle.faint
-                                    }
-                                    Item {
-                                        visible: ent.isPage
-                                        anchors.fill: parent
-                                        BarIcon { x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.isPage ? root.pages[ent.modelData.page].icon : ""; size: 18; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
-                                        BarText { x: nav.textLine - navBody.x; anchors.verticalCenter: parent.verticalCenter; text: ent.isPage ? root.pages[ent.modelData.page].name : ""; font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : BarStyle.text }
-                                    }
-                                    HoverHandler { id: navHover; enabled: ent.isPage; cursorShape: Qt.PointingHandCursor }
-                                    Rectangle { visible: ent.isPage && !ent.on && navHover.hovered; anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.hoverFill; z: -1 }
-                                    TapHandler { enabled: ent.isPage; onTapped: { searchIn.text = ""; root.page = ent.modelData.page; view.forceActiveFocus() } }
+                                    required property int index
+                                    readonly property bool sub: modelData.sub
+                                    readonly property bool folds: modelData.page < 0
+                                    readonly property bool there: nav.shown(index)
+                                    readonly property bool on: nav.here === index
+                                    y: nav.tops[index]; width: navBody.width; height: sub ? 32 : 40
+                                    opacity: there ? 1 : 0; visible: opacity > 0; enabled: there
+                                    Behavior on y { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
+                                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
+                                    Rectangle { visible: !ent.on && (navHover.hovered || nav.cursor === ent.index); anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: BarStyle.hoverFill; z: -1 }
+                                    Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.onAccent : BarStyle.accent }
+                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 18; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.onAccent : BarStyle.subtext }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.onAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.onAccent : BarStyle.faint
+                                        rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
+                                    HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: { searchIn.text = ""; nav.cursor = -1; view.focusId = ""; nav.press(ent.index); view.forceActiveFocus() } }
                                 }
                             }
                         }
@@ -305,7 +351,6 @@ Scope {
                             readonly property int pageIndex: parent ? parent.index : 0
                             readonly property var pg: root.pages[pageIndex]
                             readonly property var home: view
-                            property bool more: false
                             anchors.fill: parent
                             contentHeight: body.height + 80
                             clip: true
@@ -317,14 +362,17 @@ Scope {
                                 x: 28; y: 24; width: flick.width - 56; spacing: 14
                                 Column {
                                     x: 4; spacing: 0; bottomPadding: 4
-                                    BarText { text: flick.pg.name; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
+                                    Row {
+                                        spacing: 4
+                                        readonly property bool deep: flick.pg.head !== flick.pg.name
+                                        BarText { visible: parent.deep; text: flick.pg.head; font.pixelSize: BarStyle.px(22); font.weight: Font.Medium; color: BarStyle.subtext }
+                                        BarIcon { visible: parent.deep; anchors.verticalCenter: parent.verticalCenter; name: "chevron_right"; size: 22; color: BarStyle.faint }
+                                        BarText { text: flick.pg.name; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
+                                    }
                                     BarText { visible: text !== ""; text: flick.pg.blurb; color: BarStyle.subtext }
                                 }
-                                component Groups: Repeater {
-                                    id: some
-                                    required property string kind
-                                    property bool on: true
-                                    model: on ? flick.pg.groups.map((g, i) => ({ g: g, i: i })).filter(x => x.g.kind === some.kind) : []
+                                Repeater {
+                                    model: flick.pg.groups.map((g, i) => ({ g: g, i: i }))
                                     delegate: SettingsCard {
                                         id: card
                                         required property var modelData
@@ -336,21 +384,6 @@ Scope {
                                         }
                                     }
                                 }
-                                Groups { kind: "" }
-                                BarButton {
-                                    id: moreBtn
-                                    visible: flick.pg.groups.some(g => g.kind === "more")
-                                    tone: "plain"; width: moreRow.width + 28; height: 38; radius: 19
-                                    onTapped: flick.more = !flick.more
-                                    Row {
-                                        id: moreRow
-                                        x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                                        BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "chevron_right"; size: 20; rotation: flick.more ? 90 : 0; color: BarStyle.subtext; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
-                                        BarText { anchors.verticalCenter: parent.verticalCenter; text: flick.more ? "Less" : "More"; font.weight: Font.DemiBold }
-                                    }
-                                }
-                                Groups { kind: "more"; on: flick.more }
-                                Groups { kind: "tail" }
                             }
                         }
                     }

@@ -10,5 +10,6 @@ Input 1.0 Input.qml
 EmojiSearch 1.0 EmojiSearch.qml
 Launcher 1.0 Launcher.qml
 LauncherHost 1.0 LauncherHost.qml
+LauncherActions 1.0 LauncherActions.qml
 TabSwitch 1.0 TabSwitch.qml
 singleton I18n 1.0 I18n.qml

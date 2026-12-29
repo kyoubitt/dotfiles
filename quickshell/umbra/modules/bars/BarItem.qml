@@ -94,7 +94,7 @@ Item {
 
     Loader {
         id: body
-        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, clip: cClip, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat })[root.kind] ?? null
+        sourceComponent: ({ left: cTools, workspaces: cSpaces, media: cMedia, timedate: cClock, dnd: cBell, clip: cClip, wifi: cWifi, bt: cBt, vol: cVol, bat: cBat, rec: cRec })[root.kind] ?? null
     }
 
     Component {
@@ -258,6 +258,18 @@ Item {
             tip: Notifications.silent ? "Do not disturb is on" : "Notifications"
             onTapped: root.open("notifications")
             onAlternate: Notifications.toggleSilent()
+        }
+    }
+    // a red dot and the time while the screen is being recorded; a click stops it
+    Component {
+        id: cRec
+        Status {
+            label: BarTools.clock(BarTools.recordSeconds); tip: "Stop recording"
+            art: Component { Rectangle {
+                width: 10; height: 10; radius: 5; color: BarStyle.danger
+                SequentialAnimation on opacity { running: BarTools.recording; loops: Animation.Infinite; NumberAnimation { to: 0.6; duration: 900; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine } }
+            } }
+            onTapped: BarTools.stopRecording()
         }
     }
     Component {

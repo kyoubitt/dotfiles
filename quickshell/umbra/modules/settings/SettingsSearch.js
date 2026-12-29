@@ -15,13 +15,13 @@ function buildIndex(pages, binds) {
                 const row = grp.rows[r]
                 if (!row.label || row.t === "overview") continue
                 const opts = (row.opts ?? []).map(o => typeof o === "object" ? String(o.l) : String(o)).join(" ")
-                out.push({ id: "p" + p + "g" + g + "r" + r, page: p, pageName: pg.name, group: grp.title, label: row.label,
+                out.push({ id: "p" + p + "g" + g + "r" + r, page: p, pageName: pg.head === pg.name ? pg.name : pg.head + "  ›  " + pg.name, group: grp.title, label: row.label,
                     hint: row.hint ?? "", words: opts })
             }
         }
     }
     for (const b of (binds ?? []))
-        out.push({ id: "bind:" + b.key, page: pages.findIndex(x => x.name === "You"), pageName: "You", group: "Keyboard shortcuts",
+        out.push({ id: "bind:" + b.key, page: pages.findIndex(x => x.name === "Shortcuts"), pageName: "You  ›  Shortcuts", group: "",
             label: b.name, hint: b.key.replace("Mod", "Super"), words: b.key })
     return out
 }

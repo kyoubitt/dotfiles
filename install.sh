@@ -28,7 +28,7 @@ readonly EXTRA=(
   fastfetch ghostty kitty starship fish thunar zathura zathura-pdf-mupdf
   polkit-gnome gnome-keyring libsecret networkmanager libnotify
   ffmpeg imagemagick libvips unzip bc curl eza dust mission-center minizip
-  hyprpicker grim slurp wf-recorder wl-clipboard cliphist ydotool
+  hyprpicker grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool
   wireplumber pavucontrol brightnessctl cava playerctl
   swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk

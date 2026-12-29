@@ -101,6 +101,7 @@ Singleton {
     // is about to take the screen over (the screenshot tool).
     signal closeOverlays()
     signal settingsPage(name: string)
+    signal settingsRow(id: string)          // "p1g0r2": a row of Settings, as the search names it
     function closeAll(): void {
         sidebar = ""
         GlobalStates.barPopup = null

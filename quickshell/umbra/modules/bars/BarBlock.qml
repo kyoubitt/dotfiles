@@ -13,7 +13,7 @@ Item {
     property bool grouped: false
 
     readonly property alias module: mod
-    readonly property bool own: ["left", "workspaces", "media", "timedate", "dnd", "clip", "wifi", "bt", "vol", "bat"].includes(blockId)
+    readonly property bool own: ["left", "workspaces", "media", "timedate", "dnd", "clip", "wifi", "bt", "vol", "bat", "rec"].includes(blockId)
     width: own ? mine.width : mod.width
     height: barHeight
     visible: own ? mine.width > 0 : mod.moduleActive && mod.effectiveVisible && mod.width > 0

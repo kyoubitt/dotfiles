@@ -309,6 +309,7 @@ Singleton {
                 property JsonObject shots: JsonObject {
                     property string action: "copy"         // what Space and Enter do: copy, save
                     property string folder: ""             // empty: Pictures/Screenshots
+                    property bool sound: true              // recordings: with what the speakers play
                 }
                 property JsonObject today: JsonObject {
                     property bool calendar: false          // the month and its events, beside the weather
