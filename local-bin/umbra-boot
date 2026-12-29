@@ -91,7 +91,7 @@ theme_now() { sed -n 's/^Theme=//p' "$conf" 2> /dev/null | tail -1; }
 # All that is done to limine.conf: the lines above the first entry. What follows must come out byte for byte the same.
 limine_look() { python3 - "$@" <<'P'
 import os, re, sys
-do, esp, state, colour = sys.argv[1:5]
+do, esp, state, colour, font = sys.argv[1:6]
 path, kept = f"{esp}/limine.conf", f"{state}/limine-header"
 KEYS = """interface_branding interface_branding_colour interface_branding_color interface_help_hidden interface_help_colour interface_help_color
 interface_help_colour_bright interface_help_color_bright wallpaper wallpaper_style backdrop term_palette term_palette_bright term_background term_foreground
@@ -107,6 +107,9 @@ if do == "install":
     mix = lambda t, k: "".join("%02x" % round(a + (b - a) * k) for a, b in zip(rgb, t))
     pale, deep = mix((255, 255, 255), .5), mix((0, 0, 0), .78)
     # no checksum on the picture: a wrong one would stop the computer from starting, and Limine wants none for wallpapers
+    # our letters when they are there. A font that can't be read only means Limine's own, never a computer that doesn't start
+    own = font == "own" and os.path.getsize(f"{esp}/umbra/menu.font") == 8192
+    letters = "term_font: boot():/umbra/menu.font\nterm_font_size: 8x32\nterm_font_scale: 2x1\nterm_font_spacing: 0" if own else "term_font_scale: 2x2"
     look = f"""interface_branding: Umbra
 interface_branding_colour: {pale}
 interface_help_hidden: yes
@@ -120,7 +123,7 @@ term_background: ff000000
 term_foreground: e6e6ea
 term_background_bright: {deep}
 term_foreground_bright: ffffff
-term_font_scale: 2x2
+{letters}
 term_margin: 120
 term_margin_gradient: 0
 """.encode()
@@ -142,6 +145,11 @@ with open(tmp, "wb") as f: f.write(new + tail); f.flush(); os.fsync(f.fileno())
 if not open(tmp, "rb").read().endswith(tail) or len(open(tmp, "rb").read()) != len(new) + len(tail): os.unlink(tmp); sys.exit("the entries would have changed")
 os.replace(tmp, path)
 P
+}
+# Limine leaves out a font without a checksum when Secure Boot is on, and the look of its own letters depends on it
+letters_ok() {
+  local v; v="$(echo /sys/firmware/efi/efivars/SecureBoot-*)"
+  [[ -f "$esp/umbra/menu.font" ]] && { [[ ! -f "$v" ]] || [[ "$(od -An -tu1 -j4 -N1 "$v" | tr -d ' ')" != 1 ]]; }
 }
 # The checksum of limine.conf that is locked into a Limine program: none, a checksum, or nothing when it isn't Limine.
 locked() { python3 - "$1" <<'P'
@@ -168,7 +176,7 @@ limine_change() { # limine_change install|undo
   # shellcheck disable=SC1091
   if [[ -f /usr/lib/limine/limine-mutex ]]; then source /usr/lib/limine/limine-mutex && mutex_lock umbra-boot || { warn "Something else is changing the boot menu right now. Try again later"; rm -rf "$back"; return 0; }; fi
   local good=true why=""
-  why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" 2>&1)" || good=false
+  why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" "$(letters_ok && echo own)" 2>&1)" || good=false
   if ! $good; then revert "${why:-Could not change limine.conf}"
   else
     if $enrol; then
@@ -199,7 +207,7 @@ root_install() {
   before="$(theme_now)"
   if [[ ! -e "$state/theme" ]]; then printf '%s' "$before" > "$state/theme"; if [[ -f "$conf" ]]; then cp "$conf" "$state/plymouthd.conf"; fi; fi
   rm -rf "$themes/.umbra-new"; mkdir -p "$themes/.umbra-new"
-  cp "$from"/*.png "$from"/umbra.script "$from"/umbra.plymouth "$themes/.umbra-new"/ && rm -f "$themes/.umbra-new/menu.png" && chmod -R u=rwX,go=rX "$themes/.umbra-new" || die "Could not copy the theme"
+  cp "$from"/*.png "$from"/umbra.script "$from"/umbra.plymouth "$themes/.umbra-new"/ && rm -f "$themes/.umbra-new"/{menu,letters}.png && chmod -R u=rwX,go=rX "$themes/.umbra-new" || die "Could not copy the theme"
   rm -rf "$themes/umbra" && mv "$themes/.umbra-new" "$themes/umbra"
   local had=false; if [[ -f "$conf" ]]; then had=true; cp "$conf" "$state/conf.now"; fi
   set_theme umbra
@@ -220,6 +228,7 @@ root_install() {
   step "Boot menu"
   if [[ -f "$esp/limine.conf" ]]; then
     mkdir -p "$esp/umbra" && cp "$from/menu.png" "$esp/umbra/menu.png" && sync
+    { cp "$from/menu.font" "$esp/umbra/menu.font" && cmp -s "$from/menu.font" "$esp/umbra/menu.font"; } 2> /dev/null || rm -f "$esp/umbra/menu.font"; sync
     cmp -s "$from/menu.png" "$esp/umbra/menu.png" && limine_change install || warn "The picture could not be copied: the boot menu stays as it is"
   else ok "You don't use Limine, nothing to do"; fi
 }

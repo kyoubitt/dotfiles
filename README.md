@@ -116,6 +116,7 @@ This repo is MIT ([LICENSE](LICENSE)), except for the parts that came from other
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
 | `quickshell/umbra/modules/bars/shaders/eq_lightning.frag` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro. The lock screen, password window and equaliser take after it | AGPL-3.0 |
 | `quickshell/umbra/modules/iris/` and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
+| `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |
 | `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |
 
 The shell runs as one program, so if you share it whole, the AGPL-3.0 terms apply to it. The wallpapers belong to their artists.

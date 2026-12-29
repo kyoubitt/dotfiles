@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // umbra-boot preview: the boot menu, starting and shutting down in a window, with the pictures that would be installed.
 // The movement is the one of umbra/umbra.script. Space goes on, Esc closes. Nothing on the computer is changed.
@@ -37,9 +38,25 @@ Window {
         Item {
             anchors.fill: parent; visible: win.part === 0
             Shot { anchors.fill: parent; name: "menu"; fillMode: Image.PreserveAspectCrop }
-            component Line: Text { color: "#e6e6ea"; font.family: "monospace"; font.pixelSize: 28 }
-            Line { anchors.horizontalCenter: parent.horizontalCenter; y: 160; text: "Umbra" }
-            Column { x: 700; y: 440; Line { text: "[-] CachyOS" } Rectangle { x: 80; width: sel.width + 20; height: 34; color: "#e6e6ea"; Line { id: sel; x: 10; text: "linux-cachyos"; color: "black" } } Line { x: 90; text: "linux-cachyos-lts" } }
+            // the very letters Limine is given
+            component Line: Row {
+                id: line
+                property string text; property color color: "#e6e6ea"
+                Repeater {
+                    model: line.text.length
+                    Item {
+                        id: cell
+                        required property int index
+                        width: 16; height: 32; clip: true
+                        Image { source: win.dir + "letters.png"; x: -16 * line.text.charCodeAt(cell.index); smooth: false; layer.enabled: true; layer.effect: MultiEffect { colorization: 1; colorizationColor: line.color; brightness: line.color.hslLightness < 0.1 ? -1 : 0 } }
+                    }
+                }
+            }
+            Line { anchors.horizontalCenter: parent.horizontalCenter; y: 156; text: "Umbra"; color: "#ecd2ba" }
+            Line { x: 728; y: 444; text: "[-] CachyOS" }
+            Line { x: 744; y: 476; text: "\xc3\xc4\xc4\x10" }
+            Rectangle { x: 808; y: 476; width: sel.width + 32; height: 32; color: "#e6e6ea"; Line { id: sel; x: 16; text: "linux-cachyos"; color: "black" } }
+            Line { x: 744; y: 508; text: "\xc0\xc4\xc4\x10 linux-cachyos-lts" }
         }
         Item {
             id: sky

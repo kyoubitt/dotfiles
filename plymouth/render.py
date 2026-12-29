@@ -127,18 +127,13 @@ keep = slice((W // 3 - 460) // 2, (W // 3 + 460) // 2)
 save("near", np.clip(back + burst, 0, 255)[:, keep], (near * 255)[:, keep])
 
 # ---- words
-def word(name, text, size=17, alpha=217, apart=0, **axis):
+def word(name, text, size=17, alpha=217, **axis):
     f = ImageFont.truetype(FONT, size); pick = {"Weight": 450, "Roundness": 100, **axis}
     names = [(n["name"].decode() if isinstance(n["name"], bytes) else n["name"], n["default"]) for n in f.get_variation_axes()]
     f.set_variation_by_axes([pick.get(n, v) for n, v in names])
-    w = sum(f.getlength(c) + apart for c in text) - apart if apart else f.getlength(text)
-    im = Image.new("RGBA", (round(w) + 8, size + 14)); g = ImageDraw.Draw(im); at = 4
-    if not apart: g.text((4, 4), text, font=f, fill=(255, 255, 255, alpha))
-    else:
-        for c in text: g.text((at, 4), c, font=f, fill=(255, 255, 255, alpha)); at += f.getlength(c) + apart
-    store(im, name)
-wide = dict(Weight=300, Width=130, Roundness=0)
-word("title", "UMBRA", 30, 235, 21, **wide); word("off-in", "SEE YOU SOON", 17, 225, 8, **wide); word("again-in", "BACK IN A SECOND", 17, 225, 7, **wide)
+    im = Image.new("RGBA", (round(f.getlength(text)) + 8, round(size * 1.35) + 8))
+    ImageDraw.Draw(im).text((4, 4), text, font=f, fill=(255, 255, 255, alpha)); store(im, name)
+word("title", "Umbra", 40, 240, Weight=500); word("off-in", "See you soon", 26, 235, Weight=500); word("again-in", "Back in a second", 26, 235, Weight=500)
 for name, text in {"off": "See you soon", "again": "Back in a second", "wait": "Still waiting on something. Press Esc to see what",
     "work": "Installing updates. Keep it plugged in"}.items(): word(name, text)
 pill = Image.new("RGBA", (300 * K, 48 * K)); g = ImageDraw.Draw(pill)
@@ -154,4 +149,10 @@ menu = scene(W, H, 42)
 menu *= 1 - .22 * np.exp(-((x / W / .42) ** 2 + ((y + 1330 - 440) / 420) ** 2))[..., None]     # a little darker behind the list
 menu *= smooth(r - 1, r + 1, d)[..., None]
 store(Image.fromarray(grain(menu + (255 - menu) / 255 * np.minimum(edge + air, 255)), "RGB"), "menu")
+# the letters Limine will use (menu.font, made by font.c), side by side for umbra-boot preview
+try:
+    dots = np.unpackbits(np.fromfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "umbra/menu.font"), np.uint8).reshape(256, 32, 1), axis=2)
+    strip = np.repeat(dots.transpose(1, 0, 2).reshape(32, -1), 2, 1) * 255
+    store(Image.fromarray(np.dstack([np.full(strip.shape + (3,), 255, np.uint8), strip.astype(np.uint8)]), "RGBA"), "letters")
+except (OSError, ValueError): pass
 for j in jobs: j.result()                  # a picture that could not be written stops umbra-boot
