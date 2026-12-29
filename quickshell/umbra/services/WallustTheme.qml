@@ -49,6 +49,18 @@ Singleton {
         return Qt.rgba(r, g, b, a)
     }
 
+    // two neighbours of the accent for things that run from one colour to another (the equaliser, the sound waves): the
+    // wallpaper's own colours that differ from it, made as bright as it is; beside a picked accent, that accent turned a little
+    property var wallTones: []
+    readonly property var tones: {
+        const a = root.accent, h = Math.max(0, a.hsvHue), s = a.hsvSaturation, v = Math.max(0.72, a.hsvValue)
+        const turn = by => Qt.hsva((h + by + 1) % 1, Math.max(0.25, s), Math.min(1, v * 1.05), 1)
+        const away = c => { const d = Math.abs(c.hsvHue - h); return Math.min(d, 1 - d) }
+        const far = root.pick.length > 0 ? [] : root.wallTones.map(c => Qt.color(c)).filter(c => c.hsvSaturation > 0.18 && away(c) > 0.035 && away(c) < 0.4).sort((x, y) => away(y) - away(x))
+        const lit = c => Qt.hsva(c.hsvHue, Math.min(0.75, Math.max(0.3, c.hsvSaturation)), v, 1)
+        return far.length > 1 ? [lit(far[0]), lit(far.find(c => Math.abs(c.hsvHue - far[0].hsvHue) > 0.05) ?? far[1])] : far.length === 1 ? [lit(far[0]), turn(0.06)] : [turn(-0.07), turn(0.07)]
+    }
+
     function applyColors(data) {
         try {
             const special = data.special ?? {}
@@ -61,6 +73,7 @@ Singleton {
             if (special.foreground) root.textPrimary = special.foreground
             if (colors.color8) root.textSecondary = colors.color8
             if (colors.color4) root.wallAccent = colors.color4
+            root.wallTones = [1, 2, 3, 5, 6].map(i => colors["color" + i]).filter(c => c)
         } catch (e) {
             console.warn("[WallustTheme] Failed to apply colors:", e)
         }

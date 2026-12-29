@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Shapes
 
 // The fingerprint reader, on the lock screen and in Settings. Three looks: a liquid ring, a light in orbit, a scanner.
-// It moves slowly while it waits, turns red and shakes on a wrong finger, fills and throws sparks on the right one.
+// In the middle a print made of fine lines: a light wanders over it while it waits, a band sweeps it when a finger is read,
+// it fills on the right one and tears on a wrong one. The tries that are gone are marks under the ring.
 Item {
     id: root
     property string look: "liquid"          // liquid, orbit, scan
     property string mood: "ready"           // ready, touch, miss, ok, off
-    property real level: 0                  // 0..1, how much of the ring is closed
-    property int misses: 0                  // dots under it, once there is one
+    property real level: 0                  // 0..1, how much of the ring is closed and of the print saved
+    property int misses: 0                  // marks under it, once there is one
     property int allowed: 5
     property bool moving: visible && BarStyle.motion !== "off"
     property color ink: BarStyle.text
@@ -21,8 +22,43 @@ Item {
     Behavior on lively01 { NumberAnimation { duration: BarStyle.ms(250) } }
 
     width: 120; height: width
-    function shake(): void { shaking.restart(); wobble.restart() }
-    onMoodChanged: { if (mood === "miss") shake(); else if (mood === "ok") { sparks.restart(); pop.restart() } }
+    property real clock: 0
+    NumberAnimation on clock { running: root.moving; loops: Animation.Infinite; from: 0; to: 3600; duration: 3600000 }
+    property real sweep: 0                  // the band on its way down
+    property real held: 0                   // what it lit, fading
+    property real pull: 0                   // the ring drawing in
+    property real good: 0
+    property real torn: 0
+    property real lit: mood === "off" ? 0.35 : 1
+    Behavior on lit { NumberAnimation { duration: BarStyle.ms(400) } }
+    property real tally: misses > 0 && mood !== "ok" ? 1 : 0
+    Behavior on tally { NumberAnimation { duration: BarStyle.ms(250) } }
+
+    function shake(): void { scan(); shaking.restart(); wobble.restart(); tear.restart() }
+    // a finger was read. On the lock screen the answer is there at the same moment, so this only accompanies it.
+    function scan(): void { if (BarStyle.motion !== "off") reading.restart() }
+    onMoodChanged: { filling.stop(); good = 0; if (mood === "miss") shake(); else if (mood === "ok") { scan(); filling.start(); sparks.restart(); pop.restart() } }
+    onLevelChanged: if (level > 0 && mood === "touch") scan()
+    ParallelAnimation {
+        id: reading
+        SequentialAnimation {
+            PropertyAction { target: root; property: "held"; value: 0 }
+            NumberAnimation { target: root; property: "sweep"; from: 0; to: 1; duration: root.mood === "ok" ? BarStyle.ms(200) : BarStyle.ms(340); easing.type: Easing.InOutSine }
+            PropertyAction { target: root; property: "held"; value: 0.85 }
+            NumberAnimation { target: root; property: "held"; to: 0; duration: BarStyle.ms(700); easing.type: Easing.OutCubic }
+        }
+        SequentialAnimation {
+            NumberAnimation { target: root; property: "pull"; to: 1; duration: BarStyle.ms(130); easing.type: Easing.OutCubic }
+            NumberAnimation { target: root; property: "pull"; to: 0; duration: BarStyle.ms(420); easing.type: Easing.OutBack; easing.overshoot: 2 }
+        }
+    }
+    NumberAnimation { id: filling; target: root; property: "good"; from: 0; to: 1; duration: BarStyle.ms(260); easing.type: Easing.OutCubic; onStopped: if (root.mood === "ok") root.good = 1 }
+    SequentialAnimation {
+        id: tear
+        NumberAnimation { target: root; property: "torn"; to: 1; duration: BarStyle.ms(90); easing.type: Easing.OutCubic }
+        PauseAnimation { duration: BarStyle.ms(120) }
+        NumberAnimation { target: root; property: "torn"; to: 0; duration: BarStyle.ms(420); easing.type: Easing.InOutCubic }
+    }
 
     property real nudge: 0
     SequentialAnimation {
@@ -48,11 +84,10 @@ Item {
         ShaderEffect {
             anchors.fill: parent
             visible: root.look !== "scan"
-            property real time: 0
-            NumberAnimation on time { running: root.moving && root.look !== "scan"; loops: Animation.Infinite; from: 0; to: 3600; duration: 3600000 }
+            scale: 1 - 0.09 * root.pull
             property vector2d itemSize: Qt.vector2d(width, height)
             property color accentColor: root.tone
-            property vector4d params: Qt.vector4d(time, root.fill, root.burst, root.look === "liquid" ? 1 : 0)
+            property vector4d params: Qt.vector4d(root.clock, root.fill, root.burst, root.look === "liquid" ? 1 : 0)
             property vector4d cfg: Qt.vector4d(root.lively01, root.look === "liquid" ? 1 : 2.4, 0, 0)
             fragmentShader: Qt.resolvedUrl("../lockScreen/shaders/reader.frag.qsb")
         }
@@ -85,13 +120,19 @@ Item {
                 color: root.tone; opacity: root.lively01 * 0.9
             }
         }
+    }
 
-        // the print; where the scanner's or a saved finger's level reaches, in the accent
-        BarIcon {
-            id: whorl
-            anchors.centerIn: parent; size: Math.round(root.width * 0.34); name: root.mood === "off" ? "fingerprint_off" : "fingerprint"
-            color: root.mood === "ready" ? root.ink : root.tone; opacity: root.mood === "off" ? 0.6 : 0.95
-        }
+    // the print and, once there was a wrong one, the tries: outside the core, so a shake tears it without moving the marks
+    ShaderEffect {
+        anchors.fill: parent
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property color ink: root.ink
+        property color tone: root.tone
+        property color bad: BarStyle.danger
+        property vector4d a: Qt.vector4d(root.clock, root.sweep, root.good, root.torn)
+        property vector4d b: Qt.vector4d(root.mood === "ok" ? 0 : root.level, root.lit, root.look === "scan" ? 0.30 : 0.235, root.lively01)
+        property vector4d c: Qt.vector4d(root.misses, root.allowed, root.tally, root.held)
+        fragmentShader: Qt.resolvedUrl("shaders/print.frag.qsb")
     }
 
     ShaderEffect {
@@ -103,20 +144,5 @@ Item {
         property vector4d params: Qt.vector4d(t, 2, 0, 0)
         fragmentShader: Qt.resolvedUrl("shaders/burst.frag.qsb")
         NumberAnimation on t { id: sparks; running: false; from: 0; to: 1; duration: BarStyle.ms(520) }
-    }
-
-    Row {
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 2 } spacing: 6
-        opacity: root.misses > 0 && root.mood !== "ok" ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(250) } }
-        Repeater {
-            model: root.allowed
-            Rectangle {
-                required property int index
-                readonly property bool used: index < root.misses
-                width: 6; height: 6; radius: 3; color: used ? BarStyle.danger : root.ink; opacity: used ? 1 : 0.35; scale: used ? 1.15 : 0.85
-                Behavior on scale { NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutBack } }
-            }
-        }
     }
 }

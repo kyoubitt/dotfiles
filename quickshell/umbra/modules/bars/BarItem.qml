@@ -189,7 +189,7 @@ Item {
                     BarIcon { visible: art.status !== Image.Ready; anchors.centerIn: parent; name: "music_note"; size: 14; color: med.tone }
                 }
                 BarIcon { visible: med.bare; anchors.verticalCenter: parent.verticalCenter; name: "music_note"; size: 18; color: med.tone }
-                BarCava { visible: med.has && (med.opts.bars ?? true); anchors.verticalCenter: parent.verticalCenter; live: visible && NowPlaying.isPlaying && !root.preview; color: med.tone; opacity: NowPlaying.isPlaying || root.preview ? 1 : 0.5 }
+                SoundWave { visible: med.has && (med.opts.bars ?? true); anchors.verticalCenter: parent.verticalCenter; width: 34; height: 22; parts: 4; gain: 2.4; waves: 2; glow: 2.5; other: WallustTheme.tones[1]; live: visible && NowPlaying.isPlaying && !root.preview; color: med.tone; opacity: NowPlaying.isPlaying || root.preview ? 1 : 0.5 }
                 Item {
                     id: words
                     visible: width > 0

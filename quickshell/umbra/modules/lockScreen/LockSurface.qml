@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -70,19 +69,7 @@ Item {
         function onUnlockingChanged() { if (root.lock.unlocking) unlockAnim.restart(); else { unlockAnim.stop(); root.unlockT = 0 } }
     }
 
-    // Caps lock, read from the keyboard LED (only while the login view is up).
-    property bool capsLock: false
-    Process {
-        id: capsProc
-        command: ["sh", "-c", "cat /sys/class/leds/*::capslock/brightness 2>/dev/null | grep -q 1 && echo on || echo off"]
-        stdout: SplitParser { onRead: data => root.capsLock = data.trim() === "on" }
-    }
-    Timer {
-        interval: 400
-        repeat: true
-        running: root.loginView
-        onTriggered: if (!capsProc.running) capsProc.running = true
-    }
+    readonly property bool capsLock: BarState.capsOn
 
     // "still checking" after a second or so of waiting on PAM.
     property bool slowCheck: false
@@ -255,7 +242,7 @@ Item {
                 radius: height / 2
                 opacity: fieldWrap.chrome
                 color: "transparent"
-                border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking ? 2 : 0
+                border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking || root.lock.fingerprint === "off" ? 2 : 0
                 border.color: root.lock.failed ? Appearance.colors.colError
                             : root.lock.verifying || root.lock.unlocking ? ColorUtils.applyAlpha(root.accent, 0.5)
                             : ColorUtils.applyAlpha(root.accent, passwordInput.activeFocus ? 0.8 : 0.4)
@@ -424,7 +411,7 @@ Item {
             ink: finger.t > 0.5 ? BarStyle.text : "#ffffff"
         }
         LockText {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 14 }
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 8 }
             text: finger.st === "off" ? "Use your password" : finger.st === "miss" ? "Not recognised" : ""
             font.pixelSize: Math.round(14 / finger.scale); font.weight: Font.Medium; color: finger.t > 0.5 ? BarStyle.text : "#ffffff"
             scale: 1

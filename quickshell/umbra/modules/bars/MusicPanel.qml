@@ -122,16 +122,24 @@ Item {
         Column {
             visible: root.page === "eq"; width: parent.width; spacing: 14
             BarText { visible: Equaliser.failed; width: parent.width; wrapMode: Text.Wrap; color: BarStyle.danger; text: "The equaliser could not start. It needs PipeWire with pipewire-audio installed." }
-            EqSliders { id: sliders; width: parent.width; live: root.visible && root.page === "eq" && NowPlaying.isPlaying }
-            // two rows of the same size
-            Grid {
-                id: sets
-                width: parent.width; columns: 4; spacing: 8
-                Repeater { model: Equaliser.presets; delegate: Chip { required property var modelData; width: Math.floor((sets.width - 24) / 4); height: 38; radius: 19; text: modelData.t; on: Equaliser.on && Equaliser.preset === modelData.t; onTapped: { Equaliser.use(modelData.b); sliders.strike() } } }
+            EqWave { id: curve; width: parent.width; live: root.visible && root.page === "eq" && NowPlaying.isPlaying }
+            EqPresets { width: parent.width; onPicked: b => { Equaliser.use(b); curve.strike() } }
+            // what is rarely changed folds away; when something is set there, the line says so
+            Item {
+                id: fold
+                property bool open: false
+                readonly property string said: [Equaliser.balance !== 0 ? Math.abs(Equaliser.balance) + "% " + (Equaliser.balance < 0 ? "left" : "right") : "", Equaliser.mono ? "mono" : "", Equaliser.swap ? "sides swapped" : ""].filter(t => t).join(", ")
+                width: parent.width; height: 36
+                BarHoverFill { anchors.fill: parent; radius: 18; hovered: fh.hovered; pressed: fm.pressed }
+                BarText { id: fl; x: 14; anchors.verticalCenter: parent.verticalCenter; text: "More"; font.weight: Font.DemiBold }
+                BarText { x: fl.x + fl.width + 10; anchors.verticalCenter: parent.verticalCenter; text: fold.said; color: BarStyle.subtext; visible: !fold.open }
+                BarIcon { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } name: "expand_more"; size: 20; color: BarStyle.subtext; rotation: fold.open ? 180 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } } }
+                HoverHandler { id: fh; cursorShape: Qt.PointingHandCursor }
+                MouseArea { id: fm; anchors.fill: parent; onClicked: fold.open = !fold.open }
             }
             // left and right
             Rectangle {
-                width: parent.width; height: 92; radius: BarStyle.radiusLarge; color: BarStyle.card
+                visible: fold.open; width: parent.width; height: 92; radius: BarStyle.radiusLarge; color: BarStyle.card
                 opacity: Equaliser.on ? 1 : 0.6
                 Behavior on opacity { NumberAnimation { duration: BarStyle.motionNormal } }
                 BarText { x: 16; y: 12; text: "Left" ; color: BarStyle.subtext }
@@ -162,11 +170,12 @@ Item {
             }
             Row {
                 id: opts
+                visible: fold.open
                 width: parent.width; spacing: 8
                 readonly property real each: Math.floor((width - 16) / 3)
                 Chip { width: opts.each; height: 38; radius: 19; text: "Mono"; on: Equaliser.mono; onTapped: Equaliser.set("mono", !Equaliser.mono) }
                 Chip { width: opts.each; height: 38; radius: 19; text: "Swap sides"; on: Equaliser.swap; onTapped: Equaliser.set("swap", !Equaliser.swap) }
-                Chip { width: opts.each; height: 38; radius: 19; text: "Lightning"; on: Equaliser.kept?.lightning ?? true; onTapped: { Equaliser.set("lightning", !(Equaliser.kept?.lightning ?? true)); sliders.strike() } }
+                Chip { width: opts.each; height: 38; radius: 19; text: "Lightning"; on: Equaliser.kept?.lightning ?? true; onTapped: { Equaliser.set("lightning", !(Equaliser.kept?.lightning ?? true)); curve.strike() } }
             }
         }
         Item {

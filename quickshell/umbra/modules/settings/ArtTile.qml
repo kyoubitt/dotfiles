@@ -57,8 +57,8 @@ Item {
         // banners and pills
         Rectangle { visible: tile.art === "banner"; width: Math.round(tile.noteW / 7.5); height: 14; radius: 5; color: tile.inkColor
             x: Math.round((parent.width - width) / 2); y: tile.val === "top" ? 6 : parent.height - height - 6 }
-        Rectangle { visible: tile.art === "pill"; width: 34; height: 10; radius: 5; color: BarStyle.accent
-            x: Math.round((parent.width - width) / 2); y: tile.val === "top" ? 6 : parent.height - height - 6 }
+        Rectangle { visible: tile.art === "pill"; width: tile.val === "side" ? 8 : 34; height: tile.val === "side" ? 30 : 10; radius: 5; color: BarStyle.accent
+            x: tile.val === "side" ? parent.width - width - 6 : Math.round((parent.width - width) / 2); y: tile.val === "top" ? 6 : tile.val === "side" ? Math.round((parent.height - height) / 2) : parent.height - height - 6 }
 
         // panel edges
         Rectangle { visible: tile.art === "edges" && (tile.val === "left" || tile.val === "both"); width: 8; height: parent.height; color: BarStyle.accent; opacity: 0.8 }

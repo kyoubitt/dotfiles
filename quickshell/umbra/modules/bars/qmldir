@@ -8,7 +8,6 @@ singleton NotifRules 1.0 NotifRules.qml
 singleton WidgetRegistry 1.0 WidgetRegistry.qml
 BarText 1.0 BarText.qml
 BarIcon 1.0 BarIcon.qml
-BarCava 1.0 BarCava.qml
 TopBar 1.0 TopBar.qml
 BarPopupHost 1.0 BarPopupHost.qml
 BarSlider 1.0 BarSlider.qml
@@ -90,7 +89,10 @@ BatteryPanel 1.0 BatteryPanel.qml
 SystemMonitor 1.0 SystemMonitor.qml
 ClipboardPanel 1.0 ClipboardPanel.qml
 singleton Equaliser 1.0 Equaliser.qml
-EqSliders 1.0 EqSliders.qml
+EqWave 1.0 EqWave.qml
+EqPresets 1.0 EqPresets.qml
+SoundWave 1.0 SoundWave.qml
+SoundLevels 1.0 SoundLevels.qml
 MusicPanel 1.0 MusicPanel.qml
 PicturePicker 1.0 PicturePicker.qml
 ComputerSection 1.0 ComputerSection.qml
@@ -98,3 +100,4 @@ WallpaperSection 1.0 WallpaperSection.qml
 RecordOverlay 1.0 RecordOverlay.qml
 RecordCard 1.0 RecordCard.qml
 SoundLevel 1.0 SoundLevel.qml
+singleton CapsLock 1.0 CapsLock.qml

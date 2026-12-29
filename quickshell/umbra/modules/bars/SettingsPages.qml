@@ -154,7 +154,7 @@ QtObject {
         { head: "Alerts", name: "Volume pop-up", icon: "volume_up", blurb: "Also for brightness, microphone and Caps Lock", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "volume_up", label: "Show a pop-up", path: "bars.osd.enable", def: true },
-                { t: "choice", art: "pill", icon: "vertical_align_bottom", label: "Where", path: "bars.osd.position", opts: ["bottom", "top"], def: "bottom" },
+                { t: "choice", art: "pill", icon: "vertical_align_bottom", label: "Where", path: "bars.osd.position", opts: ["bottom", "top", "side"], def: "bottom" },
                 { t: "step", icon: "timer", label: "Pop-up stays for", path: "bars.osd.timeout", min: 800, max: 4000, by: 100, def: 1500, unit: " ms" } ] } ] },
         { head: "Alerts", name: "Sounds", icon: "music_note", blurb: "", groups: [
             { title: "", rows: [
