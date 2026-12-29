@@ -1,9 +1,10 @@
 import QtQuick
 import qs.modules.bars
 
-// What the power menu plays once a tile has fired and before its command goes out: the dark closes in from every side
-// around the tile, pulls to the middle, and leaves Umbra's eclipse with one line under it. The shutdown screen (plymouth)
-// starts with the same ring in the same place, so the light never leaves the screen.
+// What the power menu plays once a button has fired and before its command goes out. Every button has its own way to go
+// (shaders/exit.frag): two doors for logging out, eyes falling shut and a moon for sleep, a hand of light sweeping round
+// for a restart, an old screen going off for shutting down. All but sleep end with Umbra's ring, because the shutdown
+// screen (plymouth) and the login screen start with the same one in the same place, so the light never leaves the screen.
 // Everything is a function of one clock, `t` in milliseconds, so a frame is the same whether it is played or sought to.
 // fire() is the moment the command should go out, finished() the moment the window can go; between them the last frame is
 // held, in case the command is refused and the desktop has to come back. Lock never uses it.
@@ -12,14 +13,11 @@ Item {
 
     property string kind: "off"                                      // logout, sleep, restart, off
     property color tone: BarStyle.accent
-    property real faceX: 0
-    property real faceY: 0
-    property real faceW: 160
-    property real faceH: 180
-    readonly property string words: ({ logout: "See you soon", sleep: "Good night", restart: "Back in a second" })[kind] ?? "See you soon"
+    readonly property string words: ({ logout: "See you soon", sleep: "Good night", restart: "Back in a second" })[kind] ?? "Goodbye"
     readonly property real ring: 96                                  // radius of the ring; plymouth/umbra uses the same
 
-    readonly property real closeMs: 620
+    readonly property real closeMs: ({ logout: 560, sleep: 720, restart: 640 })[kind] ?? 360
+    readonly property real afterMs: ({ logout: 260, sleep: 520, restart: 260 })[kind] ?? 340
     readonly property real fireAt: 900
     property real holdMs: kind === "sleep" ? 1900 : kind === "logout" ? 2600 : 4500
     readonly property real wakeMs: 320
@@ -27,7 +25,7 @@ Item {
 
     property real t: -1                                              // -1 while idle
     readonly property bool running: t >= 0 && t < totalMs
-    readonly property bool covered: t >= closeMs + 240 && wake === 0 // all black: what is under it can stop drawing
+    readonly property bool covered: t >= closeMs + 60 && wake === 0 // all black: what is under it can stop drawing
     property bool sent: false
     property bool done: false
     signal fire()
@@ -35,16 +33,19 @@ Item {
 
     function c01(x: real): real { return Math.max(0, Math.min(1, x)) }
     function smooth(x: real): real { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
-    readonly property real close: smooth(c01(t / closeMs))
-    readonly property real moon: smooth(c01((t - closeMs + 120) / 340))          // the moon slides over what is left
-    readonly property real say: c01((t - closeMs - 60) / 300)
+    function inOut(x: real): real { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2 }
+    function eyes(x: real): real {                                   // they fall half shut, open a little, and then for good
+        return x < 0.35 ? 0.62 * inOut(x / 0.35) : x < 0.55 ? 0.62 - 0.2 * inOut((x - 0.35) / 0.2) : 0.42 + 0.58 * inOut((x - 0.55) / 0.45)
+    }
+    readonly property real close: { const x = c01(t / closeMs); return kind === "sleep" ? eyes(x) : kind === "off" ? x * x * x : kind === "logout" ? smooth(x) : inOut(x) }
+    readonly property real after: { const x = c01((t - closeMs) / afterMs); return kind === "sleep" ? 1 - Math.pow(1 - x, 3) : inOut(x) }
+    readonly property real moon: kind === "restart" ? after : kind !== "sleep" ? smooth(c01((t - closeMs - afterMs + 60) / 420)) : 0      // Umbra's ring
+    readonly property real say: c01((t - closeMs - afterMs + 80) / 300)
     readonly property real wake: c01((t - fireAt - holdMs) / wakeMs)
-    readonly property real reach: Math.sqrt(width * width + height * height)
 
-    function begin(kind: string, tone: color, x: real, y: real, w: real, h: real): void {
+    function begin(kind: string, tone: color): void {
         clock.stop()
         root.kind = kind; root.tone = tone
-        root.faceX = x; root.faceY = y; root.faceW = w; root.faceH = h
         root.sent = false; root.done = false
         clock.from = 0; clock.to = root.totalMs; clock.duration = root.totalMs
         root.t = 0
@@ -82,29 +83,21 @@ Item {
         onTriggered: { const now = Date.now(); if (now - last > 1500) root.wakeNow(); last = now }
     }
 
-    // the dark with a round hole in it, from past the corners down to the ring
-    Rectangle {
-        id: dark
-        readonly property real hole: root.reach + (root.ring - root.reach) * root.close
-        readonly property real cx: root.faceX + root.faceW / 2 + (root.width / 2 - root.faceX - root.faceW / 2) * root.close
-        readonly property real cy: root.faceY + root.faceH / 2 + (root.height / 2 - root.faceY - root.faceH / 2) * root.close
-        width: 2 * (hole + root.reach); height: width; radius: width / 2
-        x: cx - width / 2; y: cy - height / 2
-        color: "transparent"; border.width: root.reach + 1; border.color: "#000000"; antialiasing: true
+    ShaderEffect {
+        anchors.fill: parent; visible: root.running; blending: true
+        readonly property real kind: Math.max(0, ["logout", "sleep", "restart", "off"].indexOf(root.kind))
+        readonly property real a: root.close
+        readonly property real b: root.after
+        readonly property real time: root.t / 1000
+        readonly property size size: Qt.size(width, height)
+        readonly property color tone: root.tone
+        fragmentShader: Qt.resolvedUrl("shaders/exit.frag.qsb")
     }
-    // light on its edge as it comes in
-    Rectangle {
-        visible: root.t >= 0 && root.moon < 1
-        width: 2 * dark.hole; height: width; radius: width / 2
-        x: dark.cx - dark.hole; y: dark.cy - dark.hole
-        color: Qt.alpha(root.tone, 0.35 * root.close * (1 - root.moon)); border.width: 3; border.color: Qt.lighter(root.tone, 1.35)
-        opacity: Math.min(1, root.close * 3) * (1 - root.moon); antialiasing: true
-    }
-    Item {
-        x: Math.round(root.width / 2 - root.ring); y: Math.round(root.height / 2 - root.ring); width: 2 * root.ring; height: width
-        visible: root.moon > 0
-        Rectangle { width: parent.width; height: width; radius: width / 2; x: (1 - root.moon) * width * 0.9; y: (root.moon - 1) * width * 0.25; color: "#000000"; opacity: Math.min(1, root.moon * 2) }
-        Eclipse { anchors.centerIn: parent; width: root.ring / 0.4; light: root.tone; opacity: root.moon; alive: root.running; dark: "#000000" }
+    Eclipse {
+        anchors.centerIn: parent; width: root.ring / 0.4; light: root.tone; alive: root.running; dark: "#000000"
+        visible: root.moon > 0; opacity: root.moon; scale: root.kind === "off" ? 0.2 + 0.8 * root.moon : 1
+        // after the doors it opens out of the line of light that was left between them
+        transform: Scale { origin.x: root.ring * 1.25; xScale: root.kind === "logout" ? Math.max(0.02, root.moon) : 1 }
     }
     BarText {
         x: Math.round((root.width - width) / 2); y: Math.round(root.height / 2 + root.ring + 64 + 8 * (1 - root.say))

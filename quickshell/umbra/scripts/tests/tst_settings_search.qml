@@ -7,7 +7,7 @@ Item {
         { name: "Bar", groups: [{ title: "Look", rows: [
             { t: "choice", label: "Bar style", hint: "Pills or strip", opts: [{ v: "a", l: "Floating" }] },
             { t: "step", label: "Bar height" }] }] },
-        { name: "Controls", groups: [{ title: "Keys", rows: [{ t: "binds", label: "Keyboard shortcuts" }] }] },
+        { name: "Shortcuts", groups: [{ title: "Keys", rows: [{ t: "binds", label: "Keyboard shortcuts" }] }] },
         { name: "Overview", groups: [{ title: "", rows: [{ t: "overview", label: "x" }] }] }
     ]
     TestCase {

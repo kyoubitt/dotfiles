@@ -182,8 +182,7 @@ Scope {
                             lockWait.start()
                             return
                         }
-                        const f = capAt(i).face, p = f.mapToItem(fx, 0, 0), q = f.mapToItem(fx, f.width, f.height)
-                        fx.begin(a.id, BarStyle.accent, p.x, p.y, q.x - p.x, q.y - p.y)
+                        fx.begin(a.id, BarStyle.accent)
                         exitGuard.restart()
                     }
                     function send(): void {
