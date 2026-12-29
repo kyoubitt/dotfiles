@@ -118,7 +118,7 @@ binds {
     Mod+End { focus-column-last; }
 
     // Workspace Management
-    Mod+Escape hotkey-overlay-title="Open Overview" repeat=false { toggle-overview; }
+    Mod+Escape hotkey-overlay-title="All workspaces" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/switcher-key.sh overview"; }
     Mod+WheelScrollDown cooldown-ms=100 { focus-workspace-down; }
     Mod+WheelScrollUp cooldown-ms=100 { focus-workspace-up; }
     Mod+Shift+WheelScrollDown cooldown-ms=100 { move-column-to-workspace-down; }

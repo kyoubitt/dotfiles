@@ -28,7 +28,8 @@ EOF
 shell_pid() {
   local pid
   for pid in $(pgrep -u "$(id -u)" -f '^(/usr/bin/)?(qs|quickshell) (.* )?-c (umbra|carthic|zerd)( |$)'); do
-    if [[ -z "${WAYLAND_DISPLAY:-}" ]] || tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; then
+    # the display's name alone is not enough: a second session can use the same one in a folder of its own
+    if [[ -z "${WAYLAND_DISPLAY:-}" ]] || [[ "$(tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -cxF -e "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" -e "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}")" == 2 ]]; then
       echo "$pid"
       return 0
     fi

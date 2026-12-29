@@ -112,16 +112,17 @@ Scope {
     Timer { id: idle; interval: 1800; onTriggered: root.commit() }
 
     // The Alt+Tab keys arrive through a FIFO (scripts/switcher-key.sh): a few milliseconds, where a
-    // `qs ipc` call takes close to a tenth of a second. `exec cat` ends when a writer closes, then listens again.
+    // `qs ipc` call takes close to a tenth of a second. `cat` ends when a writer closes, then listens again; it goes when the shell goes.
     Process {
         id: keyPipe
         running: true
-        command: ["sh", "-c", "f=\"$XDG_RUNTIME_DIR/umbra-switcher\"; pkill -f \"^cat $f\\$\" 2>/dev/null; [ -p \"$f\" ] || { rm -f \"$f\"; mkfifo -m 600 \"$f\"; }; exec cat \"$f\""]
+        command: ["sh", "-c", "f=\"$XDG_RUNTIME_DIR/umbra-switcher\"; pkill -f \"^cat $f\\$\" 2>/dev/null; [ -p \"$f\" ] || { rm -f \"$f\"; mkfifo -m 600 \"$f\"; }; exec setpriv --pdeathsig TERM cat \"$f\""]
         stdout: SplitParser {
             onRead: line => {
                 const c = line.trim()
                 if (c === "next") root.show(1)
                 else if (c === "prev") root.show(-1)
+                else if (c === "overview") BarState.overview()
                 else if (c === "toggle") { if (root.open) root.cancel(); else root.begin(true, 1) }
             }
         }
