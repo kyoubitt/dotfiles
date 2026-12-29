@@ -27,7 +27,7 @@ Item {
         width: 104; height: 62
         radius: 12
         color: tile.screenColor
-        border.width: tile.selected ? 2 : 1
+        border.width: tile.selected ? 2 : 0
         border.color: tile.selected ? BarStyle.accent : BarStyle.border
         clip: true
         Behavior on border.color { ColorAnimation { duration: BarStyle.motionFast } }

@@ -461,8 +461,9 @@ window-rule {
     // The shell's settings window (modules/bars/SettingsWindow.qml).
     match title="^umbra-settings$"
     open-floating true
-    default-column-width { fixed 940; }
-    default-window-height { fixed 640; }
+    // It asks for its own size: at most nine tenths of the screen.
+    default-column-width {}
+    default-window-height {}
 }
 
 window-rule {

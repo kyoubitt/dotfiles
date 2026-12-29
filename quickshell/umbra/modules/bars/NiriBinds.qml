@@ -19,13 +19,17 @@ Singleton {
         rebindProc.command = ["python3", "-I", root.script, "rebind", oldKey, newKey.trim()]
         rebindProc.running = true
     }
+    readonly property var plain: ({ volume_mute: "Sound off and on", mic_mute: "Microphone off and on", next_track: "Next song", prev_track: "Previous song", play_pause: "Play and pause", volume_up: "Volume up", volume_down: "Volume down", brightness_up: "Brighter screen", brightness_down: "Darker screen" })
+    // The keys as they are written on a keyboard.
+    function keysOf(key: string): var { return key.split("+").map(k => k === "Mod" ? "Super" : k.replace(/^XF86(Audio|Mon)?/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ")) }
     // A readable name for a shortcut: its own title, else what the command does.
     function nameOf(b: var): string {
         if (b.title) return b.title
         const a = b.action
         const m = a.match(/^spawn(?:-sh)?\s+"(.*)"$/)
         if (m) {
-            const c = m[1].replace(/^qs -c umbra ipc call\s+/, "").replace(/.*\//, "").trim()
+            // a script goes by what it is asked to do ("media-control.sh volume_up"), or by its own name
+            const s = m[1].replace(/^qs -c umbra ipc call\s+/, "").replace(/.*\//, "").trim(), c = plain[s.split(/\s+/).pop()] ?? s.replace(/^\S+\.sh\s+/, "").replace(/\.sh$/, "").replace(/[_-]/g, " ")
             return c.charAt(0).toUpperCase() + c.slice(1)
         }
         const t = a.replace(/-/g, " ")

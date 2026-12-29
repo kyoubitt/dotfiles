@@ -77,8 +77,10 @@ Scope {
         component: FloatingWindow {
             id: win
             title: "umbra-settings"
-            implicitWidth: 940
-            implicitHeight: 640
+            // at most nine tenths of the screen; niri leaves the size to us
+            implicitWidth: Math.min(1240, Math.round((screen?.width ?? 1920) * 0.9))
+            implicitHeight: Math.min(820, Math.round((screen?.height ?? 1080) * 0.9))
+            minimumSize: Qt.size(720, 480)
             color: Qt.alpha(BarStyle.surface, Math.max(0.84, BarStyle.glassTint))
             visible: true
             onVisibleChanged: if (!visible) root.open = false
@@ -90,6 +92,16 @@ Scope {
                 objectName: "settingsView"
                 anchors.fill: parent
                 focus: true
+
+                // niri grows the window from the middle; in it the sidebar comes first, then the page
+                property real first: 0
+                property real second: 0
+                Component.onCompleted: { cameIn.start(); if (root.wanted !== "") goWanted() }
+                SequentialAnimation {
+                    id: cameIn
+                    NumberAnimation { target: view; property: "first"; to: 1; duration: BarStyle.ms(110); easing.type: Easing.OutCubic }
+                    NumberAnimation { target: view; property: "second"; to: 1; duration: BarStyle.ms(120); easing.type: Easing.OutCubic }
+                }
 
                 property string query: ""
                 property string highlightId: ""
@@ -127,7 +139,6 @@ Scope {
                 }
                 function goWanted(): void { const id = root.wanted, at = /^p(\d+)g/.exec(id); root.wanted = ""; if (at) jump({ id: id, page: Number(at[1]) }) }
                 Connections { target: root; function onRowWanted() { view.goWanted() } }
-                Component.onCompleted: if (root.wanted !== "") goWanted()
                 Timer {
                     id: jumpTimer
                     interval: 50
@@ -185,33 +196,32 @@ Scope {
                 // ---- Sidebar
                 Rectangle {
                     id: nav
-                    // a pane of its own
-                    x: 10; y: 10
-                    width: 236; height: parent.height - 20; radius: BarStyle.radiusLarge
-                    color: BarStyle.card
+                    x: 12 - 18 * (1 - view.first); y: 8; opacity: view.first
+                    width: Math.min(272, Math.round(view.width * 0.27)); height: parent.height - 16
+                    color: "transparent"
                     // every icon stands on the first line, every word starts on the second
                     readonly property int iconLine: 35
                     readonly property int textLine: 64
 
                     Item {
                         id: who
-                        y: 16; width: parent.width; height: 38
-                        LockAvatar { x: nav.iconLine - 19; size: 38 }
+                        y: 14; width: parent.width; height: 42
+                        LockAvatar { x: nav.iconLine - 21; size: 42 }
                         Column {
                             x: nav.textLine; anchors.verticalCenter: parent.verticalCenter
-                            BarText { text: Config.options?.account?.name || SystemInfo.displayName; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
-                            BarText { text: Profiles.active !== "" ? Profiles.active : "Settings"; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
+                            BarText { text: Config.options?.account?.name || SystemInfo.displayName; font.pixelSize: BarStyle.px(16); font.weight: Font.DemiBold }
+                            BarText { text: Profiles.active !== "" ? Profiles.active : "Settings"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext }
                         }
                     }
                     Rectangle {
                         id: searchBox
-                        x: 12; y: 68; width: nav.width - 24; height: 34; radius: 17
-                        color: BarStyle.card; border.width: 1; border.color: searchIn.activeFocus ? BarStyle.accent : BarStyle.edge
+                        x: 12; y: 72; width: nav.width - 24; height: 40; radius: Math.min(BarStyle.radiusMedium, 16)
+                        color: searchIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
                         BarIcon { x: nav.iconLine - parent.x - 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
                         TextInput {
                             id: searchIn
                             x: nav.textLine - parent.x; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter
-                            color: BarStyle.text; font.pixelSize: BarStyle.fontSize; font.family: Appearance.font.family.expressive; clip: true
+                            color: BarStyle.text; font.pixelSize: BarStyle.px(15); font.family: Appearance.font.family.expressive; clip: true
                             renderType: Text.NativeRendering
                             onTextChanged: view.query = text
                             Keys.onEscapePressed: { if (text.length > 0) text = ""; else root.open = false }
@@ -220,7 +230,7 @@ Scope {
                             Keys.onReturnPressed: if (view.results.length > 0) view.jump(view.results[view.picked])
                             Keys.onEnterPressed: if (view.results.length > 0) view.jump(view.results[view.picked])
                         }
-                        BarText { x: nav.textLine - parent.x; anchors.verticalCenter: parent.verticalCenter; visible: searchIn.text.length === 0; text: "Search settings"; color: BarStyle.subtext }
+                        BarText { x: nav.textLine - parent.x; anchors.verticalCenter: parent.verticalCenter; visible: searchIn.text.length === 0; text: "Search settings"; font.pixelSize: BarStyle.px(15); color: BarStyle.subtext }
                     }
 
                     // headings with their pages under them; only the open heading shows its pages
@@ -234,7 +244,7 @@ Scope {
                         return out
                     }
                     function shown(i: int): bool { return !entries[i].sub || entries[i].head === root.heading }
-                    readonly property var tops: { const m = []; let y = 0; entries.forEach((e, i) => { m.push(y); if (shown(i)) y += e.sub ? 36 : 46 }); m.push(y); return m }
+                    readonly property var tops: { const m = []; let y = 0; entries.forEach((e, i) => { m.push(y); if (shown(i)) y += e.sub ? 40 : 50 }); m.push(y); return m }
                     // where the page that is open sits: its own line, or its heading while that is folded
                     readonly property int here: { const i = entries.findIndex(e => e.page === root.page); return shown(i) ? i : entries.findIndex(e => !e.sub && e.head === entries[i].head) }
                     property int cursor: -1                 // the line the keyboard is on; -1 while the mouse is used
@@ -267,10 +277,10 @@ Scope {
                     }
                     Flickable {
                         id: navFlick
-                        function follow(): void { const t = nav.tops[nav.here]; if (t < contentY) contentY = Math.max(0, t - 46); else if (t + 46 > contentY + height) contentY = Math.max(0, Math.min(contentHeight - height, t + 60 - height)) }
+                        function follow(): void { const t = nav.tops[nav.here]; if (t < contentY) contentY = Math.max(0, t - 50); else if (t + 50 > contentY + height) contentY = Math.max(0, Math.min(contentHeight - height, t + 64 - height)) }
                         Connections { target: root; function onPageChanged() { Qt.callLater(navFlick.follow) } }
                         Behavior on contentY { enabled: !navFlick.moving; NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
-                        x: 0; y: 112; width: nav.width; height: nav.height - 118
+                        x: 0; y: 124; width: nav.width; height: nav.height - 128
                         contentHeight: navBody.height + 6
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -282,7 +292,7 @@ Scope {
                             Rectangle {
                                 id: mark
                                 readonly property real goal: nav.tops[nav.here]
-                                readonly property real tall: nav.entries[nav.here].sub ? 34 : 42
+                                readonly property real tall: nav.entries[nav.here].sub ? 38 : 46
                                 property bool down: true
                                 property real a: 0
                                 property real b: 40
@@ -305,16 +315,16 @@ Scope {
                                     readonly property bool folds: modelData.page < 0
                                     readonly property bool there: nav.shown(index)
                                     readonly property bool on: nav.here === index
-                                    y: nav.tops[index]; width: navBody.width; height: sub ? 34 : 42
+                                    y: nav.tops[index]; width: navBody.width; height: sub ? 38 : 46
                                     opacity: there ? 1 : 0; visible: opacity > 0; enabled: there
                                     Behavior on y { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
                                     Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
                                     Rectangle { visible: !ent.on && (navHover.hovered || nav.cursor === ent.index); anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: BarStyle.hoverFill; z: -1 }
                                     Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.inkOnAccent : BarStyle.accent }
                                     // the line the pages of a heading hang from
-                                    Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 36; color: BarStyle.cardHigh }
+                                    Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 40; color: BarStyle.cardHigh }
                                     BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.inkOnAccent : BarStyle.subtext }
-                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 14 : 15); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.inkOnAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 15 : 16); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.inkOnAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
                                     BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.inkOnAccent : BarStyle.faint
                                         rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
                                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
@@ -328,7 +338,7 @@ Scope {
                 // ---- Pages: each is built the first time it is shown and then kept, so switching is instant
                 Item {
                     id: host
-                    x: nav.x + nav.width; width: parent.width - x; height: parent.height - footer.height
+                    x: nav.x + nav.width; y: head.height; width: parent.width - x; height: parent.height - y; opacity: view.second
                     clip: true
                     // a page comes in from the side you moved towards
                     property int was: root.page
@@ -343,7 +353,7 @@ Scope {
                             property bool seen: root.page === index
                             onSeenChanged: if (seen) active = true
                             width: host.width; height: host.height
-                            y: host.slide; opacity: 1 - Math.min(1, Math.abs(host.slide) / 34)
+                            y: host.slide + 14 * (1 - view.second); opacity: 1 - Math.min(1, Math.abs(host.slide) / 34)
                             active: false
                             visible: root.page === index
                             Component.onCompleted: if (seen) active = true
@@ -358,19 +368,14 @@ Scope {
                             readonly property var pg: root.pages[pageIndex]
                             readonly property var home: view
                             anchors.fill: parent
-                            contentHeight: body.height + 80
+                            contentHeight: body.height + 44
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
                             Component.onCompleted: view.flicks[pageIndex] = flick
 
                             Column {
                                 id: body
-                                x: 24; y: flick.pg.name === "Home" ? 10 : 14; width: flick.width - 48; spacing: 24
-                                Column {
-                                    visible: flick.pg.name !== "Home"; leftPadding: 4; topPadding: 4
-                                    BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(30); font.weight: Font.Bold }
-                                    BarText { text: flick.pg.blurb || flick.pg.head; color: BarStyle.subtext }
-                                }
+                                x: Math.round((flick.width - width) / 2); y: 14; width: Math.min(head.most, flick.width - 48); spacing: 26
                                 Repeater {
                                     model: flick.pg.groups.map((g, i) => ({ g: g, i: i }))
                                     delegate: SettingsCard {
@@ -389,39 +394,53 @@ Scope {
                     }
                 }
 
-                // ---- Footer, pinned: Reset page (asks first)
-                Rectangle {
-                    id: footer
-                    x: nav.x + nav.width; y: parent.height - height; width: parent.width - x; height: 50
-                    color: "transparent"
+                // ---- Head: the name of the page stays, what is under it goes out below
+                Item {
+                    id: head
+                    readonly property int most: 860                 // no page is wider than this
+                    readonly property var pg: root.pages[root.page]
+                    readonly property bool named: pg.name !== "Home"
+                    readonly property real gone: view.flicks[root.page]?.contentY ?? 0
                     property bool confirm: false
                     readonly property bool canReset: view.resettable.length > 0
-                    Connections { target: root; function onPageChanged() { footer.confirm = false } }
-                    Timer { interval: 4000; running: footer.confirm; onTriggered: footer.confirm = false }
-                    BarText { visible: footer.confirm; x: 32; anchors.verticalCenter: parent.verticalCenter
-                        text: "Put everything on this page back to its default?"; color: BarStyle.text }
-                    Row {
-                        anchors { right: parent.right; rightMargin: 32; verticalCenter: parent.verticalCenter }
-                        spacing: 8
-                        BarButton {
-                            id: cancelBtn
-                            visible: footer.confirm
-                            tone: "outlined"; width: 76; height: 34; radius: BarStyle.radiusSmall
-                            onTapped: footer.confirm = false
-                            BarText { anchors.centerIn: parent; text: "Cancel"; font.pixelSize: BarStyle.px(12); color: cancelBtn.ink }
+                    x: nav.x + nav.width; width: parent.width - x; height: named ? 92 : 0
+                    visible: named; opacity: view.second
+                    Connections { target: root; function onPageChanged() { head.confirm = false } }
+                    Timer { interval: 4000; running: head.confirm; onTriggered: head.confirm = false }
+                    Item {
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom } width: Math.min(head.most, parent.width - 48)
+                        Column {
+                            x: 4; y: 18; width: parent.width - buttons.width - 20
+                            BarText { width: parent.width; elide: Text.ElideRight; text: head.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(32); font.weight: Font.Bold }
+                            BarText { width: parent.width; elide: Text.ElideRight; text: head.confirm ? "Put everything on this page back to how it came?" : head.pg.blurb || (head.pg.head !== head.pg.name ? head.pg.head : "Messages, pop-ups and sounds"); font.pixelSize: BarStyle.px(15); color: head.confirm ? BarStyle.text : BarStyle.subtext }
                         }
-                        BarButton {
-                            id: resetBtn
-                            visible: footer.canReset
-                            tone: footer.confirm ? "filled" : "outlined"; width: footer.confirm ? 76 : 110; height: 34; radius: BarStyle.radiusSmall
-                            onTapped: { if (footer.confirm) { view.resetPage(); footer.confirm = false } else footer.confirm = true }
-                            Row {
-                                anchors.centerIn: parent; spacing: 6
-                                BarIcon { anchors.verticalCenter: parent.verticalCenter; visible: !footer.confirm; name: "restart_alt"; size: 16; color: resetBtn.ink }
-                                BarText { anchors.verticalCenter: parent.verticalCenter; text: footer.confirm ? "Reset" : "Reset page"; font.pixelSize: BarStyle.px(12); font.weight: Font.Medium; color: resetBtn.ink }
+                        Row {
+                            id: buttons
+                            anchors { right: parent.right; rightMargin: 4 } y: 24; spacing: 8
+                            BarButton {
+                                id: cancelBtn
+                                visible: head.confirm
+                                tone: "tonal"; width: 86; height: 36; radius: BarStyle.radiusMedium
+                                onTapped: head.confirm = false
+                                BarText { anchors.centerIn: parent; text: "Cancel"; font.pixelSize: BarStyle.px(14); color: cancelBtn.ink }
+                            }
+                            BarButton {
+                                id: resetBtn
+                                visible: head.canReset
+                                tone: head.confirm ? "filled" : "tonal"; width: head.confirm ? 86 : 128; height: 36; radius: BarStyle.radiusMedium
+                                onTapped: { if (head.confirm) { view.resetPage(); head.confirm = false } else head.confirm = true }
+                                Row {
+                                    anchors.centerIn: parent; spacing: 6
+                                    BarIcon { anchors.verticalCenter: parent.verticalCenter; visible: !head.confirm; name: "restart_alt"; size: 18; color: resetBtn.ink }
+                                    BarText { anchors.verticalCenter: parent.verticalCenter; text: head.confirm ? "Reset" : "Reset page"; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium; color: resetBtn.ink }
+                                }
                             }
                         }
                     }
+                }
+                Rectangle {
+                    visible: head.named; x: head.x; y: head.height; width: head.width; height: 26; opacity: Math.max(0, Math.min(1, head.gone / 26)) * view.second
+                    gradient: Gradient { GradientStop { position: 0; color: BarStyle.surface } GradientStop { position: 1; color: Qt.alpha(BarStyle.surface, 0) } }
                 }
 
                 Loader {
@@ -433,7 +452,7 @@ Scope {
 
                 // ---- Search results, over the page
                 Rectangle {
-                    x: nav.x + nav.width; width: parent.width - x; height: parent.height - footer.height
+                    x: nav.x + nav.width; width: parent.width - x; height: parent.height
                     visible: view.searching; radius: BarStyle.radiusLarge
                     color: BarStyle.surface
                     BarText {
@@ -441,7 +460,7 @@ Scope {
                         x: 32; y: 40; text: "Nothing matches \"" + view.query.trim() + "\""; color: BarStyle.subtext
                     }
                     Flickable {
-                        anchors { fill: parent; margins: 20 }
+                        anchors { top: parent.top; bottom: parent.bottom; margins: 20; horizontalCenter: parent.horizontalCenter } width: Math.min(head.most, parent.width - 48)
                         contentHeight: resCol.height
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -464,7 +483,7 @@ Scope {
                                     }
                                     Column {
                                         x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 76; spacing: 1
-                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(res.sel ? BarStyle.inkOnAccent : BarStyle.accent)); font.weight: Font.DemiBold; color: res.sel ? BarStyle.inkOnAccentContainer : BarStyle.text }
+                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(res.sel ? BarStyle.inkOnAccent : BarStyle.accent)); font.weight: Font.DemiBold; color: res.sel ? BarStyle.inkOnAccent : BarStyle.text }
                                         BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: res.sel ? BarStyle.inkOnAccent : BarStyle.subtext
                                             text: res.modelData.pageName + (res.modelData.group ? "  ›  " + res.modelData.group : "") }
                                     }

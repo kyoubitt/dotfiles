@@ -29,13 +29,14 @@ SettingsRow {
     readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
+    carded: !["overview", "changed"].includes(spec.t)
     highlightId: view.highlightId
-    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser", "screentime"].includes(spec.t) ? "" : spec.label
+    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser", "screentime"].includes(spec.t) ? "" : spec.t === "wallpaper" ? pictureName(WallpaperState.current) : spec.label
+    function pictureName(path: string): string { const n = path.replace(/.*\//, "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "); return n.charAt(0).toUpperCase() + n.slice(1) }
     icon: spec.t === "overview" || spec.t === "user" ? "" : (spec.icon ?? "")
     hint: spec.t === "overview" ? "" : (spec.hint ?? "")
     stacked: block || !!spec.art || !!spec.wrap || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
     clickable: spec.t === "toggle"
-    divider: index < count - 1
     onTapped: Config.setNestedValue(spec.path, !value)
     readonly property real inner: width - 32
     picked: view?.focusId === rowId
@@ -102,7 +103,7 @@ SettingsRow {
                 HoverHandler { id: oneHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: row.view.jump(one.modelData) }
                 BarText { anchors.verticalCenter: parent.verticalCenter; text: one.modelData.label }
-                BarText { anchors { right: back.left; rightMargin: 10; verticalCenter: parent.verticalCenter } text: one.modelData.where; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+                BarText { anchors { right: back.left; rightMargin: 10; verticalCenter: parent.verticalCenter } text: one.modelData.where; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
                 PanelButton { id: back; anchors { right: parent.right; verticalCenter: parent.verticalCenter } tone: "plain"; size: 28; iconSize: 16; icon: "undo"; tip: "Put it back"; onTapped: Config.setNestedValue(one.modelData.spec.path, one.modelData.spec.def) }
             }
         }
@@ -195,7 +196,7 @@ SettingsRow {
                     tone: "filled"
                     width: abText.implicitWidth + 30; height: 34; radius: BarStyle.radiusSmall
                     onTapped: Quickshell.execDetached(ab.modelData.cmd)
-                    BarText { id: abText; anchors.centerIn: parent; text: ab.modelData.text; font.pixelSize: BarStyle.px(12); font.weight: Font.Medium; color: ab.ink }
+                    BarText { id: abText; anchors.centerIn: parent; text: ab.modelData.text; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium; color: ab.ink }
                 }
             }
         }
@@ -213,23 +214,41 @@ SettingsRow {
     // ---- the wallpaper in use, with its buttons
     Component {
         id: wallpaperC
-        Row {
-            spacing: 16
+        Column {
+            spacing: 14
             ClippingRectangle {
-                width: 176; height: 99; radius: BarStyle.radiusSmall; color: BarStyle.surface
-                Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 352 }
+                width: row.inner; height: Math.round(width * 0.44); radius: BarStyle.radiusMedium; color: BarStyle.surface
+                Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1000 }
             }
             Row {
-                anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                spacing: 8
                 Repeater {
                     model: row.spec.acts
                     delegate: BarButton {
                         id: wb
                         required property var modelData
                         tone: "filled"
-                        width: wbText.implicitWidth + 30; height: 34; radius: BarStyle.radiusSmall
+                        width: wbText.implicitWidth + 36; height: 38; radius: BarStyle.radiusMedium
                         onTapped: Quickshell.execDetached(wb.modelData.cmd)
-                        BarText { id: wbText; anchors.centerIn: parent; text: wb.modelData.text; font.pixelSize: BarStyle.px(12); font.weight: Font.Medium; color: wb.ink }
+                        BarText { id: wbText; anchors.centerIn: parent; text: wb.modelData.text; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium; color: wb.ink }
+                    }
+                }
+            }
+            // the ones before it, one press away
+            BarText { visible: earlier.list.length > 0; text: "Used before"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
+            Row {
+                id: earlier
+                readonly property var list: WallpaperState.history.filter(p => p !== WallpaperState.current).slice(0, 5)
+                spacing: 10
+                Repeater {
+                    model: earlier.list
+                    delegate: ClippingRectangle {
+                        id: old
+                        required property string modelData
+                        width: Math.floor((row.inner - 40) / 5); height: Math.round(width * 0.6); radius: BarStyle.radiusSmall; color: BarStyle.cardHigh
+                        Image { anchors.fill: parent; source: WallpaperState.thumbUrl(old.modelData) || "file://" + old.modelData; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 320; scale: oldHov.hovered ? 1.05 : 1; Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } } }
+                        HoverHandler { id: oldHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: WallpaperState.apply(old.modelData, "", 0.5, 0.5) }
                     }
                 }
             }
@@ -244,7 +263,7 @@ SettingsRow {
             LockAvatar { x: 0; anchors.verticalCenter: parent.verticalCenter; size: 78 }
             Rectangle {
                 x: 100; y: 10; width: 280; height: 36; radius: BarStyle.radiusSmall
-                color: BarStyle.card; border.width: 1; border.color: nameIn.activeFocus ? BarStyle.accent : BarStyle.edge
+                color: nameIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
                 TextInput {
                     id: nameIn
                     x: 16; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter
@@ -264,7 +283,7 @@ SettingsRow {
                         tone: "outlined"
                         width: ubText.implicitWidth + 28; height: 30; radius: BarStyle.radiusSmall
                         onTapped: { if (ub.modelData.a === "pick") row.view.picking = true; else Config.setNestedValue("account.avatar", "") }
-                        BarText { id: ubText; anchors.centerIn: parent; text: ub.modelData.text; font.pixelSize: BarStyle.px(12); color: ub.ink }
+                        BarText { id: ubText; anchors.centerIn: parent; text: ub.modelData.text; font.pixelSize: BarStyle.px(14); color: ub.ink }
                     }
                 }
             }
@@ -284,8 +303,7 @@ SettingsRow {
                     required property var modelData
                     readonly property bool on: Profiles.active === modelData.name
                     width: profCol.width; height: 46; radius: BarStyle.radiusSmall
-                    color: on ? BarStyle.accentContainer : "transparent"
-                    border.width: 1; border.color: on ? BarStyle.accent : BarStyle.edge
+                    color: on ? BarStyle.accentContainer : BarStyle.card
                     Image {
                         x: 8; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32
                         source: WallpaperState.thumbUrl(prof.modelData.wallpaper)
@@ -299,7 +317,7 @@ SettingsRow {
                             id: applyBtn
                             tone: "filled"; width: 64; height: 30; radius: BarStyle.radiusSmall
                             onTapped: Profiles.apply(prof.modelData.name)
-                            BarText { anchors.centerIn: parent; text: prof.on ? "Active" : "Apply"; font.pixelSize: BarStyle.px(12); color: applyBtn.ink }
+                            BarText { anchors.centerIn: parent; text: prof.on ? "Active" : "Apply"; font.pixelSize: BarStyle.px(14); color: applyBtn.ink }
                         }
                         BarButton {
                             tone: "plain"; width: 30; height: 30; radius: BarStyle.radiusSmall
@@ -312,7 +330,7 @@ SettingsRow {
             Row {
                 spacing: 8
                 Rectangle {
-                    width: 240; height: 34; radius: BarStyle.radiusSmall; color: BarStyle.card; border.width: 1; border.color: profIn.activeFocus ? BarStyle.accent : BarStyle.edge
+                    width: 240; height: 34; radius: BarStyle.radiusSmall; color: profIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
                     TextInput {
                         id: profIn
                         x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
@@ -320,13 +338,13 @@ SettingsRow {
                         font.family: Appearance.font.family.expressive
                         onAccepted: { Profiles.capture(text); text = "" }
                     }
-                    BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: profIn.text.length === 0; text: "Name for the current set-up"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+                    BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: profIn.text.length === 0; text: "Name for the current set-up"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
                 }
                 BarButton {
                     id: saveBtn
                     tone: "filled"; width: 70; height: 34; radius: BarStyle.radiusSmall
                     onTapped: { Profiles.capture(profIn.text); profIn.text = "" }
-                    BarText { anchors.centerIn: parent; text: "Save"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: saveBtn.ink }
+                    BarText { anchors.centerIn: parent; text: "Save"; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold; color: saveBtn.ink }
                 }
             }
         }
@@ -347,7 +365,7 @@ SettingsRow {
                     readonly property bool on: (Config.options?.colours?.accent ?? "") === modelData.hex
                     width: 34; height: 34; radius: BarStyle.radiusSmall
                     color: modelData.hex === "" ? WallustTheme.wallAccent : modelData.hex
-                    border.width: on ? 3 : 1; border.color: on ? BarStyle.text : BarStyle.edge
+                    border.width: on ? 3 : 0; border.color: BarStyle.text
                     scale: swHov.hovered ? 1.1 : 1
                     Behavior on scale { NumberAnimation { duration: BarStyle.ms(90) } }
                     BarIcon { anchors.centerIn: parent; visible: sw.modelData.hex === ""; name: "wallpaper"; size: 16; color: "#000000"; opacity: 0.7 }
@@ -361,9 +379,9 @@ SettingsRow {
           Row {
             spacing: 16
             Rectangle { width: 92; height: 34; radius: BarStyle.radiusSmall; color: BarStyle.accent
-                BarText { anchors.centerIn: parent; text: "Button"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.inkOnAccent } }
+                BarText { anchors.centerIn: parent; text: "Button"; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold; color: BarStyle.inkOnAccent } }
             Rectangle { width: 92; height: 34; radius: BarStyle.radiusSmall; color: BarStyle.accentContainer
-                BarText { anchors.centerIn: parent; text: "Chip"; font.pixelSize: BarStyle.px(12); font.weight: Font.DemiBold; color: BarStyle.inkOnAccentContainer } }
+                BarText { anchors.centerIn: parent; text: "Chip"; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold; color: BarStyle.inkOnAccentContainer } }
             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 120; height: 8; radius: 4; color: BarStyle.cardHigh
                 Rectangle { width: 72; height: 8; radius: 4; color: BarStyle.accent } }
             BarSwitch { checked: true; enabled: false }
@@ -385,7 +403,7 @@ SettingsRow {
                         required property var modelData
                         height: 28; radius: BarStyle.radiusSmall; width: tagText.implicitWidth + 40
                         color: BarStyle.cardHigh
-                        BarText { id: tagText; x: 12; anchors.verticalCenter: parent.verticalCenter; text: String(tag.modelData); font.pixelSize: BarStyle.px(12) }
+                        BarText { id: tagText; x: 12; anchors.verticalCenter: parent.verticalCenter; text: String(tag.modelData); font.pixelSize: BarStyle.px(14) }
                         BarIcon { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } name: "close"; size: 14; color: BarStyle.subtext }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: Config.setNestedValue(row.spec.path, Config.getNestedValue(row.spec.path, []).filter(w => w !== tag.modelData)) }
@@ -393,7 +411,7 @@ SettingsRow {
                 }
             }
             Rectangle {
-                width: 240; height: 32; radius: BarStyle.radiusSmall; color: BarStyle.card; border.width: 1; border.color: addIn.activeFocus ? BarStyle.accent : BarStyle.edge
+                width: 240; height: 32; radius: BarStyle.radiusSmall; color: addIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
                 TextInput {
                     id: addIn
                     x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
@@ -401,7 +419,7 @@ SettingsRow {
                     font.family: Appearance.font.family.expressive
                     onAccepted: { const w = row.spec.keepCase ? text.trim() : text.trim().toLowerCase(); if (w.length > 0) Config.setNestedValue(row.spec.path, Config.getNestedValue(row.spec.path, []).concat([w])); text = "" }
                 }
-                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addIn.text.length === 0; text: row.spec.ghost ?? "Add a name, then Enter"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: addIn.text.length === 0; text: row.spec.ghost ?? "Add a name, then Enter"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
             }
         }
     }
@@ -411,7 +429,7 @@ SettingsRow {
         Row {
             spacing: 8
             Rectangle {
-                width: 220; height: 32; radius: BarStyle.radiusSmall; color: BarStyle.card; border.width: 1; border.color: cityIn.activeFocus ? BarStyle.accent : BarStyle.edge
+                width: 220; height: 32; radius: BarStyle.radiusSmall; color: cityIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
                 TextInput {
                     id: cityIn
                     x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
@@ -420,7 +438,7 @@ SettingsRow {
                     text: String(row.value ?? "")
                     onAccepted: { Config.setNestedValue(row.spec.path, text.trim()); focus = false }
                 }
-                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: cityIn.text.length === 0 && !cityIn.activeFocus; text: row.spec.ghost ?? "Network address"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+                BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: cityIn.text.length === 0 && !cityIn.activeFocus; text: row.spec.ghost ?? "Network address"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
             }
         }
     }
@@ -443,7 +461,7 @@ SettingsRow {
                         id: tileRow
                         anchors.centerIn: parent; spacing: 7
                         BarIcon { anchors.verticalCenter: parent.verticalCenter; name: tile.on ? "check" : tile.modelData.icon; size: 17; color: tile.inkSoft }
-                        BarText { anchors.verticalCenter: parent.verticalCenter; text: tile.modelData.title; font.pixelSize: BarStyle.px(12); font.weight: Font.Medium; color: tile.ink }
+                        BarText { anchors.verticalCenter: parent.verticalCenter; text: tile.modelData.title; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium; color: tile.ink }
                     }
                 }
             }
@@ -456,7 +474,7 @@ SettingsRow {
         Column {
             id: bindsCol
             width: row.inner; spacing: 2
-            BarText { visible: NiriBinds.message.length > 0; text: NiriBinds.message; color: NiriBinds.message === "Changed" ? BarStyle.accent : BarStyle.danger; font.pixelSize: BarStyle.px(12) }
+            BarText { visible: NiriBinds.message.length > 0; text: NiriBinds.message; color: NiriBinds.message === "Changed" ? BarStyle.accent : BarStyle.danger; font.pixelSize: BarStyle.px(14) }
             Repeater {
                 model: NiriBinds.list
                 delegate: Item {
@@ -464,10 +482,11 @@ SettingsRow {
                     required property var modelData
                     readonly property bool editing: app.rebinding === modelData.key
                     readonly property string rowId: "bind:" + modelData.key
-                    width: bindsCol.width; height: 44
+                    width: bindsCol.width; height: 48
                     Component.onCompleted: view.rows[rowId] = bind
                     Component.onDestruction: if (view.rows[rowId] === bind) delete view.rows[rowId]
                     BarHoverFill { anchors.fill: parent; hovered: bindHov.hovered || bind.editing }
+                    TapHandler { enabled: !bind.editing; onTapped: { NiriBinds.message = ""; app.rebinding = bind.modelData.key } }
                     Rectangle {
                         id: bflash
                         anchors.fill: parent; radius: BarStyle.radiusSmall; color: BarStyle.accent; opacity: 0
@@ -477,20 +496,20 @@ SettingsRow {
                             NumberAnimation { target: bflash; property: "opacity"; to: 0; duration: 700 } }
                     }
                     Connections { target: view; function onHighlightIdChanged() { if (view.highlightId === bind.rowId) bAnim.restart() } }
-                    HoverHandler { id: bindHov }
-                    BarText { x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 320; elide: Text.ElideRight; text: NiriBinds.nameOf(bind.modelData) }
+                    HoverHandler { id: bindHov; cursorShape: Qt.PointingHandCursor }
+                    BarText { x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 320; elide: Text.ElideRight; text: NiriBinds.nameOf(bind.modelData); font.pixelSize: BarStyle.px(15) }
                     Row {
                         visible: !bind.editing
-                        anchors { right: changeBtn.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        anchors { right: changeBtn.visible ? changeBtn.left : parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                         spacing: 4
                         Repeater {
-                            model: bind.modelData.key.split("+")
+                            model: NiriBinds.keysOf(bind.modelData.key)
                             delegate: Rectangle {
                                 id: cap
                                 required property var modelData
-                                height: 26; width: Math.max(26, capText.implicitWidth + 16); radius: 8
+                                height: 28; width: Math.max(28, capText.implicitWidth + 18); radius: 8
                                 color: BarStyle.card
-                                BarText { id: capText; anchors.centerIn: parent; text: cap.modelData === "Mod" ? "Super" : cap.modelData; font.pixelSize: BarStyle.px(11); font.weight: Font.Medium }
+                                BarText { id: capText; anchors.centerIn: parent; text: cap.modelData; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium }
                             }
                         }
                     }
@@ -498,10 +517,10 @@ SettingsRow {
                         id: capture
                         visible: bind.editing
                         anchors { right: changeBtn.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                        width: 230; height: 30; radius: BarStyle.radiusSmall; color: BarStyle.surface; border.width: 2; border.color: BarStyle.accent
+                        width: 230; height: 30; radius: BarStyle.radiusSmall; color: BarStyle.cardHigh
                         property string combo: ""
                         onVisibleChanged: if (visible) { combo = ""; grab.forceActiveFocus() }
-                        BarText { anchors.centerIn: parent; text: capture.combo.length > 0 ? capture.combo.replace("Mod", "Super") : "Press the new keys…"; font.pixelSize: BarStyle.px(12); color: capture.combo.length > 0 ? BarStyle.text : BarStyle.subtext }
+                        BarText { anchors.centerIn: parent; text: capture.combo.length > 0 ? capture.combo.replace("Mod", "Super") : "Press the new keys…"; font.pixelSize: BarStyle.px(14); color: capture.combo.length > 0 ? BarStyle.text : BarStyle.subtext }
                         Item {
                             id: grab
                             focus: bind.editing
@@ -515,6 +534,7 @@ SettingsRow {
                     }
                     BarButton {
                         id: changeBtn
+                        visible: bindHov.hovered || bind.editing
                         anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                         tone: bind.editing && capture.combo.length > 0 ? "filled" : "outlined"
                         width: 76; height: 30; radius: BarStyle.radiusSmall
@@ -523,7 +543,7 @@ SettingsRow {
                             else if (capture.combo.length > 0) { NiriBinds.rebind(bind.modelData.key, capture.combo); app.rebinding = "" }
                             else app.rebinding = ""
                         }
-                        BarText { anchors.centerIn: parent; font.pixelSize: BarStyle.px(12); text: bind.editing ? (capture.combo.length > 0 ? "Save" : "Cancel") : "Change"; color: changeBtn.ink }
+                        BarText { anchors.centerIn: parent; font.pixelSize: BarStyle.px(14); text: bind.editing ? (capture.combo.length > 0 ? "Save" : "Cancel") : "Change"; color: changeBtn.ink }
                     }
                 }
             }

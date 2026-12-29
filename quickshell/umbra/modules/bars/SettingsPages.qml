@@ -11,8 +11,10 @@ QtObject {
     // fonts to offer: the ones that are installed, of the few that fit
     readonly property var fonts: [{ v: "", l: "Google Sans" }].concat(["Gabarito", "Rubik", "Cantarell", "Adwaita Sans", "Maple Mono NF CN", "JetBrainsMono Nerd Font"].filter(f => Qt.fontFamilies().includes(f)).map(f => ({ v: f, l: f.replace(/ (Nerd Font|NF CN|Sans)$/, "") }))).slice(0, 5)
     // names pages had before, still used by shortcuts and `umbra ipc settings page`
-    readonly property var names: ({ overview: "Home", colours: "Theme and colours", time: "Clock and weather", widgets: "Desktop widgets", controls: "Shortcuts", notifications: "Messages",
-        feedback: "Volume pop-up", lock: "Lock screen", power: "Power menu" })
+    readonly property var names: ({ overview: "Home", colours: "Theme and colours", time: "Clock and weather", widgets: "Desktop widgets", controls: "Shortcuts", notifications: "Alerts",
+        feedback: "Alerts", lock: "Lock screen", power: "Power menu", messages: "Alerts", "volume pop-up": "Alerts", sounds: "Alerts", motion: "Motion and text",
+        "text and corners": "Motion and text", song: "Bar", weather: "Weather and tools", clipboard: "Weather and tools", tools: "Weather and tools",
+        launcher: "Launcher and browser", browser: "Launcher and browser", terminal: "Terminal and files", files: "Terminal and files", "starting up": "Power menu", "saved set-ups": "Profile" })
     // a page by its name, or the first page under a heading
     function find(name: string): int {
         const n = name.toLowerCase(), real = (names[n] ?? name).toLowerCase(), i = list.findIndex(p => p.name.toLowerCase() === real)
@@ -48,11 +50,10 @@ QtObject {
         { head: "Look", name: "Wallpaper", icon: "wallpaper", blurb: "", groups: [
             { title: "", rows: [
                 { t: "wallpaper", icon: "wallpaper", label: "Wallpaper", acts: [ { text: "Choose…", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"] }, { text: "Random", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"] } ] } ] } ] },
-        { head: "Look", name: "Motion", icon: "animation", blurb: "How things open, close and slide", groups: [
+        { head: "Look", name: "Motion and text", icon: "animation", blurb: "", groups: [
             { title: "", rows: [
-                { t: "choice", icon: "animation", label: "Motion", path: "bars.motion", def: "liquid", opts: [{ v: "liquid", l: "Liquid" }, { v: "quick", l: "Quick" }, { v: "off", l: "Off" }] } ] } ] },
-        { head: "Look", name: "Text and corners", icon: "text_fields", blurb: "", groups: [
-            { title: "", rows: [
+                { t: "choice", icon: "animation", label: "Motion", path: "bars.motion", def: "liquid", opts: [{ v: "liquid", l: "Liquid" }, { v: "quick", l: "Quick" }, { v: "off", l: "Off" }] } ] },
+            { title: "Text and corners", rows: [
                 { t: "choice", icon: "text_fields", label: "Font", path: "bars.shape.font", def: "", opts: pages.fonts },
                 { t: "step", icon: "format_size", label: "Text size", path: "bars.shape.text", min: 85, max: 115, by: 5, def: 100, unit: "%" },
                 { t: "step", icon: "rounded_corner", label: "Corners", path: "bars.shape.corners", min: 0, max: 150, by: 10, def: 100, unit: "%" } ] } ] },
@@ -67,9 +68,8 @@ QtObject {
             { title: "Details", rows: [
                 { t: "step", icon: "height", label: "Height", path: "bars.top.height", min: 28, max: 44, by: 2, def: 36, unit: " px" },
                 { t: "step", icon: "apps", label: "App icons before \"more\"", path: "bars.top.trayMax", min: 2, max: 12, by: 1, def: 6 },
-                { t: "toggle", icon: "fullscreen", label: "Make room next to a fullscreen window", path: "bars.top.smartHide", def: true } ] } ] },
-        { head: "Bar and dock", name: "Song", icon: "music_note", blurb: "What the song in the bar shows", groups: [
-            { title: "", rows: [
+                { t: "toggle", icon: "fullscreen", label: "Make room next to a fullscreen window", path: "bars.top.smartHide", def: true } ] },
+            { title: "Song", rows: [
                 { t: "toggle", icon: "album", label: "Cover", path: "bars.song.cover", def: true },
                 { t: "toggle", icon: "graphic_eq", label: "Moving bars", path: "bars.song.bars", def: true },
                 { t: "toggle", icon: "title", label: "Title", path: "bars.song.title", def: true } ] } ] },
@@ -94,16 +94,14 @@ QtObject {
             { title: "What is in them", rows: [
                 { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: (Config.options?.bars?.extras?.phone?.on ? [{ v: "phone", l: "Phone" }] : []).concat([{ v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }]) },
                 { t: "flags", icon: "dock_to_left", label: "Right panel", path: "bars.sidebars.rightHidden", def: [], opts: [{ v: "timer", l: "Timer" }, { v: "calculator", l: "Calculator" }, { v: "converter", l: "Converter" }, { v: "notes", l: "Notes" }] } ] } ] },
-        { head: "Panels", name: "Weather", icon: "partly_cloudy_day", blurb: "The panel under the clock", groups: [
-            { title: "", rows: [
+        { head: "Panels", name: "Weather and tools", icon: "partly_cloudy_day", blurb: "", groups: [
+            { title: "Weather", rows: [
                 { t: "toggle", icon: "calendar_month", label: "Calendar beside it", path: "bars.today.calendar", def: false },
-                { t: "reset", icon: "dashboard", hint: "Hold a part and drag it, or Tab and Shift+arrows", label: "Order", paths: { "bars.today.order": ["calendar", "ring", "weather"], "bars.today.facts": ["feels", "wind", "humidity", "rain"] }, text: "Put it back" } ] } ] },
-        { head: "Panels", name: "Clipboard", icon: "content_paste", blurb: "", groups: [
-            { title: "", rows: [
+                { t: "reset", icon: "dashboard", hint: "Hold a part and drag it, or Tab and Shift+arrows", label: "Order", paths: { "bars.today.order": ["calendar", "ring", "weather"], "bars.today.facts": ["feels", "wind", "humidity", "rain"] }, text: "Put it back" } ] },
+            { title: "Clipboard", rows: [
                 { t: "list", icon: "push_pin", hint: "A text, then Enter. These never leave the list", label: "Always there", ghost: "Add a text, then Enter", path: "bars.clipboard.pinned", keepCase: true },
-                { t: "actions", icon: "content_paste", label: "History", acts: [{ text: "Open", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "barpopup", "open", "clipboard"] }] } ] } ] },
-        { head: "Panels", name: "Tools", icon: "handyman", blurb: "", groups: [
-            { title: "", rows: [
+                { t: "actions", icon: "content_paste", label: "History", acts: [{ text: "Open", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "barpopup", "open", "clipboard"] }] } ] },
+            { title: "Tools", rows: [
                 { t: "toggle", icon: "help", label: "Ask before closing important apps", path: "closeConfirm.enabled", def: false } ] } ] },
         { head: "Panels", name: "Desktop widgets", icon: "widgets", blurb: "", groups: [
             { title: "", rows: [
@@ -114,11 +112,10 @@ QtObject {
                 { t: "toggle", icon: "grid_on", label: "Draw the grid", path: "bars.board.showGrid", def: true },
                 { t: "choice", icon: "grid_4x4", hint: "In pixels, 0 is off", label: "Grid size", path: "bars.board.grid", opts: [0, 8, 16, 32, 64], def: 32 } ] } ] },
         // ---- Apps
-        { head: "Apps", name: "Launcher", icon: "search", blurb: "", groups: [
-            { title: "", rows: [
-                { t: "list", icon: "hide_source", hint: "Part of a name. Typing the name still finds it", label: "Hidden from the app list", path: "iris.launcher.hidden" } ] } ] },
-        { head: "Apps", name: "Browser", icon: "language", blurb: "For links everywhere and for Super+B", groups: [
-            { title: "", rows: [
+        { head: "Apps", name: "Launcher and browser", icon: "search", blurb: "", groups: [
+            { title: "Launcher", rows: [
+                { t: "list", icon: "hide_source", hint: "Part of a name. Typing the name still finds it", label: "Hidden from the app list", path: "iris.launcher.hidden" } ] },
+            { title: "Browser", rows: [
                 { t: "browser", label: "", hint: "" } ] } ] },
         { head: "Apps", name: "Screen capture", icon: "screenshot_region", blurb: "Screenshots and recordings", groups: [
             { title: "", rows: [
@@ -137,11 +134,10 @@ QtObject {
                 { t: "choice", icon: "speed", label: "Frames per second", hint: BarTools.fastest < 100 ? "Your screen shows " + BarTools.fastest : "Higher is smoother", path: "bars.shots.fps", def: 30, opts: [24, 30, 60, 120].filter(n => n <= Math.max(30, BarTools.fastest)).map(n => ({ v: n, l: String(n) })) },
                 { t: "toggle", icon: "visibility_off", label: "Hide the buttons when recording the whole screen", hint: "They would be in the video. Pause and stop are in the bar", path: "bars.shots.pillHide", def: false },
                 { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ]) } ] },
-        { head: "Apps", name: "Terminal", icon: "terminal", blurb: "Ghostty", groups: [
-            { title: "", rows: [
-                { t: "toggle", icon: "auto_fix_high", label: "Terminal tunes itself", hint: "Readable colours, see-through and text size, by wallpaper and screen", path: "appearance.wallpaperTheming.tuneTerminal", def: true } ] } ] },
-        { head: "Apps", name: "Files", icon: "folder", blurb: "Umbra's own file manager", groups: [
-            { title: "", rows: [
+        { head: "Apps", name: "Terminal and files", icon: "terminal", blurb: "", groups: [
+            { title: "Terminal", rows: [
+                { t: "toggle", icon: "auto_fix_high", label: "Terminal tunes itself", hint: "Readable colours, see-through and text size, by wallpaper and screen", path: "appearance.wallpaperTheming.tuneTerminal", def: true } ] },
+            { title: "Files", rows: [
                 { t: "choice", icon: "home", label: "Opens with", path: "files.start", def: "home", opts: [{ v: "home", l: "Home" }, { v: "last", l: "The last folder" }] },
                 { t: "choice", icon: "left_click", label: "Open things with", path: "files.oneClick", def: false, opts: [{ v: false, l: "Two clicks" }, { v: true, l: "One click" }] },
                 { t: "toggle", icon: "search", label: "Folders from the launcher open here", path: "files.launcher", def: true },
@@ -160,16 +156,14 @@ QtObject {
                 { t: "toggle", icon: "blur_off", label: "No blur, no moving sound bars", path: "gameMode.disableEffects", def: true },
                 { t: "list", icon: "add_circle", label: "Also a game", hint: "Part of an app's name, for games that are not recognised", ghost: "Add a name, then Enter", path: "gameMode.apps" } ] } ] },
         // ---- Alerts
-        { head: "Alerts", name: "Messages", icon: "notifications", blurb: "", groups: [
-            { title: "", rows: [
-                { t: "choice", icon: "notifications", label: "Messages appear", path: "bars.notifications.engine", opts: [{ v: "bar", l: "From the bar" }, { v: "corner", l: "Corner" }], def: "bar" } ].concat(Config.options?.bars?.notifications?.engine !== "corner" ? [] : [{ t: "choice", art: "banner", icon: "vertical_align_top", label: "Position", path: "bars.notifications.position", opts: ["top", "bottom"], def: "top" }, { t: "step", icon: "straighten", label: "Width", path: "bars.notifications.width", min: 300, max: 520, by: 20, def: 380 }]) } ] },
-        { head: "Alerts", name: "Volume pop-up", icon: "volume_up", blurb: "Also for brightness, microphone and Caps Lock", groups: [
-            { title: "", rows: [
+        { head: "Alerts", name: "Alerts", icon: "notifications", blurb: "", groups: [
+            { title: "Messages", rows: [
+                { t: "choice", icon: "notifications", label: "Messages appear", path: "bars.notifications.engine", opts: [{ v: "bar", l: "From the bar" }, { v: "corner", l: "Corner" }], def: "bar" } ].concat(Config.options?.bars?.notifications?.engine !== "corner" ? [] : [{ t: "choice", art: "banner", icon: "vertical_align_top", label: "Position", path: "bars.notifications.position", opts: ["top", "bottom"], def: "top" }, { t: "step", icon: "straighten", label: "Width", path: "bars.notifications.width", min: 300, max: 520, by: 20, def: 380 }]) },
+            { title: "Volume pop-up", rows: [
                 { t: "toggle", icon: "volume_up", label: "Show a pop-up", path: "bars.osd.enable", def: true },
                 { t: "choice", art: "pill", icon: "vertical_align_bottom", label: "Where", path: "bars.osd.position", opts: ["bottom", "top", "side"], def: "bottom" },
-                { t: "step", icon: "timer", label: "Pop-up stays for", path: "bars.osd.timeout", min: 800, max: 4000, by: 100, def: 1500, unit: " ms" } ] } ] },
-        { head: "Alerts", name: "Sounds", icon: "music_note", blurb: "", groups: [
-            { title: "", rows: [
+                { t: "step", icon: "timer", label: "Pop-up stays for", path: "bars.osd.timeout", min: 800, max: 4000, by: 100, def: 1500, unit: " ms" } ] },
+            { title: "Sounds", rows: [
                 { t: "toggle", icon: "music_note", label: "Clicks and chimes", path: "bars.sounds.enable", def: true },
                 { t: "slider", icon: "volume_up", label: "How loud", path: "bars.sounds.volume", def: 0.5 },
                 { t: "toggle", icon: "power_settings_new", label: "Power menu and lock screen", hint: "Rises while you hold a button. Lock, unlock, wrong password", path: "bars.sounds.power", def: true },
@@ -198,9 +192,8 @@ QtObject {
         { head: "Lock and power", name: "Power menu", icon: "power_settings_new", blurb: "", groups: [
             { title: "", rows: [
                 { t: "flags", icon: "power_settings_new", label: "Buttons", path: "bars.power.hidden", def: [], opts: [{ v: "logout", l: "Log out" }, { v: "lock", l: "Lock" }, { v: "sleep", l: "Sleep" }, { v: "restart", l: "Restart" }, { v: "off", l: "Shut down" }] },
-                { t: "step", icon: "timer", label: "Hold a button for", path: "bars.power.hold", min: 300, max: 1500, by: 50, def: 650, unit: " ms" } ] } ] },
-        { head: "Lock and power", name: "Starting up", icon: "wb_twilight", blurb: "", groups: [
-            { title: "", rows: [ { t: "boot", icon: "wb_twilight", label: "Boot screens", hint: "Your wallpaper and the eclipse from the first second to the login. Asks for your password in a terminal" } ] } ] },
+                { t: "step", icon: "timer", label: "Hold a button for", path: "bars.power.hold", min: 300, max: 1500, by: 50, def: 650, unit: " ms" } ] },
+            { title: "Starting up", rows: [ { t: "boot", icon: "wb_twilight", label: "Boot screens", hint: "Your wallpaper and the eclipse from the first second to the login. Asks for your password in a terminal" } ] } ] },
         // ---- Extras: a group for each, its switch first
         { head: "Extras", name: "Extras", icon: "extension", blurb: "Bigger things, each with its own switch", groups: [
             { title: "Alt+Tab", rows: [
@@ -221,7 +214,9 @@ QtObject {
         // ---- You
         { head: "You", name: "Profile", icon: "person", blurb: "", groups: [
             { title: "", rows: [
-                { t: "user", label: "You" } ] } ] },
+                { t: "user", label: "You" } ] },
+            { title: "Saved set-ups", rows: [
+                { t: "profiles", icon: "badge", hint: "Your wallpaper, look, bar and dock under one name", label: "Profiles" } ] } ] },
         { head: "You", name: "Screen time", icon: "hourglass_bottom", blurb: "How long each app was in front", groups: [
             { title: "", rows: [
                 { t: "screentime", label: "Screen time" } ] },
@@ -239,9 +234,6 @@ QtObject {
                 { t: "choice", icon: "event", label: "Long date", path: "time.dateFormat", def: "ddd, dd/MM", opts: ["ddd, dd/MM", "ddd, MM/dd", "ddd, dd/MM/yyyy", "ddd, MM/dd/yyyy", "dddd, d MMMM", "dddd, MMMM d", "dddd, MMMM d, yyyy", "ddd d MMM yyyy", "yyyy-MM-dd"].map(f => ({ v: f, l: Qt.formatDateTime(new Date(), f) })) },
                 { t: "list", icon: "public", hint: "Like Europe/London, then Enter", label: "World clocks", path: "desktopWidgets.worldClock.timezones", keepCase: true },
                 { t: "info", icon: "language", label: "System time zone", key: "tzInfo" } ] } ] },
-        { head: "You", name: "Saved set-ups", icon: "badge", blurb: "Your wallpaper, look, bar and dock under one name", groups: [
-            { title: "", rows: [
-                { t: "profiles", icon: "badge", hint: "Your wallpaper, look, bar and dock under one name", label: "Profiles" } ] } ] },
         { head: "You", name: "Shortcuts", icon: "keyboard", blurb: "Press one to change it", groups: [
             { title: "", rows: [
                 { t: "binds", icon: "keyboard", label: "Keyboard shortcuts" } ] } ] }

@@ -13,13 +13,13 @@ Item {
 
     BarText {
         visible: group.title.length > 0
-        x: 14; y: 2
+        x: 6; y: 0
         text: group.title
-        font.pixelSize: BarStyle.px(17); font.weight: Font.Bold
+        font.pixelSize: BarStyle.px(18); font.weight: Font.Bold
     }
     Column {
         id: col
         y: group.title.length > 0 ? 34 : 0
-        width: group.width
+        width: group.width; spacing: 6
     }
 }
