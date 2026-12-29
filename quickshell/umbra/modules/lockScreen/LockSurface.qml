@@ -122,8 +122,8 @@ Item {
         function onRefocusRequested() { passwordInput.forceActiveFocus() }
     }
 
-    // The wallpaper goes soft as the lock comes up.
-    LockBackdrop { id: wall; anchors.fill: parent; clear: 1 - root.appear }
+    // The wallpaper stays as it is behind the clock and goes soft when the panel opens.
+    LockBackdrop { id: wall; anchors.fill: parent; clear: 1 - Math.max(0, Math.min(1, root.centre)) }
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
     Rectangle { anchors.fill: parent; color: "black"; opacity: 0.14 * Math.max(0, Math.min(1, root.centre)) }
 
@@ -133,7 +133,7 @@ Item {
     LockClock {
         id: clock
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.height * 0.4 - height / 2 - 24 * (1 - root.appear))
+        y: Math.round(root.height * 0.36 - height / 2 - 24 * (1 - root.appear))
         property real there: root.loginView ? 0 : 1
         Behavior on there { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
         opacity: root.appear * there * (1 - root.unlockT); visible: opacity > 0
@@ -173,7 +173,7 @@ Item {
         x: (root.width - width) / 2; y: Math.round((root.height - panel.high * panel.k) / 2 + panel.rise)
         opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3)); visible: opacity > 0.01
         scale: (0.92 + 0.08 * root.centre) * Math.max(0, 1 - panel.fold)
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.max(0.6, Math.min(0.86, BarStyle.glassTint))); origin: Qt.point(shell.x, shell.y) }
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(Qt.tint(BarStyle.surface, Qt.alpha(BarStyle.accent, 0.085)), 0.97); origin: Qt.point(shell.x, shell.y) }
         MouseArea { anchors.fill: parent }
 
         Item {
@@ -184,14 +184,14 @@ Item {
                 scale: panel.k; transformOrigin: Item.TopLeft
                 x: -panel.leftW * (1 - panel.open) * panel.k
 
-                LockSide { id: left; awake: root.wings > 0.5 && panel.hasLeft; visible: panel.leftW > 0 && panel.open > 0; opacity: Math.min(1, panel.open); x: panel.leftW - panel.wing + 20; y: 20; width: 392; height: parent.height - 40 }
+                LockSide { id: left; awake: root.wings > 0.5 && panel.hasLeft; visible: panel.leftW > 0 && panel.open > 0; opacity: Math.min(1, panel.open); x: panel.leftW - panel.wing + 20; y: 20; width: 380; height: parent.height - 40 }
                 Item {
                     id: right
-                    readonly property int gap: 12
+                    readonly property int gap: 8
                     visible: panel.rightW > 0 && panel.open > 0; opacity: Math.min(1, panel.open)
-                    x: panel.leftW + panel.core + 8; y: 20; width: 392; height: parent.height - 40
+                    x: panel.leftW + panel.core; y: 20; width: 400; height: parent.height - 40
                     Rectangle {
-                        id: post; visible: messages.any; width: parent.width; height: song.shown ? Math.min(messages.implicitHeight + 36, parent.height - 108 - right.gap) : parent.height; radius: BarStyle.radiusLarge; color: BarStyle.card
+                        id: post; visible: messages.any; width: parent.width; height: song.shown ? parent.height - 96 - right.gap : parent.height; radius: BarStyle.radiusLarge; color: BarStyle.card
                         LockMessages { id: messages; anchors { fill: parent; margins: 18 } }
                     }
                     Rectangle {
@@ -204,17 +204,17 @@ Item {
                 Item {
                     id: middle
                     x: panel.leftW; width: panel.core; height: parent.height
-                    // without a reader what is there spreads out, so nothing is left over at the bottom
-                    readonly property int slack: panel.reads || panel.high < 500 ? 0 : 1
+                    // without a reader what is there moves to the middle
+                    readonly property int down: panel.reads || panel.high < 500 ? 0 : 69
                     LockAvatar {
                         id: avatar
-                        anchors.horizontalCenter: parent.horizontalCenter; y: 26 + middle.slack * 34
-                        size: 190 + middle.slack * 30
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 20 + middle.down
+                        size: 200
                         state: root.authState
                     }
                     Row {
                         id: names
-                        x: 30; y: 236 + middle.slack * 86; spacing: 10
+                        x: 30; y: 236 + middle.down; spacing: 10
                         Chip { icon: "person"; text: root.userName }
                         Chip {
                             readonly property bool bad: root.lock.failed
@@ -225,7 +225,7 @@ Item {
                     }
         Item {
             id: fieldWrap
-            x: 30; y: names.y + 54; width: 380; height: 46
+            x: 30; y: names.y + 52; width: 380; height: 44
 
             property real shakeOffset: 0
             property bool showPassword: false
@@ -392,10 +392,9 @@ Item {
 
 
                     Row {
-                        anchors.horizontalCenter: parent.horizontalCenter; y: fieldWrap.y + 58 + middle.slack * 12; spacing: 8
-                        Chip { slim: true; icon: "schedule"; text: DateTime.time }
-                        Chip { slim: true; visible: glance.battery; icon: glance.plugged ? "battery_charging_full" : glance.level < 0.2 ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%"; ink: !glance.plugged && glance.level < 0.2 ? BarStyle.danger : BarStyle.text }
+                        anchors.horizontalCenter: parent.horizontalCenter; y: fieldWrap.y + 59; spacing: 8
                         Chip { slim: true; visible: NiriService.keyboardLayoutNames.length > 1; icon: "keyboard"; text: String(NiriService.keyboardLayoutNames[NiriService.currentKeyboardLayoutIndex] ?? "").slice(0, 2).toUpperCase() }
+                        Chip { slim: true; visible: glance.battery; icon: glance.plugged ? "battery_charging_full" : glance.level < 0.2 ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%"; ink: !glance.plugged && glance.level < 0.2 ? BarStyle.danger : BarStyle.text }
                     }
                 }
             }
@@ -431,11 +430,12 @@ Item {
         property string last: "ready"
         onStChanged: if (st !== "") last = st
         readonly property real t: Math.max(0, Math.min(1, root.centre))
-        readonly property real small: 150 * panel.k
-        readonly property real restY: root.height * 0.86
-        readonly property real homeY: shell.y + 476 * panel.k
+        readonly property real small: 140 * panel.k
+        readonly property real rest: 136
+        readonly property real restY: root.height * 0.92
+        readonly property real homeY: shell.y + shell.height / 2 + (466 * panel.k - shell.height / 2) * Math.max(0, 1 - panel.fold)
         width: 190; height: 190
-        scale: (1 + (small / 190 - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.fold) : 1)
+        scale: (rest + (small - rest) * t) / 190 * (root.loginView ? Math.max(0, 1 - panel.fold) : 1)
         x: root.width / 2 + (panel.coreX + panel.core * panel.k / 2 - root.width / 2) * t - width / 2
         y: Math.round(restY + (homeY - restY) * t - height / 2)
         opacity: (st === "" ? 0 : 1) * root.appear * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))

@@ -37,9 +37,9 @@ Item {
     ClippingRectangle {
         id: art
         readonly property string picture: root.shown ? String(root.player.trackArtUrl ?? "") : ""
-        width: root.tall ? Math.max(76, Math.min(200, root.height - (root.wavy ? 260 : 176))) : 72; height: width; radius: BarStyle.radiusLarge; color: BarStyle.cardHigh
+        width: root.tall ? Math.max(76, Math.min(200, root.height - (root.wavy ? 260 : 176))) : 56; height: width; radius: root.tall ? BarStyle.radiusLarge : BarStyle.radiusMedium; color: BarStyle.cardHigh
         x: root.tall ? Math.round((root.width - width) / 2) : 0; y: 0
-        BarIcon { anchors.centerIn: parent; name: "music_note"; size: 38; fill: 1; color: BarStyle.accent }
+        BarIcon { anchors.centerIn: parent; name: "music_note"; size: root.tall ? 38 : 28; fill: 1; color: BarStyle.accent }
         Image { anchors.fill: parent; source: art.picture; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(256, 256); asynchronous: true }
     }
     Column {

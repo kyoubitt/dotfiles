@@ -11,7 +11,7 @@ Item {
     readonly property bool sky: Weather.enabled && (opts?.weather ?? true)
     readonly property bool machine: opts?.system ?? true
     readonly property bool any: sky || machine
-    readonly property int gap: 12
+    readonly property int gap: 8
 
     // read only while they can be seen
     readonly property bool watching: machine && awake
@@ -22,7 +22,7 @@ Item {
         id: skyCard
         visible: root.sky; width: parent.width; height: root.machine ? 190 : parent.height; radius: BarStyle.radiusLarge; color: BarStyle.card
         Column {
-            anchors.centerIn: parent; width: parent.width - 36; spacing: root.machine ? 12 : 40
+            anchors.centerIn: parent; width: parent.width - 36; spacing: root.machine ? 14 : 40
             Item {
                 width: parent.width; height: 70
                 BarIcon { id: big; anchors.verticalCenter: parent.verticalCenter; name: Icons.getWeatherIcon(Weather.data.wCode, Weather.isNightNow()) ?? "cloud"; size: 64; fill: 1; color: BarStyle.accent }
@@ -62,12 +62,7 @@ Item {
                 id: cell
                 required property var modelData
                 width: (cells.width - root.gap) / 2; height: cells.cellH; radius: BarStyle.radiusLarge; color: BarStyle.card
-                StatRing { id: ring; x: 14; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 12; size: 78; stroke: 7; icon: cell.modelData.i; level: cell.modelData.l; value: "" }
-                Column {
-                    x: 102; anchors.verticalCenter: parent.verticalCenter
-                    BarText { text: cell.modelData.v || Math.round(cell.modelData.l * 100) + "%"; font.pixelSize: BarStyle.px(24); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                    BarText { text: cell.modelData.t; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
-                }
+                StatRing { id: ring; anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((cell.height - size) / 2) + 4; size: Math.min(132, cell.height - 24); stroke: 10; big: true; icon: cell.modelData.i; level: cell.modelData.l; label: cell.modelData.t; value: cell.modelData.v || Math.round(cell.modelData.l * 100) + "%" }
             }
         }
     }

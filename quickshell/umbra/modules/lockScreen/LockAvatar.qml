@@ -91,7 +91,7 @@ Item {
         radius: width / 2
         color: ColorUtils.applyAlpha(Qt.tint(ScreenColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 0.18)
         border.width: 2
-        border.color: ColorUtils.applyAlpha(Qt.tint(ScreenColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), 1 - 0.7 * root.dim)
+        border.color: ColorUtils.applyAlpha(Qt.tint(ScreenColors.accent, Qt.rgba(root.errorColor.r, root.errorColor.g, root.errorColor.b, root.flash)), Math.max(root.flash, 0.3 * root.dim))
     }
 
     // the progress arc, over the ring
