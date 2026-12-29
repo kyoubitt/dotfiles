@@ -2,17 +2,17 @@ import QtQuick
 import qs.services
 import qs.modules.common
 
-// The equaliser: one glowing line through ten points, the song moving under it. Press or drag anywhere and the nearest
-// point comes along; the wheel and the arrow keys work too, and a double press puts a point back to zero. Picking a preset
-// sends lightning along the line (that shader is ilyamiro's, serpantinum, AGPL-3.0; the line itself is ours).
+// The equaliser: ten upright sliders and the lightning that runs through them when a preset is picked, after ilyamiro's
+// (serpantinum, src/quickshell/media/MusicEqView.qml, AGPL-3.0). The whole column takes the finger. The wheel and the
+// touchpad move the slider they started on until they rest, however far the pointer drifts; arrow keys work, and a double
+// press puts a slider back to zero.
 Item {
     id: root
-    property bool live: visible
     property int sel: -1
-    implicitHeight: 230
+    implicitHeight: 212
     activeFocusOnTab: true
     readonly property real step: width / 10
-    readonly property real topGap: 30
+    readonly property real topGap: 28
     readonly property real lowGap: 34
     readonly property real run: height - topGap - lowGap
     function up(v: real): real { return (v + Equaliser.reach) / (2 * Equaliser.reach) }
@@ -45,63 +45,66 @@ Item {
     }
     NumberAnimation on clock { running: storm.running; from: 0; to: 12; duration: 1000 }
 
-    // the point the pointer, the finger or the keys are on
-    readonly property int near: area.pressed || (activeFocus && !area.containsMouse) ? sel : area.containsMouse ? nearest(area.mouseX) : -1
-    property real nearX: 0
-    onNearChanged: if (near >= 0) nearX = (near + 0.5) * step
-    Behavior on nearX { enabled: root.lift > 0.1; NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
-    property real lift: near >= 0 ? 1 : 0
-    Behavior on lift { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
+    // the slider the pointer, the finger, the wheel or the keys are on
+    readonly property int near: area.pressed || rest.running || (activeFocus && !area.containsMouse) ? sel : area.containsMouse ? nearest(area.mouseX) : -1
 
-    SoundLevels { id: ear; live: root.live && Equaliser.on }
-    ShaderEffect {
-        anchors.fill: parent
-        property vector2d itemSize: Qt.vector2d(width, height)
-        property color toneA: WallustTheme.tones[0]
-        property color toneB: BarStyle.accent
-        property color toneC: WallustTheme.tones[1]
-        property vector4d bands0: Qt.vector4d(root.up(root.shown[0]), root.up(root.shown[1]), root.up(root.shown[2]), root.up(root.shown[3]))
-        property vector4d bands1: Qt.vector4d(root.up(root.shown[4]), root.up(root.shown[5]), root.up(root.shown[6]), root.up(root.shown[7]))
-        property vector4d bands2: Qt.vector4d(root.up(root.shown[8]), root.up(root.shown[9]), root.topGap, root.run)
-        property vector4d song0: ear.a
-        property vector4d song1: ear.b
-        property vector4d song2: ear.c
-        property vector4d song3: ear.d
-        property vector4d state: Qt.vector4d(root.on, 5, root.nearX, root.lift)
-        fragmentShader: Qt.resolvedUrl("shaders/eq_wave.frag.qsb")
-    }
+    // they rise one after the other when the page opens
+    property real enter: 1
+    onVisibleChanged: if (visible) rise.restart()
+    Component.onCompleted: if (visible) rise.restart()
+    NumberAnimation { id: rise; target: root; property: "enter"; from: 0; to: 1; duration: BarStyle.ms(360); easing.type: Easing.OutCubic }
+
     Repeater {
         model: 10
         delegate: Item {
-            id: point
+            id: band
             required property int index
             readonly property bool active: root.near === index
+            readonly property bool held: active && area.pressed
             readonly property real v: Equaliser.bands[index] ?? 0
+            readonly property real drawn: root.shown[index] ?? 0
             readonly property bool hit: root.gone < 1 && root.bolt >= index       // the lightning arrives
             property real glow: 0
             onHitChanged: if (hit) flash.restart()
-            SequentialAnimation { id: flash; NumberAnimation { target: point; property: "glow"; to: 1; duration: 60 } NumberAnimation { target: point; property: "glow"; to: 0; duration: 520; easing.type: Easing.OutCubic } }
+            SequentialAnimation { id: flash; NumberAnimation { target: band; property: "glow"; to: 1; duration: 60 } NumberAnimation { target: band; property: "glow"; to: 0; duration: 520; easing.type: Easing.OutCubic } }
+            readonly property real come: Math.max(0, Math.min(1, root.enter * 1.9 - index * 0.1))
             x: index * root.step; width: root.step; height: root.height
+            opacity: come; transform: Translate { y: (1 - band.come) * 22 }
+
+            Rectangle {
+                id: track
+                x: (parent.width - width) / 2; y: root.topGap - 8; width: 12; height: root.run + 16; radius: 6
+                color: band.active ? BarStyle.cardHigh : BarStyle.card
+                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.07)
+                Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+                Rectangle { width: 4; height: 2; radius: 1; x: 4; y: 8 + root.run / 2 - 1; color: BarStyle.faint }    // zero
+                Rectangle {
+                    anchors.bottom: parent.bottom; width: 12; radius: 6; height: track.height - (root.yOf(band.drawn) - track.y) + 6
+                    gradient: Gradient { GradientStop { position: 0; color: Qt.tint(Qt.lighter(fillTone.c, 1.12), Qt.rgba(1, 1, 1, band.glow * 0.7)) } GradientStop { position: 1; color: Qt.darker(fillTone.c, 1.25) } }
+                    QtObject { id: fillTone; readonly property color c: Qt.tint(BarStyle.faint, Qt.alpha(BarStyle.accent, root.on)) }
+                }
+            }
             Rectangle {
                 id: knob
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.yOf(root.shown[point.index] ?? 0) - height / 2
-                property real size: point.active ? (area.pressed ? 24 : 20) : 9
-                Behavior on size { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: 1.5 } }
-                width: size + point.glow * 7; height: width; radius: width / 2; color: Qt.tint(BarStyle.subtext, Qt.alpha("#ffffff", root.on))
+                y: root.yOf(band.drawn) - height / 2; width: 18; height: 18; radius: 9
+                scale: (band.held ? 1.3 : band.active ? 1.14 : 1) + band.glow * 0.3
+                Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutBack } }
+                color: Qt.tint(BarStyle.subtext, Qt.alpha("#ffffff", root.on))
+                border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.18)
             }
             BarText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.max(0, knob.y - height - 5)
-                text: (point.v > 0 ? "+" : "") + point.v.toFixed(point.v % 1 ? 1 : 0)
+                text: (band.v > 0 ? "+" : "") + band.v.toFixed(band.v % 1 ? 1 : 0)
                 font.pixelSize: BarStyle.px(13); font.weight: Font.Bold; font.features: { "tnum": 1 }
-                opacity: point.active ? 1 : 0; visible: opacity > 0
+                opacity: band.active ? 1 : 0; visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
             }
             BarText {
-                anchors.horizontalCenter: parent.horizontalCenter; y: root.height - 18
-                text: Equaliser.freqs[point.index] >= 1000 ? Equaliser.freqs[point.index] / 1000 + "k" : Equaliser.freqs[point.index]
-                font.pixelSize: BarStyle.px(12); font.weight: point.active ? Font.Bold : Font.Normal; color: point.active ? BarStyle.text : BarStyle.subtext
+                anchors.horizontalCenter: parent.horizontalCenter; y: root.height - 17
+                text: Equaliser.freqs[band.index] >= 1000 ? Equaliser.freqs[band.index] / 1000 + "k" : Equaliser.freqs[band.index]
+                font.pixelSize: BarStyle.px(12); font.weight: band.active ? Font.Bold : Font.Normal; color: band.active ? BarStyle.text : BarStyle.subtext
             }
         }
     }
@@ -130,11 +133,15 @@ Item {
         onReleased: Equaliser.keep()
         onCanceled: Equaliser.keep()
         onDoubleClicked: { undone = true; Equaliser.move(root.sel, 0) }
-        property real turned: 0
+        // one notch of a wheel is 1 dB, on a touchpad it goes with the fingers; sideways drift changes nothing
+        property real pull: 0
         onWheel: w => {
-            turned += w.angleDelta.y / 120
-            const n = Math.trunc(turned)
-            if (n !== 0) { turned -= n; const i = root.nearest(w.x); root.sel = i; Equaliser.move(i, Equaliser.bands[i] + n); rest.restart() }
+            const d = w.pixelDelta.y !== 0 ? w.pixelDelta.y / 14 : w.angleDelta.y / 120
+            if (d === 0) return
+            if (!rest.running) { root.sel = root.nearest(w.x); pull = Equaliser.bands[root.sel] }
+            pull = Math.max(-Equaliser.reach, Math.min(Equaliser.reach, pull + d))
+            rest.restart()
+            if (Math.round(pull * 2) / 2 !== Equaliser.bands[root.sel]) Equaliser.move(root.sel, pull)
         }
     }
     Timer { id: rest; interval: 400; onTriggered: Equaliser.keep() }

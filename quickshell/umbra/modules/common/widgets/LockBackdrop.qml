@@ -17,7 +17,8 @@ Item {
 
     Image {
         id: bgSource
-        anchors.fill: parent
+        // a little larger than the screen: the blur fades out at its own edge
+        anchors { fill: parent; margins: -48 }
         // not before the size is known: without one the whole file is read
         source: root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
         visible: !sharp.covers
@@ -46,7 +47,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Appearance.colors.colScrim
+        color: Qt.alpha("#000000", 0.3)
     }
 
     Image {

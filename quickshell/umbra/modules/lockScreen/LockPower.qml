@@ -4,7 +4,8 @@ import qs.modules.common
 import qs.modules.bars
 import qs.modules.sessionScreen
 
-// The round button in the corner of the locked screen. It opens upwards; each line fills while it is held and acts when full.
+// The button in the corner of the locked screen, after ilyamiro's (serpantinum, AGPL-3.0). It opens upwards; each line
+// fills with liquid while it is held and acts when full.
 Item {
     id: root
     property ShaderEffectSource backdrop
@@ -13,11 +14,11 @@ Item {
     signal run(string kind)
     onShownChanged: if (!shown) open = false
     readonly property bool on: shown && (Config.options?.bars?.lock?.power ?? true)
-    width: 240; height: 52
+    width: 300; height: 52
     opacity: on ? 1 : 0; visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: BarStyle.ms(220) } }
     property real out: open ? 1 : 0
-    Behavior on out { NumberAnimation { duration: BarStyle.ms(root.open ? 300 : 140); easing.type: root.open ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.1 } }
+    Behavior on out { NumberAnimation { duration: BarStyle.ms(root.open ? 220 : 120); easing.type: root.open ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.1 } }
 
     Item {
         id: sheet
@@ -36,9 +37,19 @@ Item {
                     readonly property real level: hold.holding || hold.fired ? hold.level : 0
                     property bool told: false
                     width: parent.width; height: 52; radius: BarStyle.radiusLarge; color: hold.hovered ? BarStyle.cardHigh : BarStyle.card
-                    Item {
-                        width: parent.width * line.level; height: parent.height; clip: true
-                        Rectangle { width: line.width; height: line.height; radius: line.radius; color: line.tone }
+                    ShaderEffect {
+                        anchors.fill: parent; visible: line.level > 0.001
+                        property real radius: line.radius
+                        property real fillLevel: line.level
+                        property real waveAmp: line.level < 0.99 ? 6 * Math.sin(line.level * Math.PI) : 0
+                        property vector2d itemSize: Qt.vector2d(width, height)
+                        property real phase: 0
+                        property real vertical: 0
+                        property color color1: Qt.darker(line.tone, 1.12)
+                        property color color2: line.tone
+                        property vector4d params: Qt.vector4d(1, 0, 0, 0)
+                        fragmentShader: Qt.resolvedUrl("../sessionScreen/fluid_wave.frag.qsb")
+                        NumberAnimation on phase { running: line.level > 0 && line.level < 1; loops: Animation.Infinite; from: 0; to: Math.PI * 2; duration: 800 }
                     }
                     BarIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: line.modelData.i; size: 22; fill: 1; color: line.level > 0.15 ? BarStyle.onAccent : line.modelData.k === "off" ? BarStyle.danger : BarStyle.text }
                     BarText { x: 52; anchors.verticalCenter: parent.verticalCenter; text: line.told ? "Keep holding" : line.modelData.t; font.weight: Font.DemiBold; color: line.level > 0.5 ? BarStyle.onAccent : BarStyle.text }

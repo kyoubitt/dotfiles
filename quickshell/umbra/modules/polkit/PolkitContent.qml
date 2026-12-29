@@ -48,7 +48,7 @@ Item {
     property real shown: 0
     Behavior on shown { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle } }
 
-    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.42 * Math.min(1, root.shown) }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.55 * Math.min(1, root.shown) }
     MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
 
     Item {
@@ -65,7 +65,8 @@ Item {
             NumberAnimation { target: pane; property: "sway"; to: -8; duration: 75 }
             NumberAnimation { target: pane; property: "sway"; to: 0; duration: 130; easing.type: Easing.OutCubic }
         }
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: Qt.alpha(BarStyle.surface, Math.max(0.74, BarStyle.glassTint)); origin: Qt.point(0, 0) }
+        // solid in every glass style: what is behind it must never mix with what you are asked
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: Qt.alpha(BarStyle.surface, 0.97) }
         MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
 
         Column {

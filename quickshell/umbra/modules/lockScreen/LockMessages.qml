@@ -19,7 +19,10 @@ Item {
         return out
     }
     readonly property bool any: allowed && groups.length > 0
-    readonly property int fits: Math.max(1, Math.floor((height - 34) / 58))
+    readonly property int fits: Math.max(1, Math.floor((height - 26) / 58))
+    implicitHeight: 34 + groups.length * 58 - 8
+    // alone on their side they take the room there is
+    readonly property int each: Math.max(50, Math.min(76, Math.floor((height - 26) / Math.max(1, groups.length)) - 8))
 
     BarText {
         readonly property int total: root.groups.reduce((s, g) => s + g.count, 0)
@@ -32,7 +35,7 @@ Item {
             delegate: Item {
                 id: line
                 required property var modelData
-                width: parent.width; height: 50
+                width: parent.width; height: root.each
                 readonly property string icon: String(modelData.icon ?? "").startsWith("file:") ? modelData.icon : AppSearch.getIconSource(modelData.icon || modelData.app, "")
                 BarIcon { x: 4; anchors.verticalCenter: parent.verticalCenter; visible: img.status !== Image.Ready; name: "notifications"; size: 28; fill: 1; color: BarStyle.accent }
                 Image { id: img; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; sourceSize: Qt.size(72, 72); source: line.icon }

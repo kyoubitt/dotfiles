@@ -366,16 +366,10 @@ Scope {
                             Column {
                                 id: body
                                 x: 24; y: flick.pg.name === "Home" ? 10 : 14; width: flick.width - 48; spacing: 24
-                                Loader {
-                                    readonly property string scene: book.scenes[flick.pg.name] ?? ""
-                                    visible: flick.pg.name !== "Home"
-                                    width: parent.width; height: !visible ? 0 : scene === "" ? 58 : 196
-                                    sourceComponent: !visible ? null : scene === "" ? plainHead : scene === "glass" ? glassHead : sceneHead
-                                    Component { id: plainHead; Column { leftPadding: 4; topPadding: 4
-                                        BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(30); font.weight: Font.Bold }
-                                        BarText { text: flick.pg.blurb || flick.pg.head; color: BarStyle.subtext } } }
-                                    Component { id: sceneHead; PageScene { show: book.scenes[flick.pg.name] ?? ""; head: flick.pg.head; title: flick.pg.name; blurb: flick.pg.blurb } }
-                                    Component { id: glassHead; LookPreview { title: flick.pg.name; blurb: flick.pg.blurb; head: flick.pg.head } }
+                                Column {
+                                    visible: flick.pg.name !== "Home"; leftPadding: 4; topPadding: 4
+                                    BarText { text: flick.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(30); font.weight: Font.Bold }
+                                    BarText { text: flick.pg.blurb || flick.pg.head; color: BarStyle.subtext }
                                 }
                                 Repeater {
                                     model: flick.pg.groups.map((g, i) => ({ g: g, i: i }))

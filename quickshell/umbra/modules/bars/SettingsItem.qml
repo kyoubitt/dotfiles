@@ -53,7 +53,7 @@ SettingsRow {
     }
 
     Loader {
-        sourceComponent: ({ browser: browserC, looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, lookpreview: lookC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
+        sourceComponent: ({ browser: browserC, looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
             overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC, dayslots: dayC, phone: phoneC, boot: bootC })[row.spec.t]
     }
@@ -102,7 +102,6 @@ SettingsRow {
         }
         BarText { visible: ch.items.length > 6; height: 28; text: "and " + (ch.items.length - 6) + " more"; color: BarStyle.subtext }
     } }
-    Component { id: lookC; LookPreview { width: row.inner } }
     Component { id: rangeC; RangeSlider { value: Number(row.value); min: row.spec.min; max: row.spec.max; by: row.spec.by; unit: row.spec.unit ?? ""; onMoved: v => Config.setNestedValue(row.spec.path, v) } }
     Component { id: resetC; BarButton {
         id: rb

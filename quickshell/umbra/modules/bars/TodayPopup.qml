@@ -574,40 +574,38 @@ Item {
             }
         }
 
-        // the days as one line, from the coldest to the warmest; click one to see its hours
-        Item {
+        // the days on one card: the warmest hour of each as a line from edge to edge, the coldest in a row below; click a day to see its hours
+        Rectangle {
             id: week
-            y: 242; width: parent.width; height: parent.height - y
+            y: 242; width: parent.width; height: parent.height - y; radius: BarStyle.radiusMedium; color: BarStyle.card
             readonly property int n: Math.max(1, root.forecast.length)
             readonly property real cell: width / n
-            readonly property real lo: Math.min(...root.forecast.map(d => Number(d.low)))
+            readonly property real lo: Math.min(...root.forecast.map(d => Number(d.high)))
             readonly property real hi: Math.max(...root.forecast.map(d => Number(d.high)))
-            readonly property real top_: 74
-            readonly property real deep: height - top_ - 26
-            function py(v: var): real { return top_ + (hi - Number(v)) / Math.max(1, hi - lo) * deep }
-            // a smooth line through the middle of every day, carried on to both edges
-            function line(key: string, back: bool): string {
-                const p = root.forecast.map((d, i) => [(i + 0.5) * cell, py(d[key])])
+            readonly property real top_: 88
+            readonly property real deep: Math.max(10, height - top_ - 46)
+            // at least six degrees tall, so a week of nearly equal days looks calm
+            readonly property real span: Math.max(6, hi - lo)
+            function py(v: var): real { return top_ + deep / 2 + ((hi + lo) / 2 - Number(v)) / span * deep }
+            readonly property string warm: {
+                const p = root.forecast.map((d, i) => [(i + 0.5) * cell, py(d.high)])
                 if (p.length < 2) return ""
-                if (back) p.reverse()
-                let s = p[0][0] + "," + p[0][1]
+                let s = "M0," + p[0][1] + " L" + p[0][0] + "," + p[0][1]
                 for (let i = 1; i < p.length; i++) { const m = (p[i - 1][0] + p[i][0]) / 2; s += " C" + m + "," + p[i - 1][1] + " " + m + "," + p[i][1] + " " + p[i][0] + "," + p[i][1] }
-                return s
-            }
-            readonly property string warm: root.forecast.length > 1 ? "M" + line("high", false) : ""
-            Rectangle {
-                x: root.goal * week.cell; width: week.cell; height: parent.height; radius: BarStyle.radiusMedium; color: BarStyle.cardHigh
-                Behavior on x { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: BarStyle.give } }
+                return s + " L" + width + "," + p[p.length - 1][1]
             }
             Shape {
                 anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; visible: week.warm !== ""
                 ShapePath {
                     strokeWidth: -1
-                    fillGradient: LinearGradient { y1: week.top_; y2: week.top_ + week.deep; GradientStop { position: 0; color: Qt.alpha(BarStyle.accent, 0.42) } GradientStop { position: 1; color: Qt.alpha(BarStyle.accent, 0.04) } }
-                    PathSvg { path: week.warm === "" ? "" : week.warm + " L" + week.line("low", true) + " Z" }
+                    fillGradient: LinearGradient { y1: week.top_; y2: week.height - 8; GradientStop { position: 0; color: Qt.alpha(BarStyle.accent, 0.34) } GradientStop { position: 1; color: Qt.alpha(BarStyle.accent, 0) } }
+                    PathSvg { path: week.warm === "" ? "" : week.warm + " L" + week.width + "," + (week.height - 8) + " L0," + (week.height - 8) + " Z" }
                 }
-                ShapePath { strokeWidth: 9; strokeColor: Qt.alpha(BarStyle.accent, 0.22); fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathSvg { path: week.warm } }
-                ShapePath { strokeWidth: 3; strokeColor: BarStyle.accent; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathSvg { path: week.warm } }
+                ShapePath { strokeWidth: 2.5; strokeColor: BarStyle.accent; fillColor: "transparent"; capStyle: ShapePath.FlatCap; joinStyle: ShapePath.RoundJoin; PathSvg { path: week.warm } }
+            }
+            Rectangle {
+                x: root.goal * week.cell + 3; y: 3; width: week.cell - 6; height: parent.height - 6; radius: BarStyle.radiusMedium - 3; color: BarStyle.cardHigh
+                Behavior on x { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: BarStyle.give } }
             }
             Repeater {
                 model: root.forecast
@@ -616,13 +614,13 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool on: index === root.goal
+                    readonly property color ink: on || dayMa.containsMouse ? BarStyle.text : BarStyle.subtext
                     x: index * week.cell; width: week.cell; height: week.height
-                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.card; visible: dayMa.containsMouse && !dr.on }
-                    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 7; text: Qt.formatDate(new Date(dr.modelData.date + "T12:00:00"), "ddd"); font.weight: dr.on ? Font.Bold : Font.DemiBold; color: dr.on ? BarStyle.text : BarStyle.subtext }
-                    BarIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 27; name: BarStyle.weatherIcon(dr.modelData.code); size: 20; fill: 1; color: dr.on ? BarStyle.accent : BarStyle.subtext }
-                    Rectangle { visible: dr.on; width: 11; height: 11; radius: 5.5; x: parent.width / 2 - 5.5; y: week.py(dr.modelData.high) - 5.5; color: BarStyle.text; border.width: 3; border.color: BarStyle.accent }
-                    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: week.py(dr.modelData.high) - 24; text: dr.modelData.high + "°"; font.pixelSize: BarStyle.px(14); font.weight: Font.Bold }
-                    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: week.py(dr.modelData.low) + 5; text: dr.modelData.low + "°"; color: BarStyle.subtext }
+                    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 9; text: Qt.formatDate(new Date(dr.modelData.date + "T12:00:00"), "ddd"); font.weight: Font.DemiBold; color: dr.ink }
+                    BarIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 30; name: BarStyle.weatherIcon(dr.modelData.code); size: 20; fill: 1; color: dr.on ? BarStyle.accent : dr.ink }
+                    BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 55; text: dr.modelData.high + "°"; font.pixelSize: BarStyle.px(14); font.weight: Font.Bold }
+                    Rectangle { visible: dr.on; width: 12; height: 12; radius: 6; x: parent.width / 2 - 6; y: week.py(dr.modelData.high) - 6; color: "#ffffff"; border.width: 3; border.color: BarStyle.accent }
+                    BarText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } text: dr.modelData.low + "°"; color: BarStyle.subtext }
                     MouseArea { id: dayMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!root.quiet) root.toDay(dr.index) }
                 }
             }

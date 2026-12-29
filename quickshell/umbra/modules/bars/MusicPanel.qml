@@ -122,7 +122,7 @@ Item {
         Column {
             visible: root.page === "eq"; width: parent.width; spacing: 14
             BarText { visible: Equaliser.failed; width: parent.width; wrapMode: Text.Wrap; color: BarStyle.danger; text: "The equaliser could not start. It needs PipeWire with pipewire-audio installed." }
-            EqWave { id: curve; width: parent.width; live: root.visible && root.page === "eq" && NowPlaying.isPlaying }
+            EqSliders { id: curve; width: parent.width }
             EqPresets { width: parent.width; onPicked: b => { Equaliser.use(b); curve.strike() } }
             // what is rarely changed folds away; when something is set there, the line says so
             Item {

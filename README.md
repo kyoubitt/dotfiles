@@ -18,7 +18,7 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 ## What's in it
 
 - **Glass** in three looks: Clear, Frosted and Dark. The colours come from the wallpaper, in the shell, the terminal and the apps.
-- **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser you draw as one line.
+- **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser.
 - **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
 - **Workspaces and windows**: `Mod+Escape` shows every workspace as a card, with windows you can drag between them and a search. Alt+Tab shows the window you are going to large in the middle.
 - **Launcher** for apps, files, settings, sums and emoji.
@@ -114,7 +114,7 @@ This repo is MIT ([LICENSE](LICENSE)), except for the parts that came from other
 | Part | From | Licence |
 | --- | --- | --- |
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
-| `quickshell/umbra/modules/bars/shaders/eq_lightning.frag` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro. The lock screen, password window and equaliser take after it | AGPL-3.0 |
+| `quickshell/umbra/modules/lockScreen/` (layout and timing), `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | AGPL-3.0 |
 | `quickshell/umbra/modules/iris/` and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
 | `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |
 | `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |

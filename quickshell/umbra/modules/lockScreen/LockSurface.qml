@@ -1,15 +1,17 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
 
-// One lock surface per monitor. First the clock with the fingerprint reader under it; any key or touch brings three panels
-// of the same height, all at once: the weather and the computer, you with the password and the reader, the music and
-// the messages. A side with nothing to show is not there. Unlocking folds them away again.
+// One lock surface per monitor, laid out and timed after ilyamiro's lock screen (serpantinum, src/quickshell/lock,
+// AGPL-3.0): a big clock over the softened wallpaper. Any key or touch brings a column with you, the password and the
+// reader, and it opens sideways into one wide panel: the weather and the computer on the left, messages and music on the
+// right. A side with nothing to show stays closed. Unlocking closes the sides and folds the rest away.
 // Auth state lives in LockScreen (`lock`); this file is presentation only.
 Item {
     id: root
@@ -33,17 +35,9 @@ Item {
     function plain(): void { if (intro.reveal === 0 && !intro.running) { intro.reveal = 1; appearAnim.start() } }
     Timer { interval: 150; running: true; onTriggered: root.plain() }
 
-    // 0..1: the ring of light behind the clock comes down to the reader's place
-    property real settle: 0
-    SequentialAnimation {
-        running: root.appear > 0.5
-        PauseAnimation { duration: BarStyle.ms(260) }
-        NumberAnimation { target: root; property: "settle"; to: 1; duration: BarStyle.ms(620); easing.type: Easing.InOutCubic }
-    }
-
     // 0..1 when the surface comes up: the clock fades and rises in, under or after the effect
     property real appear: 0
-    NumberAnimation { id: appearAnim; target: root; property: "appear"; from: 0; to: 1; duration: BarStyle.ms(500); easing.type: Easing.OutCubic }
+    NumberAnimation { id: appearAnim; target: root; property: "appear"; from: 0; to: 1; duration: BarStyle.ms(320); easing.type: Easing.OutCubic }
 
     // What the password check is doing, as the shapes and the avatar ring show it.
     readonly property string authState: root.lock.unlocking ? "success"
@@ -88,7 +82,7 @@ Item {
     // Back to the clock after a while.
     Timer {
         id: idleTimer
-        interval: 20000
+        interval: passwordInput.text === "" ? 15000 : 30000
         running: root.loginView && !root.lock.verifying
         onTriggered: root.showClock()
     }
@@ -106,9 +100,19 @@ Item {
         loginView = false
         passwordInput.forceActiveFocus()
     }
+    // the column comes first, then the sides; closing is the same backwards
     property real centre: 0
-    NumberAnimation { id: opening; target: root; property: "centre"; to: 1; duration: BarStyle.ms(170); easing.type: Easing.OutCubic }
-    NumberAnimation { id: closing; target: root; property: "centre"; to: 0; duration: BarStyle.ms(130); easing.type: Easing.InCubic }
+    property real wings: 0
+    SequentialAnimation {
+        id: opening
+        NumberAnimation { target: root; property: "centre"; to: 1; duration: BarStyle.ms(150); easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+        NumberAnimation { target: root; property: "wings"; to: 1; duration: BarStyle.ms(250); easing.type: Easing.OutBack; easing.overshoot: 1.12 }
+    }
+    SequentialAnimation {
+        id: closing
+        NumberAnimation { target: root; property: "wings"; to: 0; duration: BarStyle.ms(110); easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "centre"; to: 0; duration: BarStyle.ms(100); easing.type: Easing.InQuad }
+    }
 
     // A fresh lock always starts on the clock.
     Connections {
@@ -117,109 +121,110 @@ Item {
         function onRefocusRequested() { passwordInput.forceActiveFocus() }
     }
 
-    // The wallpaper, sharp: the glass in front of it does the softening.
-    LockBackdrop { id: wall; anchors.fill: parent; clear: 1 }
+    // The wallpaper goes soft as the lock comes up.
+    LockBackdrop { id: wall; anchors.fill: parent; clear: 1 - root.appear }
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
-    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.25 * Math.max(0, Math.min(1, root.centre)) }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.14 * Math.max(0, Math.min(1, root.centre)) }
 
     // a click does what a key does; beside the panel it closes it
     MouseArea { anchors.fill: parent; onClicked: { if (!root.loginView) root.showLogin(); else if (power.open) power.open = false; else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
 
-    // Umbra's eclipse: large behind the clock, then where the reader is. With a reader it turns into it, else it stays.
-    Eclipse {
-        id: sun
-        readonly property bool reads: root.lock.fingerprint !== ""
-        readonly property real to: reads ? 0.36 : 0.24
-        width: 420; moon: 0.5; light: root.accent; alive: root.appear > 0
-        x: Math.round((root.width - width) / 2)
-        y: { const a = clock.y + clock.height * 0.56 - height / 2, b = finger.restY + finger.big / 2 - height / 2; return a + (b - a) * root.settle }
-        scale: 1 + (to - 1) * root.settle
-        opacity: root.appear * (reads ? 1 - Math.max(0, (root.settle - 0.75) / 0.25) : 1 - Math.max(0, Math.min(1, root.centre * 1.5))) * (1 - root.unlockT)
-        visible: opacity > 0
-    }
-
-    // Cut from clear glass, in the same place as on the power menu.
     LockClock {
         id: clock
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.height * 0.11 - 40 * (1 - root.appear))
-        opacity: root.appear * (1 - root.unlockT) * (panel.crowded ? 1 - Math.min(1, root.centre) : 1)
+        y: Math.round(root.height * 0.4 - height / 2 - 24 * (1 - root.appear))
+        property real there: root.loginView ? 0 : 1
+        Behavior on there { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
+        opacity: root.appear * there * (1 - root.unlockT); visible: opacity > 0
+        scale: 0.92 + 0.08 * there
         backdrop: behind
     }
 
-    // ---------------- the panels ----------------
-    // always glass here, with the wallpaper soft behind it, whatever the look: there is nothing else on the screen
-    component Pane: Item {
-        id: pane
-        default property alias content: inside.data
-        property int side: 0          // -1 comes from the left, 1 from the right
-        height: panel.height; y: panel.y
-        opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - (side === 0 ? 0.7 : 0.35)) / 0.3))
-        visible: opacity > 0
-        scale: (0.94 + 0.06 * root.centre) * Math.max(0, 1 - panel.gone)
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(pane.x, pane.y) }
-        MouseArea { anchors.fill: parent }
-        Item { id: inside; anchors.fill: parent }
-    }
-    Item {
+    // ---------------- the panel ----------------
+    // Everything in it is laid out for a panel 1280 by 566 and made smaller together on a small screen (`k`).
+    QtObject {
         id: panel
         readonly property bool reads: root.lock.fingerprint !== ""
-        readonly property int core: 420
-        readonly property int gap: 14
-        readonly property int pad: 24
-        readonly property int side: Math.min(372, Math.floor((root.width - 40 - core) / 2) - gap)
-        readonly property bool hasLeft: left.any && side > 260
-        readonly property bool hasRight: (messages.any || song.shown) && side > 260
-        // no room under the clock: the panels take the middle and the clock steps back
-        readonly property int under: Math.round(clock.y + clock.height + 36)
-        readonly property bool crowded: under + height + 24 > root.height
-        readonly property real gone: { const x = Math.max(0, (root.unlockT - 0.3) / 0.7); return 2.3 * x * x * x - 1.3 * x * x }
-        width: core + (hasLeft ? side + gap : 0) + (hasRight ? side + gap : 0)
-        height: Math.min(root.height - 48, reads ? 404 : hasLeft || hasRight ? 356 : 270)
-        // together they stand in the middle, however many there are
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((crowded ? (root.height - height) / 2 : under) + 30 * (1 - root.centre))
+        readonly property int core: 440
+        readonly property int wing: 420
+        readonly property bool room: root.width >= 1100
+        readonly property bool hasLeft: left.any && room
+        readonly property bool hasRight: (messages.any || song.shown) && room
+        readonly property int full: core + (hasLeft ? wing : 0) + (hasRight ? wing : 0)
+        readonly property int high: reads || hasLeft || hasRight ? 566 : 412
+        readonly property real k: Math.min(1, (root.width - 48) / full, (root.height - 48) / high)
+        // unlocking: the sides close first, then the column folds away
+        readonly property real shut: { const x = Math.min(1, root.unlockT / 0.35); return x * x }
+        readonly property real fold: { const x = Math.max(0, (root.unlockT - 0.3) / 0.7); return 2.3 * x * x * x - 1.3 * x * x }
+        readonly property real open: root.wings * (1 - shut)
         // a song that begins while this is open moves the others over
-        readonly property int middleX: x + (hasLeft ? side + gap : 0)
-        property real midX: middleX
-        Behavior on midX { enabled: root.centre > 0.9; NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
+        property real leftW: hasLeft ? wing : 0
+        property real rightW: hasRight ? wing : 0
+        Behavior on leftW { enabled: root.wings > 0.9; NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
+        Behavior on rightW { enabled: root.wings > 0.9; NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
+        property real rise: root.loginView ? 0 : 90
+        Behavior on rise { NumberAnimation { duration: BarStyle.ms(250); easing.type: Easing.OutCubic } }
+        readonly property real coreX: shell.x + leftW * open * k          // on the screen
     }
-    Pane {
-        visible: opacity > 0 && panel.hasLeft; side: -1
-        width: panel.side; x: panel.midX - panel.gap - width + 40 * (1 - root.centre)
-        LockSide { id: left; awake: root.centre > 0.05 && panel.hasLeft; anchors { fill: parent; margins: panel.pad } }
-    }
-    Pane {
-        id: rightPane
-        visible: opacity > 0 && panel.hasRight; side: 1
-        width: panel.side; x: panel.midX + panel.core + panel.gap - 40 * (1 - root.centre)
-        Item {
-            anchors { fill: parent; margins: panel.pad }
-            LockMusic { id: song; width: parent.width; height: messages.any ? implicitHeight : parent.height; points: root.lock.visualizerPoints; stage: rightPane; corners: BarStyle.radiusPane }
-            LockMessages { id: messages; visible: any; width: parent.width; y: song.shown ? song.height + 20 : 0; height: parent.height - y }
-        }
-    }
-    Pane {
-        id: middlePane
-        width: panel.core; x: panel.midX
-        Item {
-            id: middle
-            anchors.fill: parent
-            // what is in it sits in the middle of the height, with or without a reader
-            readonly property int first: Math.round((height - (panel.reads ? 366 : 218)) / 2)
+    Item {
+        id: shell
+        width: (panel.core + (panel.leftW + panel.rightW) * panel.open) * panel.k; height: panel.high * panel.k
+        x: (root.width - width) / 2; y: Math.round((root.height - panel.high * panel.k) / 2 + panel.rise)
+        opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3)); visible: opacity > 0.01
+        scale: (0.92 + 0.08 * root.centre) * Math.max(0, 1 - panel.fold)
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.max(0.6, Math.min(0.86, BarStyle.glassTint))); origin: Qt.point(shell.x, shell.y) }
+        MouseArea { anchors.fill: parent }
 
-            LockAvatar {
-                id: avatar
-                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first
-                size: 88
-                state: root.authState
-            }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 96; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(24); font.weight: Font.Bold }
+        Item {
+            anchors.fill: parent; clip: panel.open < 0.999
+            Item {
+                id: board
+                width: panel.leftW + panel.core + panel.rightW; height: panel.high
+                scale: panel.k; transformOrigin: Item.TopLeft
+                x: -panel.leftW * (1 - panel.open) * panel.k
 
+                LockSide { id: left; awake: root.wings > 0.5 && panel.hasLeft; visible: panel.leftW > 0 && panel.open > 0; opacity: Math.min(1, panel.open); x: panel.leftW - panel.wing + 20; y: 20; width: 392; height: parent.height - 40 }
+                Item {
+                    id: right
+                    readonly property int gap: 12
+                    visible: panel.rightW > 0 && panel.open > 0; opacity: Math.min(1, panel.open)
+                    x: panel.leftW + panel.core + 8; y: 20; width: 392; height: parent.height - 40
+                    Rectangle {
+                        id: post; visible: messages.any; width: parent.width; height: song.shown ? Math.min(messages.implicitHeight + 36, parent.height - 108 - right.gap) : parent.height; radius: BarStyle.radiusLarge; color: BarStyle.card
+                        LockMessages { id: messages; anchors { fill: parent; margins: 18 } }
+                    }
+                    Rectangle {
+                        id: songCard
+                        visible: song.shown; anchors.bottom: parent.bottom; width: parent.width; height: messages.any ? parent.height - post.height - right.gap : parent.height; radius: BarStyle.radiusLarge; color: BarStyle.card
+                        LockMusic { id: song; tall: songCard.height > 230; anchors { fill: parent; margins: tall ? 22 : 14 } points: root.lock.visualizerPoints; stage: songCard; corners: BarStyle.radiusLarge }
+                    }
+                }
+
+                Item {
+                    id: middle
+                    x: panel.leftW; width: panel.core; height: parent.height
+                    // without a reader what is there spreads out, so nothing is left over at the bottom
+                    readonly property int slack: panel.reads || panel.high < 500 ? 0 : 1
+                    LockAvatar {
+                        id: avatar
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 26 + middle.slack * 34
+                        size: 190 + middle.slack * 30
+                        state: root.authState
+                    }
+                    Row {
+                        id: names
+                        x: 30; y: 236 + middle.slack * 86; spacing: 10
+                        Chip { icon: "person"; text: root.userName }
+                        Chip {
+                            readonly property bool bad: root.lock.failed
+                            icon: root.lock.unlocking ? "lock_open" : bad ? "error" : root.capsLock ? "keyboard_capslock" : "lock"
+                            text: root.lock.unlocking ? "Unlocked" : root.lock.verifying ? (root.slowCheck ? "Still checking" : "Checking") : bad ? (root.lock.failCount >= 3 ? "Wrong " + root.lock.failCount + " times" : "Wrong password") : root.capsLock ? "Caps Lock is on" : "Locked"
+                            ink: bad ? BarStyle.danger : root.capsLock || root.lock.unlocking ? BarStyle.accent : BarStyle.text
+                        }
+                    }
         Item {
             id: fieldWrap
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: middle.first + 142; width: 372; height: 56
+            x: 30; y: names.y + 54; width: 380; height: 46
 
             property real shakeOffset: 0
             property bool showPassword: false
@@ -233,16 +238,17 @@ Item {
             }
             SequentialAnimation {
                 id: shakeAnim
-                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -12; duration: 40 }
-                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 12; duration: 80 }
-                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -6; duration: 60 }
-                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 40 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -6; duration: 50 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 6; duration: 50 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: -4; duration: 50 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 4; duration: 50 }
+                NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 50 }
             }
 
-            Rectangle { anchors.fill: parent; radius: height / 2; opacity: fieldWrap.chrome; color: BarStyle.cardHigh }
+            Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; opacity: fieldWrap.chrome; color: BarStyle.cardHigh }
             Rectangle {
                 anchors.fill: parent
-                radius: height / 2
+                radius: BarStyle.radiusMedium
                 opacity: fieldWrap.chrome
                 color: "transparent"
                 border.width: root.lock.failed || root.lock.verifying || root.lock.unlocking || root.lock.fingerprint === "off" ? 2 : 0
@@ -256,8 +262,8 @@ Item {
             LockIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: 20
-                text: root.capsLock ? "keyboard_capslock" : root.lock.failed ? "error" : "lock"
+                anchors.leftMargin: 14
+                text: root.capsLock ? "keyboard_capslock" : root.lock.failed ? "error" : "key"
                 fill: 1
                 iconSize: 18
                 color: root.lock.failed ? Appearance.colors.colError : root.fg
@@ -267,8 +273,11 @@ Item {
             TextInput {
                 id: passwordInput
                 anchors.fill: parent
-                anchors.leftMargin: 52
-                anchors.rightMargin: 96
+                anchors.leftMargin: 76
+                anchors.rightMargin: 76
+                horizontalAlignment: TextInput.AlignHCenter
+                cursorVisible: false
+                cursorDelegate: Item {}
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: fieldWrap.showPassword ? TextInput.Normal : TextInput.Password
                 color: fieldWrap.showPassword ? root.fg : "transparent"
@@ -314,7 +323,7 @@ Item {
                 }
 
                 LockText {
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.centerIn: parent
                     visible: opacity > 0
                     text: "Password"
                     color: root.fg
@@ -326,9 +335,9 @@ Item {
 
             // outside the TextInput (which clips): tall, so the shapes can fall past the pill
             PasswordChars {
-                x: 52
-                y: (fieldWrap.height - height) / 2
-                width: fieldWrap.width - 52 - 96
+                // in the middle of the field, however long the password is
+                width: Math.min(fieldWrap.width - 152, root.shownLength * 20 + 8)
+                x: (fieldWrap.width - width) / 2; y: (fieldWrap.height - height) / 2
                 height: 180
                 state: root.authState
                 visible: !fieldWrap.showPassword && root.shownLength > 0
@@ -356,10 +365,10 @@ Item {
                 id: submitBtn
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
-                anchors.rightMargin: 9
-                width: 36
-                height: 36
-                radius: width / 2
+                anchors.rightMargin: 6
+                width: 34
+                height: 34
+                radius: Math.max(0, BarStyle.radiusMedium - 4)
                 color: root.accent
                 opacity: (root.lock.verifying ? 0.45 : (passwordInput.text.length > 0 || root.lock.pseudoLock ? 1 : 0.45)) * fieldWrap.chrome
                 Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -381,33 +390,55 @@ Item {
         }
 
 
-            // one line under the field, only when there is something to say
-            BarText {
-                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 202
-                readonly property bool bad: root.lock.failed
-                text: root.lock.verifying ? (root.slowCheck ? "Still checking" : "Checking") : bad ? (root.lock.failCount >= 3 ? "Wrong password, " + root.lock.failCount + " times" : "Wrong password") : root.capsLock ? "Caps Lock is on" : ""
-                color: bad ? BarStyle.danger : BarStyle.subtext
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter; y: fieldWrap.y + 58 + middle.slack * 12; spacing: 8
+                        Chip { slim: true; icon: "schedule"; text: DateTime.time }
+                        Chip { slim: true; visible: glance.battery; icon: glance.plugged ? "battery_charging_full" : glance.level < 0.2 ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%"; ink: !glance.plugged && glance.level < 0.2 ? BarStyle.danger : BarStyle.text }
+                        Chip { slim: true; visible: NiriService.keyboardLayoutNames.length > 1; icon: "keyboard"; text: String(NiriService.keyboardLayoutNames[NiriService.currentKeyboardLayoutIndex] ?? "").slice(0, 2).toUpperCase() }
+                    }
+                }
             }
         }
     }
+    component Chip: Rectangle {
+        id: chip
+        property string icon
+        property string text
+        property color ink: BarStyle.text
+        property bool slim: false
+        width: slim ? words.width + 24 : 185; height: slim ? 32 : 44; radius: BarStyle.radiusMedium; color: BarStyle.card
+        Row {
+            id: words
+            anchors.centerIn: parent; spacing: 8
+            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: chip.icon; size: chip.slim ? 16 : 19; fill: 1; color: chip.ink }
+            BarText { anchors.verticalCenter: parent.verticalCenter; width: chip.slim ? implicitWidth : Math.min(implicitWidth, 135); elide: Text.ElideRight; textFormat: Text.PlainText; text: chip.text; color: chip.ink; font.pixelSize: BarStyle.px(chip.slim ? 13 : 14); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+        }
+    }
+    QtObject {
+        id: glance
+        readonly property var dev: UPower.displayDevice
+        readonly property bool battery: dev.ready && dev.isLaptopBattery
+        readonly property real level: battery ? dev.percentage : 0
+        readonly property bool plugged: battery && [UPowerDeviceState.FullyCharged, UPowerDeviceState.Charging, UPowerDeviceState.PendingCharge].includes(dev.state)
+    }
 
     // ---------------- the reader ----------------
-    // Under the clock, large; it moves into the panel when that opens. Only there while the reader listens.
+    // Near the foot of the screen; it moves into the panel when that opens. Only there while the reader listens.
     Item {
         id: finger
         readonly property string st: root.lock.fingerprint
         property string last: "ready"
         onStChanged: if (st !== "") last = st
         readonly property real t: Math.max(0, Math.min(1, root.centre))
-        readonly property real big: 168
-        readonly property real small: 118
-        readonly property real restY: Math.min(clock.y + clock.height + 60, root.height - big - 80)
-        width: big; height: big
-        scale: (1 + (small / big - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.gone) : 1)
-        x: Math.round((root.width - width) / 2 + (panel.midX + (panel.core - root.width) / 2) * t)
-        y: Math.round(restY + (panel.y + middle.first + 228 + (small - big) / 2 - restY) * t)
-        opacity: (st === "" ? 0 : 1) * Math.max(root.loginView ? 1 : 0, (root.settle - 0.6) / 0.4) * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))
-        Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: BarStyle.ms(250) } }
+        readonly property real small: 150 * panel.k
+        readonly property real restY: root.height * 0.86
+        readonly property real homeY: shell.y + 476 * panel.k
+        width: 190; height: 190
+        scale: (1 + (small / 190 - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.fold) : 1)
+        x: root.width / 2 + (panel.coreX + panel.core * panel.k / 2 - root.width / 2) * t - width / 2
+        y: Math.round(restY + (homeY - restY) * t - height / 2)
+        opacity: (st === "" ? 0 : 1) * root.appear * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))
+        Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: BarStyle.ms(200) } }
         FingerReader {
             anchors.fill: parent
             look: Config.options?.bars?.lock?.reader ?? "liquid"
@@ -415,23 +446,15 @@ Item {
             ink: finger.t > 0.5 ? BarStyle.text : "#ffffff"
         }
         LockText {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 8 }
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: -26 }
             text: finger.st === "off" ? "Use your password" : finger.st === "miss" ? "Not recognised" : ""
             font.pixelSize: Math.round(14 / finger.scale); font.weight: Font.Medium; color: finger.t > 0.5 ? BarStyle.text : "#ffffff"
-            scale: 1
         }
     }
 
-    // before a key is pressed: a word on the weather, the battery and the messages
-    LockGlance {
-        id: glance
-        x: Math.round((root.width - width) / 2); y: root.height - height - 40
-        opacity: root.settle * (1 - Math.max(0, Math.min(1, root.centre * 1.6))) * (1 - root.unlockT)
-        visible: opacity > 0
-    }
     LockPower {
         id: power
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 32; bottomMargin: 32 }
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 28; bottomMargin: 28 }
         backdrop: behind; shown: root.loginView && !root.lock.unlocking
         onRun: kind => { if (!root.lock.pseudoLock) root.lock.power(kind); open = false }
     }

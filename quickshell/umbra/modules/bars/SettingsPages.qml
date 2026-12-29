@@ -16,9 +16,6 @@ QtObject {
         const n = name.toLowerCase(), real = (names[n] ?? name).toLowerCase(), i = list.findIndex(p => p.name.toLowerCase() === real)
         return i >= 0 ? i : list.findIndex(p => p.head.toLowerCase() === real)
     }
-    // the picture at the top of a page (PageScene); pages without one just have their name
-    readonly property var scenes: ({ "Theme and colours": "wallpaper", "Wallpaper": "wallpaper", "Motion": "glass", "Glass": "glass", "Text and corners": "text", "Bar": "bar", "Song": "bar", "Dock": "dock", "Side panels": "panels",
-        "Weather": "weather", "Clipboard": "clip", "Launcher": "launcher", "Screen capture": "shots", "Equaliser": "eq", "Messages": "messages", "Volume pop-up": "osd", "Lock screen": "lock", "Power menu": "power", "Extras": "extras" })
     readonly property var heads: [{ name: "Home", icon: "home" }, { name: "Look", icon: "palette" }, { name: "Bar and dock", icon: "toolbar" }, { name: "Panels", icon: "side_navigation" }, { name: "Apps", icon: "apps" }, { name: "Alerts", icon: "notifications" }, { name: "Lock and power", icon: "lock" }, { name: "Extras", icon: "extension" }, { name: "You", icon: "person" }]
     readonly property var list: [
         // ---- Home
@@ -143,7 +140,7 @@ QtObject {
                 { t: "choice", icon: "left_click", label: "Open things with", path: "files.oneClick", def: false, opts: [{ v: false, l: "Two clicks" }, { v: true, l: "One click" }] },
                 { t: "toggle", icon: "search", label: "Folders from the launcher open here", path: "files.launcher", def: true },
                 { t: "actions", icon: "folder_open", label: "Eclipse, the file manager", acts: [{ text: "Open", cmd: ["eclipse-files"] }] } ] } ] },
-        { head: "Apps", name: "Equaliser", icon: "equalizer", blurb: "The curve itself is in the music panel", groups: [
+        { head: "Apps", name: "Equaliser", icon: "equalizer", blurb: "The sliders are in the music panel", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "equalizer", label: "Equaliser", path: "bars.eq.on", def: false },
                 { t: "toggle", icon: "hearing", label: "Same sound on both sides", path: "bars.eq.mono", def: false },

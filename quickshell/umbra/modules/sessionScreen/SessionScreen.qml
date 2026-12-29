@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -15,54 +14,82 @@ import qs.modules.lockScreen
 Scope {
     id: root
 
-    // One round button of the bar. Hold it (mouse, finger or Enter): a ring closes around it, and when it is whole the action runs.
-    // Letting go opens it again. The heavier the action, the longer the hold. Hold-to-confirm is ilyamiro's idea (serpantinum).
+    // A round lens of clear glass, after ilyamiro's power actions (serpantinum, AGPL-3.0), with the liquid of the Material You
+    // theme by Darkkal44 (MIT). Hold it (mouse, finger or Enter) and a wave fills it; when it is full the action runs. Letting
+    // go drains it. The heavier the action, the longer the hold.
     component SessionButton: Item {
         id: sb
         required property string icon
+        required property string label
+        required property ShaderEffectSource backdrop
+        property point origin                   // of this lens, on the backdrop
         property color tone: BarStyle.accent
         property color ink: BarStyle.onAccent
-        property bool danger: false
         property real weight: 1
         property bool selected: false
-        readonly property bool lit: hold.resting || hold.holding
+        readonly property real level: hold.level
+        readonly property bool lit: hold.resting || hold.level > 0.001
         readonly property alias hovered: hold.hovered
-        readonly property alias face: disc
+        readonly property alias face: lens      // where the exit effect starts from
         signal activated()
         signal tapped()
         function press(): void { hold.keyDown() }
         function release(): void { hold.keyUp() }
-        readonly property real fill: hold.fired ? 1 : Math.max(0, (hold.level - 0.5) * 2)
-        width: 88; height: 88
+        width: 128; height: 128 + 40
 
-        Rectangle {
-            id: disc
+        Item {
+            id: lens
             property real bob: 0
-            anchors.centerIn: parent; width: 64; height: 64; radius: 32
-            color: sb.lit ? sb.tone : "transparent"
-            Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            scale: (hold.holding ? 1.02 : sb.lit ? 1.16 : 1) + disc.bob
-            Behavior on scale { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
-            BarIcon { anchors.centerIn: parent; name: sb.icon; size: 30; fill: 1; color: sb.lit ? sb.ink : sb.danger ? sb.tone : BarStyle.text; Behavior on color { ColorAnimation { duration: BarStyle.motionFast } } }
+            width: 128; height: 128
+            transform: Translate { y: lens.bob }
+            scale: hold.holding ? 0.97 : sb.lit ? 1.04 : 1
+            Behavior on scale { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutBack } }
+            GlassPane {
+                anchors.fill: parent; radius: 64; backdrop: sb.backdrop; origin: Qt.point(sb.origin.x, sb.origin.y + lens.bob)
+                bevel: 46; bend: 62; frost: 1.5
+                color: Qt.alpha(BarStyle.surface, sb.lit ? 0.14 : 0.34)
+                Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
+            }
+            ShaderEffect {
+                anchors.fill: parent; visible: sb.level > 0.001
+                property real radius: 64
+                property real fillLevel: sb.level
+                property real waveAmp: sb.level < 0.99 ? Math.min(14, 128 * sb.level, 128 * (1 - sb.level)) * Math.sin(sb.level * Math.PI) : 0
+                property vector2d itemSize: Qt.vector2d(width, height)
+                property real phase: 0
+                property real vertical: 1
+                property color color1: Qt.darker(sb.tone, 1.12)
+                property color color2: sb.tone
+                property vector4d params: Qt.vector4d(1, 0, 0, 0)
+                fragmentShader: Qt.resolvedUrl("fluid_wave.frag.qsb")
+                NumberAnimation on phase { running: sb.level > 0 && sb.level < 1; loops: Animation.Infinite; from: 0; to: Math.PI * 2; duration: 800 }
+            }
+            // the rim again, over the liquid: it is inside the glass
+            GlassPane { anchors.fill: parent; radius: 64; bevel: 46; color: "transparent"; visible: sb.level > 0.001 }
+            Rectangle { anchors.fill: parent; radius: 64; color: "#ffffff"; opacity: 0; NumberAnimation on opacity { id: flash; running: false; from: 0.6; to: 0; duration: 420; easing.type: Easing.OutExpo } }
+            BarIcon { anchors.centerIn: parent; name: sb.icon; size: 42; fill: 1; color: "#ffffff" }
+            // the same icon in the dark colour, only where the liquid is
+            Item {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 128 * sb.level; clip: true
+                BarIcon { x: (128 - width) / 2; y: (128 - height) / 2 - (128 - parent.height); name: sb.icon; size: 42; fill: 1; color: sb.ink }
+            }
         }
-        Shape {
-            anchors.centerIn: parent; width: 84; height: 84; visible: sb.fill > 0.001; preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeColor: Qt.alpha(sb.tone, 0.25); strokeWidth: 4; fillColor: "transparent"; PathAngleArc { centerX: 42; centerY: 42; radiusX: 40; radiusY: 40; startAngle: 0; sweepAngle: 360 } }
-            ShapePath { strokeColor: sb.tone; strokeWidth: 4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 42; centerY: 42; radiusX: 40; radiusY: 40; startAngle: -90; sweepAngle: 360 * sb.fill } }
-        }
+        BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 128 + 16; text: sb.label; color: "#ffffff"; font.pixelSize: BarStyle.px(16); font.weight: Font.Bold; style: Text.Raised; styleColor: "#80000000" }
+
         // a quick tap only nudges it: it does nothing until it is held
         SequentialAnimation {
             id: nudge
-            NumberAnimation { target: disc; property: "bob"; to: -0.12; duration: 80; easing.type: Easing.OutQuad }
-            NumberAnimation { target: disc; property: "bob"; to: 0; duration: 260; easing.type: Easing.OutBack }
+            NumberAnimation { target: lens; property: "bob"; to: -9; duration: 90; easing.type: Easing.OutQuad }
+            NumberAnimation { target: lens; property: "bob"; to: 0; duration: 340; easing.type: Easing.OutBounce }
         }
         HoldLogic {
             id: hold
-            anchors.fill: parent
+            width: 128; height: 128
             weight: sb.weight
             base: Math.max(0.2, (Config.options?.bars?.power?.hold ?? 650) / 1000 - 0.1)
             selected: sb.selected
-            onActivated: sb.activated()
+            onActivated: { flash.restart(); sb.activated() }
             onTapped: { nudge.restart(); sb.tapped() }
         }
     }
@@ -89,7 +116,7 @@ Scope {
             Item {
                 id: stage
                 anchors.fill: parent
-                opacity: Math.min(content.enter * 3, 1)
+                opacity: Math.min(content.enter * 2.5, 1)
 
                 // the wallpaper, sharp, for the glass to bend; the same picture and clock as the lock screen, so Lock has no seam
                 LockBackdrop {
@@ -99,7 +126,7 @@ Scope {
                     visible: !fx.covered
                 }
                 ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
-                Rectangle { anchors.fill: parent; color: "black"; opacity: 0.22 * (1 - content.leave); visible: !fx.covered }
+                Rectangle { anchors.fill: parent; color: "black"; opacity: 0.36 * (1 - content.leave); visible: !fx.covered }
                 LockClock {
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round(parent.height * 0.11 - 24 * (1 - Math.min(1, content.enter * 1.6)))
@@ -110,11 +137,10 @@ Scope {
                 MouseArea { anchors.fill: parent; onClicked: if (content.chosen < 0) GlobalStates.sessionOpen = false }
                 Item {
                     id: content
-                    readonly property int pad: 12
-                    width: actionRow.width + 2 * pad; height: 112
+                    width: actionRow.width; height: 168
                     x: Math.round((parent.width - width) / 2)
-                    y: Math.round(Math.min(parent.height * 0.52, parent.height - height - 110) + 34 * (1 - Math.min(1, content.enter * 1.4)))
-                    opacity: fx.covered ? 0 : Math.min(1, content.enter * 2) * (content.fadeBackdrop ? 1 : 1 - content.leave)      // not visible:false, it keeps the keyboard focus
+                    y: Math.round(Math.min(parent.height * 0.54, parent.height - height - 100))
+                    opacity: fx.covered ? 0 : 1      // not visible:false, it keeps the keyboard focus
 
                     focus: true
                     property int sel: -1
@@ -166,7 +192,7 @@ Scope {
                         if (!actions[chosen].lock) send()
                         GlobalStates.sessionOpen = false
                     }
-                    NumberAnimation on enter { id: enterAnim; from: 0; to: 1; duration: 720; easing.type: Easing.OutCubic; running: true }
+                    NumberAnimation on enter { id: enterAnim; from: 0; to: 1; duration: BarStyle.ms(220); running: true }
                     NumberAnimation { id: leaveAnim; target: content; property: "leave"; from: 0; to: 1; duration: 340; easing.type: Easing.InOutCubic }
                     // If the effect never gets to send the command (no frames are being drawn), send it and close anyway
                     Timer { id: exitGuard; interval: 1600; onTriggered: if (!content.sent) content.finish() }
@@ -192,11 +218,9 @@ Scope {
 
                     Component.onCompleted: content.forceActiveFocus()
 
-                    GlassPane { anchors.fill: parent; radius: height / 2; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(content.x, content.y) }
-                    MouseArea { anchors.fill: parent }
                     Row {
                         id: actionRow
-                        x: content.pad; y: 12; spacing: 6
+                        spacing: 36
                         Repeater {
                             id: caps
                             model: content.actions
@@ -204,35 +228,28 @@ Scope {
                                 id: cap
                                 required property var modelData
                                 required property int index
-                                // each tile rises a beat after the one before it
-                                readonly property real appear: { const t = Math.max(0, Math.min(1, (content.enter - index * 0.06) / 0.5)); return 1 - Math.pow(1 - t, 3) }
-                                icon: modelData.icon
-                                danger: modelData.danger === true
-                                tone: danger ? "#e5534b" : BarStyle.accent; ink: danger ? "#ffffff" : BarStyle.onAccent
+                                // each lens rises a beat after the one before it
+                                readonly property real appear: { const t = Math.max(0, Math.min(1, (content.enter - index * 0.07) / 0.7)); return 1 - Math.pow(1 - t, 3) }
+                                readonly property real down: (1 - appear) * 30
+                                readonly property bool chosen: content.chosen === index
+                                icon: modelData.icon; label: modelData.label
+                                backdrop: behind; origin: Qt.point(content.x + x, content.y + down)
+                                tone: modelData.danger ? "#e5534b" : BarStyle.accent; ink: modelData.danger ? "#ffffff" : BarStyle.onAccent
                                 weight: modelData.weight ?? 1
                                 selected: content.sel === index
-                                opacity: appear
-                                transform: Translate { y: (1 - cap.appear) * 26 }
+                                opacity: appear * (chosen && content.fadeBackdrop ? 1 : 1 - content.leave)
+                                transform: Translate { y: cap.down }
                                 onHoveredChanged: if (hovered) content.sel = -1
                                 onActivated: content.run(index)
-                                onTapped: { content.hintText = "Keep holding"; hintReset.restart() }
+                                onTapped: { content.hintText = "Keep holding to " + modelData.label.toLowerCase(); hintReset.restart() }
                             }
                         }
                     }
-                    // the name of the one you are on, right under it; a warning takes the middle
                     BarText {
-                        id: nameLine
-                        readonly property int one: content.chosen >= 0 ? content.chosen : content.near
-                        property int last: 0
-                        onOneChanged: if (one >= 0) last = one
-                        readonly property bool wide: content.warn !== ""
-                        text: content.warn || content.hintText || (content.actions[last]?.label ?? "")
-                        opacity: one >= 0 || wide ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
-                        x: Math.round(wide ? (parent.width - width) / 2 : content.pad + last * (88 + actionRow.spacing) + 44 - width / 2)
-                        Behavior on x { enabled: !nameLine.wide; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
-                        y: parent.height + 18
-                        font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: wide ? BarStyle.warning : "#ffffff"; style: Text.Raised; styleColor: "#80000000"
+                        anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 34
+                        text: content.warn || content.hintText || "Hold to confirm"
+                        opacity: content.enter * (1 - content.leave)
+                        font.pixelSize: BarStyle.px(15); font.weight: content.warn !== "" ? Font.DemiBold : Font.Medium; color: content.warn !== "" ? BarStyle.warning : "#ffffff"; style: Text.Raised; styleColor: "#80000000"
                     }
                     Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "" }
                 }
