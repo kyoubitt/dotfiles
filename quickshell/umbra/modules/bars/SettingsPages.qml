@@ -119,9 +119,13 @@ QtObject {
         { head: "Apps", name: "Launcher", icon: "search", blurb: "", groups: [
             { title: "", rows: [
                 { t: "list", icon: "hide_source", hint: "Part of a name. Typing the name still finds it", label: "Hidden from the app list", path: "iris.launcher.hidden" } ] } ] },
+        { head: "Apps", name: "Browser", icon: "language", blurb: "For links everywhere and for Super+B", groups: [
+            { title: "", rows: [
+                { t: "browser", label: "", hint: "" } ] } ] },
         { head: "Apps", name: "Screen capture", icon: "screenshot_region", blurb: "Screenshots and recordings", groups: [
             { title: "", rows: [
-                { t: "choice", icon: "screenshot_region", label: "Space and Enter", path: "bars.shots.action", def: "copy", opts: [{ v: "copy", l: "Copy" }, { v: "save", l: "Save and copy" }] },
+                { t: "choice", icon: "screenshot_region", label: "When I let go", hint: "The tools let you change the box and draw before it is taken", path: "bars.shots.release", def: "done", opts: [{ v: "done", l: "Copy and save" }, { v: "copy", l: "Copy" }, { v: "tools", l: "Show the tools" }] },
+                { t: "toggle", icon: "arrow_selector_tool", label: "Show the pointer", path: "bars.shots.shotPointer", def: false },
                 { t: "text", icon: "folder", label: "Screenshot folder", path: "bars.shots.folder", def: "", ghost: "Pictures/Screenshots" } ] },
             { title: "Recording", rows: [
                 { t: "toggle", icon: "volume_up", hint: "What the speakers play", label: "Record the sound", path: "bars.shots.sound", def: true },

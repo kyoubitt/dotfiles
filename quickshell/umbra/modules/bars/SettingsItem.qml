@@ -26,11 +26,11 @@ SettingsRow {
     readonly property var saved: Config.getNestedValue(spec.path, spec.def)
     // an old name for a choice counts as the usual one
     readonly property var value: spec.t === "choice" && !(spec.opts ?? []).some(o => (typeof o === "object" ? o.v : o) === saved) ? spec.def : saved
-    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed"].includes(spec.t)
+    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed", "browser"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
     highlightId: view.highlightId
-    title: ["overview", "user", "fingerprint", "lookpreview", "changed"].includes(spec.t) ? "" : spec.label
+    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser"].includes(spec.t) ? "" : spec.label
     icon: spec.t === "overview" || spec.t === "user" ? "" : (spec.icon ?? "")
     hint: spec.t === "overview" ? "" : (spec.hint ?? "")
     stacked: block || !!spec.art || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
@@ -53,7 +53,7 @@ SettingsRow {
     }
 
     Loader {
-        sourceComponent: ({ looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, lookpreview: lookC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
+        sourceComponent: ({ browser: browserC, looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, lookpreview: lookC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
             overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC })[row.spec.t]
     }
@@ -69,6 +69,7 @@ SettingsRow {
             BarText { id: folderText; anchors.centerIn: parent; text: "Show " + (folderBtn.t?.name ?? "") + " wallpapers"; color: folderBtn.ink }
         } } }
     Component { id: lockC; LockTiles { width: row.inner; readers: row.spec.t === "readertiles"; opts: row.spec.opts; value: row.value; onPicked: v => Config.setNestedValue(row.spec.path, v) } }
+    Component { id: browserC; BrowserTiles { width: row.inner } }
     Component { id: looksC; LookTiles { width: row.inner } }
     // every row that is not as it came; a click goes there
     Component { id: changedC; Column {

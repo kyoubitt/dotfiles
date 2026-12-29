@@ -167,7 +167,7 @@ alias apt-get='man pacman'
 alias please='sudo'
 alias jctl="journalctl -p 3 -xb"
 alias nf='neofetch'
-alias ff='fastfetch'
+alias ff='umbra-fetch'
 alias q='exit'
 alias h='history'
 alias c='clear'
@@ -201,7 +201,7 @@ set -gx CARGO_HOME $HOME/.cargo
 fish_add_path $GOPATH/bin $CARGO_HOME/bin ~/.npm-global/bin
 # Auto-run fastfetch on terminal start
 if status is-interactive
-    fastfetch
+    if type -q umbra-fetch; umbra-fetch; else if type -q fastfetch; fastfetch; end
 end
 set -q XDG_DATA_DIRS; or set -gx XDG_DATA_DIRS /usr/local/share /usr/share
 set -gx XDG_DATA_DIRS $XDG_DATA_DIRS /var/lib/flatpak/exports/share $HOME/.local/share/flatpak/exports/share

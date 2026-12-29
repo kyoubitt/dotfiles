@@ -176,7 +176,7 @@ alias apt-get='man pacman'
 alias please='sudo'
 alias jctl="journalctl -p 3 -xb"
 alias nf='neofetch'
-alias ff='fastfetch'
+alias ff='umbra-fetch'
 alias q='exit'
 alias h='history'
 alias c='clear'
@@ -212,9 +212,11 @@ for p in "$GOPATH/bin" "$CARGO_HOME/bin" "$HOME/.npm-global/bin"; do
         export PATH="$PATH:$p"
     fi
 done
-export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
+# where programs are looked for: what was there, then the system's own and Flatpak's folders, each once
+typeset -TUx XDG_DATA_DIRS xdg_data_dirs
+xdg_data_dirs=(${xdg_data_dirs:#} /usr/local/share /usr/share /var/lib/flatpak/exports/share ~/.local/share/flatpak/exports/share)
 
 # Auto-run fastfetch on terminal start
 if [[ -o interactive ]]; then
-    fastfetch
+    if (( $+commands[umbra-fetch] )); then umbra-fetch; elif (( $+commands[fastfetch] )); then fastfetch; fi
 fi

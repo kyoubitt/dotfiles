@@ -292,7 +292,9 @@ Singleton {
                     property list<string> hidden: []
                 }
                 property JsonObject shots: JsonObject {
-                    property string action: "copy"         // what Space and Enter do: copy, save
+                    property string release: "done"        // letting go of the mouse: done (copy and save), copy, tools
+                    property bool shotPointer: false       // the pointer in pictures
+                    property string action: "copy"         // with the tools, what Space and Enter do: copy, save
                     property string folder: ""             // empty: Pictures/Screenshots
                     // recordings
                     property bool sound: true              // with what the speakers play

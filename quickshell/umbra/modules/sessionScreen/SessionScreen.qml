@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -16,72 +15,46 @@ import qs.modules.lockScreen
 Scope {
     id: root
 
-    // One tile of the menu. Hold it (mouse, finger or Enter) and it fills with liquid; when it is full the action runs.
-    // Letting go drains it again. The heavier the action, the longer the hold. The hold-to-confirm idea is ilyamiro's
-    // (serpantinum), the liquid shader is from the Material You theme by Darkkal44 (MIT).
-    component Face: Item {
-        property string icon
-        property string label
-        property color look
-        width: 164; height: 184
-        BarIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 48; name: parent.icon; size: 48; fill: 1; color: parent.look }
-        BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 124; text: parent.label; font.pixelSize: BarStyle.px(16); font.weight: Font.Bold; color: parent.look }
-    }
+    // One round button of the bar. Hold it (mouse, finger or Enter): a ring closes around it, and when it is whole the action runs.
+    // Letting go opens it again. The heavier the action, the longer the hold. Hold-to-confirm is ilyamiro's idea (serpantinum).
     component SessionButton: Item {
         id: sb
         required property string icon
-        required property string label
         property color tone: BarStyle.accent
         property color ink: BarStyle.onAccent
         property bool danger: false
         property real weight: 1
         property bool selected: false
-        readonly property alias level: hold.level
         readonly property bool lit: hold.resting || hold.holding
         readonly property alias hovered: hold.hovered
-        readonly property alias face: tile
+        readonly property alias face: disc
         signal activated()
         signal tapped()
         function press(): void { hold.keyDown() }
         function release(): void { hold.keyUp() }
-        // the liquid only shows while it is held; resting on it tints the tile
         readonly property real fill: hold.fired ? 1 : Math.max(0, (hold.level - 0.5) * 2)
-        width: 164; height: 184
+        width: 88; height: 88
 
         Rectangle {
-            id: tile
-            anchors.fill: parent
+            id: disc
             property real bob: 0
-            radius: BarStyle.radiusXL
-            color: sb.lit ? sb.danger ? Qt.alpha(sb.tone, 0.45) : Qt.tint(BarStyle.cardHigh, Qt.alpha(sb.tone, 0.24)) : BarStyle.card
-            border.width: sb.lit ? 2 : 0; border.color: Qt.alpha(sb.tone, 0.8)
+            anchors.centerIn: parent; width: 64; height: 64; radius: 32
+            color: sb.lit ? sb.tone : "transparent"
             Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
-            transform: Translate { y: tile.bob - (sb.lit ? 5 : 0) }
-            scale: hold.holding ? 0.97 : sb.lit ? 1.04 : 1
-            Behavior on scale { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutBack } }
-            ShaderEffect {
-                anchors.fill: parent; visible: sb.fill > 0.001
-                property real radius: tile.radius
-                property real fillLevel: sb.fill
-                property real waveAmp: sb.fill < 0.99 ? Math.min(12, height * sb.fill, height * (1 - sb.fill)) : 0
-                property vector2d itemSize: Qt.vector2d(width, height)
-                property real phase: 0
-                property real vertical: 1
-                property color color1: Qt.darker(sb.tone, 1.15)
-                property color color2: sb.tone
-                property vector4d params: Qt.vector4d(1, 0, 0, 0)
-                fragmentShader: Qt.resolvedUrl("fluid_wave.frag.qsb")
-                NumberAnimation on phase { running: sb.fill > 0 && sb.fill < 1; loops: Animation.Infinite; from: 0; to: Math.PI * 2; duration: 800 }
-            }
-            Face { icon: sb.icon; label: sb.label; look: sb.danger && !sb.lit ? sb.tone : BarStyle.text }
-            // the same again in the dark colour, only where the liquid is
-            Item { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: parent.height * sb.fill; clip: true; Face { icon: sb.icon; label: sb.label; y: parent.height - height; look: sb.ink } }
+            scale: (hold.holding ? 1.02 : sb.lit ? 1.16 : 1) + disc.bob
+            Behavior on scale { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+            BarIcon { anchors.centerIn: parent; name: sb.icon; size: 30; fill: 1; color: sb.lit ? sb.ink : sb.danger ? sb.tone : BarStyle.text; Behavior on color { ColorAnimation { duration: BarStyle.motionFast } } }
         }
-        // a quick tap only nudges the tile: it does nothing until it is held
+        Shape {
+            anchors.centerIn: parent; width: 84; height: 84; visible: sb.fill > 0.001; preferredRendererType: Shape.CurveRenderer
+            ShapePath { strokeColor: Qt.alpha(sb.tone, 0.25); strokeWidth: 4; fillColor: "transparent"; PathAngleArc { centerX: 42; centerY: 42; radiusX: 40; radiusY: 40; startAngle: 0; sweepAngle: 360 } }
+            ShapePath { strokeColor: sb.tone; strokeWidth: 4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 42; centerY: 42; radiusX: 40; radiusY: 40; startAngle: -90; sweepAngle: 360 * sb.fill } }
+        }
+        // a quick tap only nudges it: it does nothing until it is held
         SequentialAnimation {
             id: nudge
-            NumberAnimation { target: tile; property: "bob"; to: -9; duration: 110; easing.type: Easing.OutQuad }
-            NumberAnimation { target: tile; property: "bob"; to: 0; duration: 380; easing.type: Easing.OutBounce }
+            NumberAnimation { target: disc; property: "bob"; to: -0.12; duration: 80; easing.type: Easing.OutQuad }
+            NumberAnimation { target: disc; property: "bob"; to: 0; duration: 260; easing.type: Easing.OutBack }
         }
         HoldLogic {
             id: hold
@@ -137,10 +110,10 @@ Scope {
                 MouseArea { anchors.fill: parent; onClicked: if (content.chosen < 0) GlobalStates.sessionOpen = false }
                 Item {
                     id: content
-                    readonly property int pad: 28
-                    width: actionRow.width + 2 * pad; height: 380
+                    readonly property int pad: 12
+                    width: actionRow.width + 2 * pad; height: 112
                     x: Math.round((parent.width - width) / 2)
-                    y: Math.round(Math.min(parent.height * 0.46, parent.height - height - 32) + 34 * (1 - Math.min(1, content.enter * 1.4)))
+                    y: Math.round(Math.min(parent.height * 0.52, parent.height - height - 110) + 34 * (1 - Math.min(1, content.enter * 1.4)))
                     opacity: fx.covered ? 0 : Math.min(1, content.enter * 2) * (content.fadeBackdrop ? 1 : 1 - content.leave)      // not visible:false, it keeps the keyboard focus
 
                     focus: true
@@ -152,11 +125,11 @@ Scope {
                     // fx is how the screen goes once the capsule has fired (ExitFx): fade to black, dim under a moon, or CRT off
                     readonly property var hidden: [...(Config.options?.bars?.power?.hidden ?? [])]
                     readonly property var actions: [
-                        { id: "logout", icon: "logout", label: "Log out", weight: 0.9, says: "Closes your apps and goes back to the login screen", cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
-                        { id: "lock", icon: "lock", label: "Lock", weight: 0.6, lock: true, says: "Your apps stay open behind the lock screen", cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
-                        { id: "sleep", icon: "bedtime", label: "Sleep", weight: 0.8, says: "Pauses everything and uses almost no battery", cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
-                        { id: "restart", icon: "restart_alt", label: "Restart", weight: 1.3, says: "Closes your apps and starts the laptop again", cmd: ["systemctl", "reboot"] },
-                        { id: "off", icon: "power_settings_new", label: "Shut down", weight: 1.6, danger: true, says: "Closes your apps and turns the laptop off", cmd: ["systemctl", "poweroff"] }
+                        { id: "logout", icon: "logout", label: "Log out", weight: 0.9, cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
+                        { id: "lock", icon: "lock", label: "Lock", weight: 0.6, lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
+                        { id: "sleep", icon: "bedtime", label: "Sleep", weight: 0.8, cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
+                        { id: "restart", icon: "restart_alt", label: "Restart", weight: 1.3, cmd: ["systemctl", "reboot"] },
+                        { id: "off", icon: "power_settings_new", label: "Shut down", weight: 1.6, danger: true, cmd: ["systemctl", "poweroff"] }
                     ].filter(a => !content.hidden.includes(a.id))
                     property string hintText: ""
                     readonly property int near: { for (let i = 0; i < caps.count; i++) if (caps.itemAt(i)?.hovered) return i; return sel }
@@ -219,18 +192,11 @@ Scope {
 
                     Component.onCompleted: content.forceActiveFocus()
 
-                    GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(content.x, content.y) }
+                    GlassPane { anchors.fill: parent; radius: height / 2; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(content.x, content.y) }
                     MouseArea { anchors.fill: parent }
-                    LockAvatar { id: face; x: content.pad; y: 24; size: 56 }
-                    Column {
-                        x: content.pad + 72; anchors.verticalCenter: face.verticalCenter
-                        BarText { text: Config.options?.account?.name || SystemInfo.displayName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(20); font.weight: Font.Bold }
-                        BarText { text: "Up " + DateTime.uptime; color: BarStyle.subtext }
-                    }
-                    PanelButton { anchors { right: parent.right; rightMargin: content.pad - 6; verticalCenter: face.verticalCenter } tone: "plain"; size: 40; radius: 20; iconSize: 22; icon: "close"; onTapped: GlobalStates.sessionOpen = false }
                     Row {
                         id: actionRow
-                        x: content.pad; y: 104; spacing: 14
+                        x: content.pad; y: 12; spacing: 6
                         Repeater {
                             id: caps
                             model: content.actions
@@ -240,7 +206,7 @@ Scope {
                                 required property int index
                                 // each tile rises a beat after the one before it
                                 readonly property real appear: { const t = Math.max(0, Math.min(1, (content.enter - index * 0.06) / 0.5)); return 1 - Math.pow(1 - t, 3) }
-                                icon: modelData.icon; label: modelData.label
+                                icon: modelData.icon
                                 danger: modelData.danger === true
                                 tone: danger ? "#e5534b" : BarStyle.accent; ink: danger ? "#ffffff" : BarStyle.onAccent
                                 weight: modelData.weight ?? 1
@@ -249,17 +215,24 @@ Scope {
                                 transform: Translate { y: (1 - cap.appear) * 26 }
                                 onHoveredChanged: if (hovered) content.sel = -1
                                 onActivated: content.run(index)
-                                onTapped: { content.hintText = "Keep holding to " + modelData.label.toLowerCase(); hintReset.restart() }
+                                onTapped: { content.hintText = "Keep holding"; hintReset.restart() }
                             }
                         }
                     }
-                    // one line: what the tile under the pointer does, or what would go wrong
+                    // the name of the one you are on, right under it; a warning takes the middle
                     BarText {
-                        id: says
-                        x: content.pad; width: parent.width - 2 * content.pad; horizontalAlignment: Text.AlignHCenter
-                        y: 104 + 184 + Math.round((content.height - 288 - height) / 2)
-                        text: content.warn || content.hintText || (content.at ? content.at.says : "Hold a tile until it is full")
-                        font.pixelSize: BarStyle.px(15); color: content.warn ? BarStyle.warning : BarStyle.subtext
+                        id: nameLine
+                        readonly property int one: content.chosen >= 0 ? content.chosen : content.near
+                        property int last: 0
+                        onOneChanged: if (one >= 0) last = one
+                        readonly property bool wide: content.warn !== ""
+                        text: content.warn || content.hintText || (content.actions[last]?.label ?? "")
+                        opacity: one >= 0 || wide ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
+                        x: Math.round(wide ? (parent.width - width) / 2 : content.pad + last * (88 + actionRow.spacing) + 44 - width / 2)
+                        Behavior on x { enabled: !nameLine.wide; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
+                        y: parent.height + 18
+                        font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: wide ? BarStyle.warning : "#ffffff"; style: Text.Raised; styleColor: "#80000000"
                     }
                     Timer { id: hintReset; interval: 1800; onTriggered: content.hintText = "" }
                 }

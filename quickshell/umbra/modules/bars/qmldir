@@ -71,6 +71,7 @@ BarBattery 1.0 BarBattery.qml
 Roll 1.0 Roll.qml
 SettingsPages 1.0 SettingsPages.qml
 SettingsItem 1.0 SettingsItem.qml
+BrowserTiles 1.0 BrowserTiles.qml
 ShotCard 1.0 ShotCard.qml
 PanelTitle 1.0 PanelTitle.qml
 PanelLabel 1.0 PanelLabel.qml

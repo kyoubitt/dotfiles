@@ -2,5 +2,7 @@ background-opacity = 0.85
 background-blur = true
 font-family = "Maple Mono NF CN"
 font-family = "JetBrainsMono Nerd Font"
+font-style = Medium
+adjust-cell-height = 10%
 command = /usr/bin/zsh
 config-file = ?colors

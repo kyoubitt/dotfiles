@@ -69,7 +69,7 @@ binds {
     Mod+Return hotkey-overlay-title="Open Terminal: Ghostty" { spawn-sh "ghostty"; }
     Mod+Shift+Q hotkey-overlay-title="Lock Screen" { spawn-sh "~/.config/scripts/umbra lock"; }
     Mod+Shift+E hotkey-overlay-title="Power Menu" { spawn-sh "~/.config/scripts/umbra power"; }
-    Mod+B hotkey-overlay-title="Open Browser: Firefox" { spawn-sh "firefox"; }
+    Mod+B hotkey-overlay-title="Browser" repeat=false { spawn-sh "~/.config/scripts/umbra browser"; }
     Mod+E hotkey-overlay-title="File Manager: Thunar" { spawn-sh "thunar"; }
     Mod+V hotkey-overlay-title="Clipboard History" { spawn-sh "~/.config/scripts/umbra ipc clipboard toggle"; }
     Mod+W hotkey-overlay-title="Wallpapers" repeat=false { spawn-sh "~/.config/scripts/umbra wallpaper"; }
@@ -257,7 +257,7 @@ animations {
 // Window Rules
 // Application-specific rules
 window-rule {
-    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    match app-id=r#"(firefox|librewolf|zen)$"# title="^Picture-in-Picture$"
     open-floating true
 }
 
@@ -279,7 +279,7 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"firefox"#
+    match app-id=r#"^(firefox|librewolf|zen)"#
     match app-id=r#"google-chrome"#
     match app-id=r#"code"#
     match app-id=r#"obsidian$"#
@@ -300,7 +300,7 @@ window-rule {
 
 // System / auth dialogs
 window-rule {
-    match title=r#".*Sign in - Google Accounts — Mozilla Firefox"#
+    match title=r#".*Sign in - Google Accounts — (Mozilla Firefox|LibreWolf|Zen Browser)"#
     match title=r#".*(Dialog|Properties|Preferences|Settings|Rename).*"#
     match app-id=r#"zenity"#
     match app-id=r#"org\.kde\.polkit-kde-authentication-agent-1"#
@@ -437,7 +437,7 @@ window-rule {
 }
 
 window-rule {
-    match app-id="firefox"
+    match app-id="^(firefox|librewolf|zen)"
     geometry-corner-radius 0
     clip-to-geometry true
 }

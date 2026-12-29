@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# fastfetch with the drawn eclipse where the terminal can show pictures, the text one elsewhere, and none when there is no room.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch" pic="${XDG_CACHE_HOME:-$HOME/.cache}/umbra/fetch.png"
+read -r _ wide < <(stty size < /dev/tty 2> /dev/null); wide="${wide:-80}"
+logo=()
+if ((wide < 72)); then logo=(--logo none)
+elif [[ -z "${TMUX:-}${SSH_CONNECTION:-}${ZELLIJ:-}" && "$TERM" == @(xterm-ghostty|xterm-kitty) ]]; then
+  # drawn when the wallpaper changes (scripts/theme-sync.sh); the first time here
+  [[ -s "$pic" ]] || python3 "$conf/logo.py" > /dev/null 2>&1
+  [[ ! -s "$pic" ]] || logo=(--logo-type kitty-direct --logo "$pic" --logo-width 30 --logo-height 13 --logo-padding-top 1 --logo-padding-left 0 --logo-padding-right 2)
+fi
+exec fastfetch "${logo[@]}" "$@"

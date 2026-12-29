@@ -16,6 +16,7 @@ umbra <command>
   popup <name>         today, notifications, media, volume, network, battery, sysmon, system
   wallpaper [file]     pick a wallpaper, or set this one (colours follow everywhere)
   random               a random wallpaper
+  browser [which|name] open your browser, say which one it is, or change it (umbra browser librewolf)
   restart              restart the shell
   log                  the shell's log
   doctor               check that everything the shell needs is there
@@ -102,7 +103,28 @@ fingerprint() {
   fi
 }
 
+# A terminal can carry a list of program folders without the system's own; then no program is found.
+[[ ":${XDG_DATA_DIRS:-}:" == *:/usr/share:* ]] || export XDG_DATA_DIRS="${XDG_DATA_DIRS:+${XDG_DATA_DIRS#:}:}/usr/local/share:/usr/share"
+
+# One browser for links and for Super+B: the system's default. Everything that stands for "a web page" is set together.
+browser() {
+  local file="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" id dir
+  case "${1:-}" in
+    "") id="$(xdg-mime query default x-scheme-handler/https)"; [[ -n "$id" ]] || { echo "No browser is chosen: umbra browser <name>" >&2; return 1; }; exec gtk-launch "$id" ;;
+    which) xdg-mime query default x-scheme-handler/https ;;
+    *)
+      id="${1%.desktop}.desktop"
+      local IFS=: found=false
+      for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" $XDG_DATA_DIRS; do [[ -f "$dir/applications/$id" ]] && found=true; done
+      $found || { echo "There is no program called ${id%.desktop}" >&2; return 1; }
+      [[ ! -f "$file" || -e "$file.before-umbra" ]] || cp "$file" "$file.before-umbra"
+      xdg-mime default "$id" x-scheme-handler/http x-scheme-handler/https x-scheme-handler/chrome text/html application/xhtml+xml \
+        application/x-extension-{htm,html,shtml,xhtml,xht} ;;
+  esac
+}
+
 case "${1:-help}" in
+  browser) browser "${2:-}" ;;
   lock) call lockScreen lock ;;
   power) call sessionScreen toggle ;;
   left | right) call sidebars toggle "$1" ;;

@@ -10,23 +10,20 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// One overlay for taking and marking up a screenshot, like Spectacle. The screen is frozen, you drag the
-// area (Region) or take the lot (Screen), and draw on it, copy or save it from the bar at the bottom or the one beside
-// the selection. Window mode shows the windows to pick from. Afterwards the shot waits in the corner for a moment
-// (ShotCard): click it to draw on it, drag it into an app, or leave it.
-// Dragging works like slurp: every drag makes a new box (Space while dragging carries it along); the edges and corners resize it.
-// Arrows move the box, with Shift they resize it, with Ctrl in bigger steps.
-// Keys: Space or Enter copy, Ctrl+S save, 1 region, 2 window, 3 screen, S select, B I Z R E T M U G tools, V record, A its sound,
-// Ctrl+Z/Y, Esc cancel.
-// `ipc call screenshot open|region|window|screen|last|edit <png>|take <mode> <action>`.
+// Screenshots as quick as grim and slurp: the screen freezes, you drag a box, and letting go copies and saves it. A click takes
+// the window under it, Enter the whole screen. Afterwards the shot waits in the corner for a moment (ShotCard): click it to draw
+// on it, drag it into an app, or leave it. Settings > Screen capture > "When I let go" can show the tools first instead: then the
+// box stays, with handles, pens, copy and save. Video always works like that, because it has things to choose.
+// Space while dragging carries the box along, as in slurp. With the tools: arrows move the box, with Shift they resize it, with
+// Ctrl in bigger steps; Space or Enter copy, Ctrl+S save, S select, B I Z R E T M U G pens, Ctrl+Z/Y.
+// 1 area, 2 window, 3 screen, V video, A M P its sound, microphone and pointer, Esc leaves.
+// `ipc call screenshot region|window|screen|last|edit <png>|take <mode> <action>`.
 Scope {
     id: root
 
     property bool open: false
     property string mode: "region"     // region | window | screen
     property bool video: false         // the bar is on Video: what is chosen gets recorded instead
-    property int delay: 0              // seconds before the screen is frozen
-    property bool cursor: false
     property string outName: ""
     property bool busy: false
     property bool exporting: false
@@ -45,7 +42,11 @@ Scope {
 
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     readonly property string shotsDir: BarTools.shotsDir
-    // what Space and Enter do (Settings > Feedback)
+    // letting go of the mouse: done (copy and save) | copy | tools
+    readonly property string release: root.shots.release ?? "done"
+    readonly property bool quick: root.release !== "tools"
+    readonly property string letGo: root.release === "copy" ? "copy" : "save"
+    // what Space and Enter do with the tools open
     readonly property string usual: Config.options?.bars?.shots?.action === "save" ? "save" : "copy"
     property int seq: 0
     readonly property string frozen: runtime + "/umbra-shot-frozen-" + seq + ".ppm"
@@ -77,9 +78,8 @@ Scope {
         // "Screenshot copied" from the last one must not be in this one: send it away, and wait until it has gone.
         const old = Notifications.popupList.filter(n => n.appName === "Screenshot")
         old.forEach(n => Notifications.timeoutNotification(n.notificationId))
-        const wait = Math.max(root.delay, old.length > 0 || corner.alive ? 0.4 : 0)
-        // The delay and the cursor are applied when the screen is frozen.
-        grab.command = ["sh", "-c", (wait > 0 ? "sleep " + wait + "; " : "") + "grim " + (root.cursor ? "-c " : "") + "-t ppm -o " + root.outName + " \"" + root.frozen + "\""]
+        const wait = old.length > 0 || corner.alive ? 0.4 : 0
+        grab.command = ["sh", "-c", (wait > 0 ? "sleep " + wait + "; " : "") + "grim " + (root.shots.shotPointer ? "-c " : "") + "-t ppm -o " + root.outName + " \"" + root.frozen + "\""]
         grab.running = true
     }
     function lookAtWindows(): void { WindowPreviewService.captureIds((NiriService.windows ?? []).map(w => w.id)) }
@@ -92,35 +92,26 @@ Scope {
         root.open = false
         Quickshell.execDetached(["rm", "-f", root.frozen])
     }
-    function cycleDelay(): void { root.delay = root.delay === 0 ? 3 : (root.delay === 3 ? 5 : (root.delay === 5 ? 10 : 0)); if (root.open) { if (root.delay > 0) again.restart(); else again.stop() } }
-    // The screen is frozen by now, so a timer or the pointer means letting go of it and taking it again.
-    Timer { id: again; interval: 900; onTriggered: root.retake() }
-    function togglePointer(): void { root.cursor = !root.cursor; if (root.cursor && root.delay === 0) root.delay = 3; again.restart() }
-    function retake(): void {
-        if (!root.open) return
-        const keep = root.sel, wait = root.delay
-        root.cancel()
-        root.countdown = wait
-        root.begin(root.mode, root.video)
-        root.sel = keep
-        root.delay = 0
+    // The keys and the buttons of the shell: an area is dragged, a window or the screen is taken at once.
+    function start(mode: string): void {
+        if (root.open || root.busy) { if (root.open) root.setMode(mode); return }
+        if (root.quick && mode !== "region") root.pending = root.letGo
+        root.begin(mode)
+        if (!root.busy) root.pending = ""          // nothing was frozen: locked, for example
     }
-    // the seconds left, shown on screen until just before the picture is taken
-    property int countdown: 0
-    Timer { interval: 1000; repeat: true; running: root.countdown > 0; onTriggered: root.countdown-- }
-    LazyLoader {
-        active: root.countdown > 0
-        PanelWindow {
-            color: "transparent"; exclusionMode: ExclusionMode.Ignore
-            anchors.bottom: true; margins.bottom: 60
-            implicitWidth: 84; implicitHeight: 84
-            visible: !(root.countdown === 1 && lastBit.gone)
-            WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "quickshell:umbra-shot-timer"
-            mask: Region {}
-            GlassPane { anchors.fill: parent; radius: width / 2; color: BarStyle.glass }
-            BarText { anchors.centerIn: parent; text: root.countdown; font.pixelSize: BarStyle.px(34); font.weight: Font.Bold }
-            Timer { id: lastBit; property bool gone: false; interval: 500; running: root.countdown === 1; onTriggered: gone = true }
-        }
+    // A click takes the window under it. niri only tells where floating windows are, and with one column there is only one it can be;
+    // otherwise the windows are shown to pick from.
+    function click(x: real, y: real): void {
+        const ws = (NiriService.allWorkspaces ?? []).find(w => w.is_active && w.output === root.outName)
+        const here = (NiriService.windows ?? []).filter(w => w.workspace_id === ws?.id)
+        const over = here.filter(w => w.is_floating && w.layout?.tile_pos_in_workspace_view && w.layout.tile_size).filter(w => {
+            const p = w.layout.tile_pos_in_workspace_view, z = w.layout.tile_size
+            return x >= p[0] && x < p[0] + z[0] && y >= p[1] && y < p[1] + z[1]
+        }).sort((a, b) => (b.is_focused - a.is_focused) || (b.focus_timestamp?.secs ?? 0) - (a.focus_timestamp?.secs ?? 0))
+        const tiled = here.filter(w => !w.is_floating)
+        const it = over[0] ?? (tiled.length === 1 ? tiled[0] : null)
+        root.setMode("window")
+        if (it) { root.windowId = it.id; root.run(root.letGo) }
     }
 
     // Record what is chosen: the area, the window or the screen. The overlay has to be gone first.
@@ -145,7 +136,7 @@ Scope {
     RecordOverlay {}
     RecordCard { id: taped }
     Connections { target: BarTools; function onRecorded(file, ok, why) { taped.show(file, ok, why) } }
-    function go(): void { if (root.video) root.record(); else root.run(root.usual) }        // Space, Enter, a click on a window
+    function go(): void { if (root.video) root.record(); else root.run(root.quick ? root.letGo : root.usual) }        // Space, Enter, a click on a window
 
     // Every script below starts with this: the folder exists, and a step that fails says so.
     readonly property string prelude: "set -o pipefail; fail() { notify-send -a Screenshot -u critical 'Screenshot failed' \"$1\"; }; mkdir -p \"" + root.shotsDir + "\"; "
@@ -164,7 +155,7 @@ Scope {
             // A window is rendered by niri itself.
             // niri answers before the picture is written, so wait for the file to be whole.
             const wait = "for i in $(seq 40); do magick identify \"" + out + "\" >/dev/null 2>&1 && break; sleep 0.05; done; [ -s \"" + out + "\" ]"
-            const make = "rm -f \"" + out + "\"; niri msg action screenshot-window --id " + root.windowId + " --path \"" + out + "\"" + (root.cursor ? " --show-pointer true" : "")
+            const make = "rm -f \"" + out + "\"; niri msg action screenshot-window --id " + root.windowId + " --path \"" + out + "\"" + (root.shots.shotPointer ? " --show-pointer true" : "")
             let after = ""
             if (action === "edit") after = "qs ipc --pid " + Quickshell.processId + " call screenshot edit \"" + out + "\""
             else after = copy + "; " + note
@@ -203,17 +194,15 @@ Scope {
         id: grab
         onExited: (code) => {
             root.busy = false
-            if (code === 0 && root.pending !== "") { if (root.pendingRect) { root.sel = Qt.rect(root.pendingRect[0], root.pendingRect[1], root.pendingRect[2], root.pendingRect[3]); root.pendingRect = null }; root.open = true; pendingRun.restart() }
-            else if (code === 0) root.open = true
+            if (code === 0 && root.pending !== "") {
+                // straight through: nothing to choose, so nothing is shown
+                const act = root.pending, q = root.pendingRect
+                root.pending = ""; root.pendingRect = null
+                if (q) root.sel = Qt.rect(q[0], q[1], q[2], q[3])
+                root.run(act)
+            } else if (code === 0) root.open = true
             else { root.pending = ""; root.pendingRect = null; Quickshell.execDetached(["notify-send", "-a", "Screenshot", "-u", "critical", "Screenshot failed", "The screen could not be captured (grim)"]) }
         }
-    }
-
-    // `take`: the overlay needs a moment to map before its scene can be exported.
-    Timer {
-        id: pendingRun
-        interval: 250
-        onTriggered: { const a = root.pending; root.pending = ""; if (a !== "") root.run(a) }
     }
 
     // The screenshot keys arrive through a FIFO (scripts/screenshot-key.sh): a few milliseconds, where a
@@ -226,7 +215,7 @@ Scope {
             onRead: line => {
                 const c = line.trim()
                 if (c === "last") root.editLast()
-                else if (c === "region" || c === "screen" || c === "window") root.begin(c)
+                else if (c === "region" || c === "screen" || c === "window") root.start(c)
             }
         }
         onExited: reopen.start()
@@ -248,8 +237,8 @@ Scope {
         target: "screenshot"
         function open(): void { root.begin("region") }
         function region(): void { root.begin("region") }
-        function window(): void { root.begin("window") }
-        function screen(): void { root.begin("screen") }
+        function window(): void { root.start("window") }
+        function screen(): void { root.start("screen") }
         // the same bar, on its Video half
         function video(): void { root.begin("region", true) }
         function pause(): void { BarTools.pauseRecording() }
@@ -293,6 +282,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            readonly property bool direct: root.quick && !root.video          // no tools: letting go is all there is
             readonly property bool annotating: marks.tool !== "select"
             readonly property bool whole: root.mode === "screen"
             readonly property bool cut: root.mode === "region" && root.hasRegion
@@ -352,7 +342,7 @@ Scope {
                 x: root.selX; y: root.selY; width: root.selW; height: root.selH
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: 2; border.color: BarStyle.accent }
                 Repeater {
-                    model: win.annotating ? [] : [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]
+                    model: win.annotating || (root.quick && !root.video) ? [] : [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]
                     delegate: Rectangle {
                         required property var modelData
                         width: 10; height: 10; radius: 3
@@ -427,7 +417,14 @@ Scope {
                         root.sel = Qt.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0))
                     }
                 }
-                onReleased: { kind = ""; spaceDown = false }
+                onReleased: m => {
+                    const fresh = kind === "new"
+                    kind = ""; spaceDown = false
+                    if (!fresh || !root.quick || root.video) return
+                    if (root.hasRegion) root.run(root.letGo)
+                    else if (Math.abs(m.x - px) < 5 && Math.abs(m.y - py) < 5) root.click(m.x, m.y)
+                }
+                onCanceled: { kind = ""; spaceDown = false }
             }
 
             // ---- A closer look at the corner being pulled
@@ -514,6 +511,7 @@ Scope {
                     else if (ctrl && event.key === Qt.Key_C) { if (!root.video) root.run("copy") }
                     else if (ctrl && event.key === Qt.Key_Z) marks.undo()
                     else if (ctrl && event.key === Qt.Key_Y) marks.redo()
+                    else if (root.quick && !root.video && event.key === Qt.Key_3) { root.setMode("screen"); root.go() }
                     else if (event.key === Qt.Key_1) root.setMode("region")
                     else if (event.key === Qt.Key_2) root.setMode("window")
                     else if (event.key === Qt.Key_3) root.setMode("screen")
@@ -521,8 +519,6 @@ Scope {
                     else if (root.video && event.key === Qt.Key_P) root.flip("pointer")
                     else if (root.video && event.key === Qt.Key_A) root.flip("sound")
                     else if (root.video && event.key === Qt.Key_M) root.flip("mic")
-                    else if (!root.video && event.key === Qt.Key_D) root.cycleDelay()
-                    else if (!root.video && event.key === Qt.Key_P) root.togglePointer()
                     else if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
                         const dx = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0, dy = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
                         if (root.mode === "window") winList.step(dx + dy * winList.across)
@@ -533,7 +529,7 @@ Scope {
                                 : Qt.rect(Math.max(0, Math.min(win.width - q.width, q.x + dx * by)), Math.max(0, Math.min(win.height - q.height, q.y + dy * by)), q.width, q.height)
                         }
                     }
-                    else if (root.mode === "window" || root.video) return
+                    else if (root.mode === "window" || root.video || root.quick) return
                     else if (event.key === Qt.Key_S ) marks.tool = "select"
                     else if (event.key === Qt.Key_B) marks.tool = "brush"
                     else if (event.key === Qt.Key_I) marks.tool = "line"
@@ -553,7 +549,7 @@ Scope {
             // ---- One slim row under the selection: pen, copy, save. The pen opens the drawing tools.
             GlassPane {
                 id: dock
-                visible: win.cut && !root.video && area.kind === ""
+                visible: win.cut && !root.video && !root.quick && area.kind === ""
                 width: bar.implicitWidth + 12
                 height: bar.implicitHeight + 12
                 radius: BarStyle.radiusMedium
@@ -646,20 +642,18 @@ Scope {
                             }
                         }
                         Gap {}
-                        Named { icon: "screenshot_region"; label: "Area"; toggled: root.mode === "region"; onTapped: root.setMode("region") }
-                        Named { icon: "select_window"; label: "Window"; toggled: root.mode === "window"; onTapped: root.setMode("window") }
-                        Named { icon: "desktop_windows"; label: "Screen"; toggled: root.mode === "screen"; onTapped: root.setMode("screen") }
+                        Named { visible: !win.direct || root.mode !== "region"; icon: "screenshot_region"; label: win.direct ? "" : "Area"; toggled: root.mode === "region"; onTapped: root.setMode("region") }
+                        Named { icon: "select_window"; label: win.direct ? "" : "Window"; toggled: root.mode === "window"; onTapped: root.setMode("window") }
+                        Named { icon: "desktop_windows"; label: win.direct ? "" : "Screen"; toggled: root.mode === "screen"; onTapped: { root.setMode("screen"); if (win.direct) root.go() } }
                         Gap {}
-                        Named { id: timerBtn; visible: !root.video; icon: "timer"; label: root.delay > 0 ? root.delay + " s" : ""; onTapped: root.cycleDelay(); BarTip { text: "Take it again after 3, 5 or 10 seconds  (D)"; external: timerBtn.hovered } }
-                        Named { id: pointerBtn; visible: !root.video; icon: "arrow_selector_tool"; toggled: root.cursor; onTapped: root.togglePointer(); BarTip { text: "Take it again with the pointer  (P)"; external: pointerBtn.hovered } }
                         Named { id: sndBtn; visible: root.video; icon: root.shots.sound ? "volume_up" : "volume_off"; label: "Sound"; toggled: root.shots.sound ?? true; onTapped: root.flip("sound"); BarTip { text: "What the speakers play  (A)"; external: sndBtn.hovered } }
                         Named { id: micBtn; visible: root.video; icon: root.shots.mic ? "mic" : "mic_off"; label: "Mic"; toggled: root.shots.mic ?? false; onTapped: root.flip("mic"); BarTip { text: "Your microphone  (M)"; external: micBtn.hovered } }
                         Named { id: ptrBtn; visible: root.video; icon: "arrow_selector_tool"; label: "Pointer"; toggled: root.shots.pointer ?? true; onTapped: root.flip("pointer"); BarTip { text: "Show the pointer in the video  (P)"; external: ptrBtn.hovered } }
-                        Gap {}
-                        ShotButton { height: 40; width: 40; visible: win.whole && !root.video; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
-                        ShotButton { height: 40; width: 40; visible: root.mode === "window" && !root.video; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }
-                        ShotButton { height: 40; width: 40; visible: !root.video; icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
-                        ShotButton { height: 40; width: 40; visible: !root.video; icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
+                        Gap { visible: !win.direct }
+                        ShotButton { height: 40; width: 40; visible: !win.direct && win.whole && !root.video; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
+                        ShotButton { height: 40; width: 40; visible: !win.direct && root.mode === "window" && !root.video; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }
+                        ShotButton { height: 40; width: 40; visible: !win.direct && !root.video; icon: "content_copy"; tip: root.usual === "copy" ? "Copy  (Space or Enter)" : "Copy  (Ctrl+C)"; onTapped: root.run("copy") }
+                        ShotButton { height: 40; width: 40; visible: !win.direct && !root.video; icon: "save"; tip: root.usual === "save" ? "Save  (Space or Enter)" : "Save  (Ctrl+S)"; onTapped: root.run("save") }
                         BarButton { visible: root.video; tone: "filled"; radius: BarStyle.radiusMedium; width: recBig.width + 56; height: 40; onTapped: root.record()
                             Rectangle { x: 16; width: 11; height: 11; radius: 5.5; anchors.verticalCenter: parent.verticalCenter; color: parent.parent.ink }
                             BarText { id: recBig; x: 37; anchors.verticalCenter: parent.verticalCenter; text: "Record"; font.weight: Font.DemiBold; color: parent.parent.ink } }
@@ -672,7 +666,7 @@ Scope {
             BarText {
                 visible: root.mode === "region" && !root.hasRegion && mainBar.visible
                 x: Math.round((win.width - width) / 2); y: mainBar.y - 34
-                text: root.video ? "Drag over what to record, or press Record for the whole screen" : "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
+                text: root.video ? "Drag over what to record, or press Record for the whole screen" : win.direct ? "Drag a box, or click a window. Enter takes everything" : "Drag over what you want"; color: "white"; style: Text.Raised; styleColor: "#99000000"
             }
         }
     }

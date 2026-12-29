@@ -406,9 +406,10 @@ switch() {
     enable_vesktop=$(jq -r '.appearance.wallpaperTheming.enableVesktop // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")
     [[ "$enable_vesktop" != "false" ]] && python3 "$SCRIPT_DIR/system24_palette.py" &
 
-    # window border, Thunar and the login screen
+    # window border, fastfetch's eclipse, Thunar and the login screen
     (
         "$HOME/.config/niri/scripts/sync-colors.sh"
+        [[ ! -f "$HOME/.config/fastfetch/logo.py" ]] || python3 "$HOME/.config/fastfetch/logo.py" 2>/dev/null
         [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
         if [[ -f "$HOME/.config/scripts/theme-sync.sh" && -f "$picture" ]]; then
             source "$HOME/.config/scripts/theme-sync.sh"
