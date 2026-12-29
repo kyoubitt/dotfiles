@@ -19,7 +19,7 @@ DOTDIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2> /dev/null && pwd || t
 # The desktop does not work without these. Nothing in ~/.config is touched until they are there.
 readonly CORE=(
   niri quickshell awww matugen jq sddm wallust
-  kirigami qt6-svg qt6-5compat qt6-multimedia qt6-wayland
+  kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-wayland
   python python-pillow python-numpy python-materialyoucolor
   ttf-material-symbols-variable-git
 )
@@ -310,6 +310,14 @@ new_look() {
   chmod 600 "$config"
 }
 
+# Our own file manager is small and gets built here. Thunar stays: without this one nothing is missing.
+file_manager() {
+  step "Umbra Files"
+  if [[ -x "$HOME/.local/bin/umbra-files" ]] && [[ -z "$(find "$DOTDIR/apps/files" -newer "$HOME/.local/bin/umbra-files" -type f -print -quit)" ]]; then ok "Already built"
+  elif quiet bash "$DOTDIR/apps/files/build.sh"; then ok "Built, find it in the launcher"
+  else warn "Umbra Files could not be built, Thunar is still there"; fi
+}
+
 settings_and_colours() {
   step "Settings and colours"
   migrate_old_names
@@ -466,6 +474,7 @@ main() {
   get_repo
   packages
   link_everything
+  file_manager
   settings_and_colours
   if $WANT_LOGIN; then login_screen; fi
   themes
