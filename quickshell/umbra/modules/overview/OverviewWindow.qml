@@ -28,7 +28,8 @@ PanelWindow {
         const at = w => w.layout?.pos_in_scrolling_layout ?? [999, 1]
         return (NiriService.windows ?? []).filter(w => w.workspace_id === ws.id).sort((a, b) => at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1])
     }
-    function iconFor(app: string): string { return AppSearch.lookupDesktopEntry(app)?.icon || AppSearch.guessIcon(app) }
+    function iconFor(w: var): string { return AppSearch.windowIcon(w?.app_id ?? "", w?.title ?? "") }
+    function nameOf(w: var): string { return !w ? "Window" : AppSearch.isShell(w.app_id) || !w.title ? AppSearch.windowName(w.app_id, w.title) : w.title }
     // Where the windows of a workspace go on its card, in screen pixels and scaled down when the row is wider than the screen.
     function layOut(list: var): var {
         const W = win.width, H = win.height, gap = 16, top = BarStyle.barHeight + 8
@@ -245,7 +246,7 @@ PanelWindow {
                             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.bottom; verticalCenterOffset: -6 }
                             readonly property int size: Math.max(26, Math.min(46, Math.round(tile.height * 0.2)))
                             width: size; height: size; radius: size * 0.32; color: Qt.alpha(BarStyle.surface, 0.9); opacity: win.t
-                            SmartAppIcon { anchors.centerIn: parent; icon: win.iconFor(tile.w.app_id ?? ""); iconSize: Math.round(parent.size * 0.68) }
+                            SmartAppIcon { anchors.centerIn: parent; icon: win.iconFor(tile.w); iconSize: Math.round(parent.size * 0.68) }
                         }
                         Rectangle {
                             id: cross
@@ -272,7 +273,7 @@ PanelWindow {
                 }
                 BarText {
                     y: parent.height + 14; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                    text: { if (card.fresh) return "New"; const w = card.list.find(k => k.id === (win.pickWindow)); return w ? (w.title || w.app_id) : card.modelData.name || "Workspace " + card.modelData.idx }
+                    text: { if (card.fresh) return "New"; const w = card.list.find(k => k.id === (win.pickWindow)); return w ? win.nameOf(w) : card.modelData.name || "Workspace " + card.modelData.idx }
                     font.pixelSize: BarStyle.px(15); font.weight: card.here ? Font.Bold : Font.Medium; color: "#ffffff"; opacity: win.t * (card.here || card.list.some(k => k.id === win.pickWindow) ? 1 : 0.75)
                 }
             }

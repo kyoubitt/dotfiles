@@ -180,4 +180,4 @@ fi
 # before announcing it's done - otherwise this fires before those background
 # jobs above have written anything, which is misleading.
 wait "${apply_pids[@]}" 2>/dev/null
-notify-send "Theme" "Synced with wallpaper" -a "Theme Manager" -i "preferences-desktop-theme" -t 1500 2>/dev/null &
+notify-send "Colours changed" "From your wallpaper" -a "Umbra colours" -t 1500 2>/dev/null &

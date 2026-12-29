@@ -1,6 +1,6 @@
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-    // A ship's screen during an eclipse: the names are for fun, the values are real. The colours are the terminal's own (wallust).
+    // The eclipse, and beside it plain names. The colours are the terminal's own (wallust).
     // local-bin/umbra-fetch swaps the text eclipse for the drawn one (fastfetch/logo.py) where the terminal can show pictures.
     "logo": {
         "type": "file",
@@ -18,14 +18,14 @@
     },
     "modules": [
         "break", "break",
-        { "type": "title", "format": "{#1;34}UMBRA{#0;90} // {#1;37}{user-name}{#0;90}@{#0;37}{host-name}{#}" },
+        { "type": "title", "format": "{#1;34}{user-name}{#0;90}@{#0;37}{host-name}{#}" },
         { "type": "custom", "format": "{#90}────────────────────────────────{#}" },
-        { "type": "os", "key": "core", "keyColor": "red", "format": "{name}" },
-        { "type": "kernel", "key": "engine", "keyColor": "yellow", "format": "{release}" },
-        { "type": "wm", "key": "orbit", "keyColor": "green", "format": "{pretty-name}" },
-        { "type": "packages", "key": "cargo", "keyColor": "cyan", "format": "{all} packages" },
-        { "type": "uptime", "key": "aloft", "keyColor": "magenta" },
-        { "type": "memory", "key": "memory", "keyColor": "blue", "format": "{used} / {total}" },
+        { "type": "os", "key": "OS", "keyColor": "red", "format": "{name}" },
+        { "type": "kernel", "key": "Kernel", "keyColor": "yellow", "format": "{release}" },
+        { "type": "wm", "key": "Desktop", "keyColor": "green", "format": "{pretty-name}" },
+        { "type": "packages", "key": "Packages", "keyColor": "cyan", "format": "{all} packages" },
+        { "type": "uptime", "key": "Uptime", "keyColor": "magenta" },
+        { "type": "memory", "key": "Memory", "keyColor": "blue", "format": "{used} / {total}" },
         { "type": "memory", "key": " ", "format": "{percentage-bar}", "percent": { "green": 60, "yellow": 85 } },
         "break",
         { "type": "colors", "symbol": "circle", "block": { "range": [1, 7] } }

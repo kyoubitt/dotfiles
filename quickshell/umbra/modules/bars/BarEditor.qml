@@ -56,7 +56,7 @@ Scope {
     })
     // Out of the box. Reset puts exactly this back.
     readonly property var defaults: ({
-        left: ["left", "workspaces", "media"], middle: ["timedate"],
+        left: ["left", "media", "workspaces"], middle: ["timedate"],
         right: ["sysmon", "cpuram", "info", "tray", "dnd", "clip", "wifi", "bt", "vol", "bat"], hidden: ["focus", "vis"]
     })
     readonly property var zones: [

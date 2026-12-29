@@ -149,7 +149,7 @@ Singleton {
     }
 
     function guessIcon(str) {
-        if (/^(org\.)?quickshell$/i.test(String(str ?? ""))) return Directories.assetsPath + "/icons/umbra.svg"
+        if (root.isShell(str)) return "umbra:settings"
         if (!str || str.length == 0) return "image-missing";
 
         // Quickshell's desktop entry lookup. Its resolved icon id can still be one
@@ -238,6 +238,26 @@ Singleton {
         }
         // Icon name - resolve via theme
         return fallback === "" ? Quickshell.iconPath(icon, true) : Quickshell.iconPath(icon, fallback);
+    }
+
+    // The shell's own windows all carry the class org.quickshell; their title tells them apart.
+    function isShell(appId): bool { return /^(org\.)?quickshell$/i.test(String(appId ?? "")) }
+    function windowIcon(appId, title): string {
+        if (root.isShell(appId)) return title === "Orbit" ? Directories.assetsPath + "/icons/orbit.svg" : "umbra:settings"
+        return root.lookupDesktopEntry(appId)?.icon || root.guessIcon(appId)
+    }
+    // What an app is called, in words: never "org.something.app"
+    function windowName(appId, title): string {
+        if (root.isShell(appId)) return title === "Orbit" ? "Orbit" : title === "umbra-settings" ? "Settings" : title || "Umbra"
+        const id = String(appId ?? ""), own = root.lookupDesktopEntry(id)?.name
+        if (own) return own
+        const last = id.split(".").pop().replace(/[-_]+/g, " ").trim()
+        return last === "" ? title || "Window" : last[0].toUpperCase() + last.slice(1)
+    }
+    // Icons drawn here, in the wallpaper's colour: an eclipse whose light has the teeth of a gear.
+    function drawnIcon(name, tone): string {
+        const c = String(tone), hex = c.length === 9 ? "#" + c.slice(3) : c
+        return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><radialGradient id="g" cx=".62" cy=".3" r=".8"><stop offset="0" stop-color="${hex}" stop-opacity=".42"/><stop offset="1" stop-color="${hex}" stop-opacity="0"/></radialGradient></defs><rect x="4" y="4" width="120" height="120" rx="34" fill="#121216"/><rect x="4" y="4" width="120" height="120" rx="34" fill="url(#g)"/><circle cx="64" cy="64" r="41" fill="none" stroke="${hex}" stroke-width="13" stroke-dasharray="16.1 16.1" stroke-dashoffset="8"/><circle cx="64" cy="64" r="33" fill="none" stroke="${hex}" stroke-width="9"/><circle cx="60.5" cy="67.5" r="30" fill="#08080a"/><circle cx="87" cy="41" r="5.5" fill="#fff"/></svg>`)
     }
 
     // Desktop entry for a window class / desktop id, tolerant of case and the

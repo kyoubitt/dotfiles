@@ -12,7 +12,7 @@ Region {
     readonly property int r: sheet.after > 0 ? 0 : Math.round(sheet.r)
     readonly property int f: sheet.before > 0 ? 0 : Math.round(sheet.f)
     x: Math.round(at.x); y: Math.round(at.y)
-    width: live ? Math.round(sheet.width) : 0; height: live ? Math.round(sheet.height) : 0
+    width: live ? Math.round(sheet.width) : 0; height: live ? Math.round(sheet.height) + (sheet.still === 1 || sheet.still === 3 ? 1 : 0) : 0        // said again once it rests, see GlassSheet
     topLeftRadius: (e === "bottom" && !sheet.cornerStart) || (e === "right" && !sheet.cornerStart) ? r : 0
     topRightRadius: (e === "bottom" && !sheet.cornerEnd) || (e === "left" && !sheet.cornerStart) ? r : 0
     bottomLeftRadius: (e === "top" && !sheet.cornerStart) || (e === "right" && !sheet.cornerEnd) ? r : 0

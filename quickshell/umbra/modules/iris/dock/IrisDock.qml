@@ -752,9 +752,7 @@ Item {
                                 visible: !entry.separator
                                 slotIndex: entry.index + (root.showLauncher ? 1 : 0)
                                 readonly property var desktopEntry: entry.separator ? null : AppSearch.lookupDesktopEntry(entry.modelData.appId)
-                                // the shell's own windows share one app id; the music window says its own name
-                                readonly property bool onlyOrbit: (entry.modelData.toplevels ?? []).length > 0 && (entry.modelData.toplevels ?? []).every(t => String(t?.title ?? "") === "Orbit")
-                                readonly property string appName: appSlot.onlyOrbit ? "Orbit" : (appSlot.desktopEntry?.name ?? entry.modelData.appId)
+                                readonly property string appName: AppSearch.windowName(entry.modelData.appId, IrisPieces.titleOf(entry.modelData.toplevels))
                                 readonly property bool running: (entry.app.toplevels?.length ?? 0) > 0
                                 readonly property bool focused: (entry.app.toplevels ?? []).some(t => CompositorService.isNiri
                                     ? t.niriWindowId !== undefined && t.niriWindowId === (NiriService.activeWindow?.id ?? -1)

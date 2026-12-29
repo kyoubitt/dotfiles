@@ -27,6 +27,15 @@ Item {
     readonly property real f: Math.max(0, Math.min(flare, deep - r))
     readonly property real tail: after > 0 || !(cornerStart || cornerEnd) ? 0 : f       // room for flares past the far end
 
+    // The last blur shape of a movement can get lost on its way to the compositor, and the sheet's last strip stays sharp.
+    // So when it rests, SheetBlur says it twice more, and a few frames are drawn with a change nobody can see.
+    property int still: 0
+    onWidthChanged: { still = 0; rest.restart() }
+    onHeightChanged: { still = 0; rest.restart() }
+    onXChanged: { still = 0; rest.restart() }
+    onYChanged: { still = 0; rest.restart() }
+    Timer { id: rest; interval: 70; repeat: true; onTriggered: if (++root.still >= 5) stop() }
+
     ShaderEffect {
         readonly property real a0: root.cornerStart ? 0 : root.f
         readonly property real a1: root.cornerEnd ? 0 : root.f
@@ -44,7 +53,7 @@ Item {
         property real radius: root.r
         property real flare: Math.max(0.01, root.f)
         property real bevel: 22
-        property real rim: BarStyle.rim
+        property real rim: BarStyle.rim + root.still * 0.0005
         property color glow: root.glow
         property real glowDeep: root.glowDeep
         fragmentShader: Qt.resolvedUrl("shaders/sheet.frag.qsb")

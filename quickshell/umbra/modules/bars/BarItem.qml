@@ -194,7 +194,7 @@ Item {
                     id: words
                     visible: width > 0
                     anchors.verticalCenter: parent.verticalCenter
-                    readonly property real full: med.opts.title ?? true ? Math.min(song.implicitWidth + 1, 190) : 0
+                    readonly property real full: med.opts.title ?? true ? med.has && !root.preview ? 170 : Math.min(song.implicitWidth + 1, 170) : 0      // one width for every song, so what stands beside it keeps its place
                     width: Math.max(full, med.open ? controls.width : 0); height: 26
                     Behavior on width { NumberAnimation { duration: BarStyle.motionNormal; easing.type: BarStyle.settle; easing.overshoot: 0.6 } }
                     BarText {

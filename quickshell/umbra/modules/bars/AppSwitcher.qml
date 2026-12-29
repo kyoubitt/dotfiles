@@ -29,7 +29,8 @@ Scope {
     readonly property bool previews: look === "slices"
     readonly property int staleMs: 45000
 
-    function iconFor(app: string): string { return AppSearch.lookupDesktopEntry(app)?.icon || AppSearch.guessIcon(app) }
+    function iconFor(w: var): string { return AppSearch.windowIcon(w?.app_id ?? "", w?.title ?? "") }
+    function nameOf(w: var): string { return !w ? "Window" : AppSearch.isShell(w.app_id) || !w.title ? AppSearch.windowName(w.app_id, w.title) : w.title }
 
     // The windows in most-recently-used order, snapshotted when the switcher opens.
     function snapshot(): var {
@@ -237,7 +238,7 @@ Scope {
                                 SmartAppIcon {
                                     anchors.centerIn: parent
                                     visible: shot.status !== Image.Ready
-                                    icon: root.iconFor(card.modelData.app_id ?? ""); iconSize: card.picked ? 112 : 48
+                                    icon: root.iconFor(card.modelData); iconSize: card.picked ? 112 : 48
                                 }
                                 Image {
                                     id: shot
@@ -254,7 +255,7 @@ Scope {
                                 SmartAppIcon {
                                     visible: !card.picked && shot.status === Image.Ready
                                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-                                    icon: root.iconFor(card.modelData.app_id ?? ""); iconSize: Math.round(40 * stage.k)
+                                    icon: root.iconFor(card.modelData); iconSize: Math.round(40 * stage.k)
                                 }
                             }
                             Rectangle { anchors.fill: parent; radius: card.picked ? BarStyle.radiusPane : BarStyle.radiusMedium; color: "transparent"; border.width: card.picked ? 2 : 1; border.color: card.picked ? BarStyle.accent : Qt.rgba(1, 1, 1, 0.12) }
@@ -268,10 +269,10 @@ Scope {
                         readonly property var w: root.entries[root.index] ?? null
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Math.round(stage.height / 2 + stage.big / 2 + 2); spacing: 12
-                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(parent.w?.app_id ?? ""); iconSize: 30 }
+                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(parent.w); iconSize: 30 }
                         BarText {
                             anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 640 * stage.k); elide: Text.ElideRight; textFormat: Text.PlainText
-                            text: parent.w?.title || parent.w?.app_id || "Window"; font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: "#ffffff"
+                            text: root.nameOf(parent.w); font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: "#ffffff"
                         }
                     }
                 }
@@ -303,9 +304,9 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 width: ListView.view.width; height: panel.line
-                                SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData.app_id ?? ""); iconSize: 28 }
+                                SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData); iconSize: 28 }
                                 BarText { x: 54; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
-                                    text: line.modelData.title || line.modelData.app_id || "Window"; color: root.index === line.index ? BarStyle.onAccent : BarStyle.text }
+                                    text: root.nameOf(line.modelData); color: root.index === line.index ? BarStyle.onAccent : BarStyle.text }
                                 MouseArea {
                                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                     // moving the pointer selects; a pointer that merely sits there does not

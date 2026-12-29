@@ -31,8 +31,8 @@ Item {
 
 
     // === Logic ===
-    readonly property string resolvedSource: AppSearch.resolveIcon(root.icon, root.fallback)
-    readonly property bool isFileUrl: resolvedSource.startsWith("file://")
+    readonly property string resolvedSource: root.icon.startsWith("umbra:") ? AppSearch.drawnIcon(root.icon.slice(6), WallustTheme.accent) : AppSearch.resolveIcon(root.icon, root.fallback)
+    readonly property bool isFileUrl: resolvedSource.startsWith("file://") || resolvedSource.startsWith("data:")
     
     // Error handling state
     property bool _imageError: false

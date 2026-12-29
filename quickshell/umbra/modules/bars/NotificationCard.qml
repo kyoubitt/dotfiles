@@ -17,7 +17,10 @@ Item {
         if (i.startsWith("image://icon//")) return "file://" + i.slice(13)       // a file, given as an icon
         return i !== "" && !i.startsWith("image://icon/") ? i : ""
     }
+    // the shell's own word that the colours are new shows them
+    readonly property bool colours: root.notif?.appName === "Umbra colours"
     readonly property string icon: {
+        if (root.colours) return ""
         const own = String(root.notif?.appIcon ?? ""), name = String(root.notif?.appName ?? "")
         return (own.startsWith("file:") ? own : own !== "" ? AppSearch.getIconSource(own, "") : "") || (name !== "" ? AppSearch.getIconSource(name, "") : "")
     }
@@ -35,7 +38,7 @@ Item {
         color: root.picture !== "" ? "transparent" : BarStyle.cardHigh
         Image { id: pic; anchors.fill: parent; source: root.picture; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(96, 96); asynchronous: true }
         Image { id: app; visible: root.picture === "" && status === Image.Ready; anchors.centerIn: parent; width: 30; height: 30; sourceSize: Qt.size(60, 60); source: root.picture === "" ? root.icon : "" }
-        BarIcon { visible: root.picture === "" && app.status !== Image.Ready; anchors.centerIn: parent; name: root.urgent ? "priority_high" : "notifications"; size: 24; fill: 1; color: root.urgent ? BarStyle.danger : BarStyle.accent }
+        BarIcon { visible: root.picture === "" && app.status !== Image.Ready; anchors.centerIn: parent; name: root.colours ? "palette" : root.urgent ? "priority_high" : "notifications"; size: 24; fill: 1; color: root.urgent ? BarStyle.danger : BarStyle.accent }
     }
     Image { visible: root.picture !== "" && status === Image.Ready; x: 32; y: 32; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: root.picture !== "" ? root.icon : "" }
 
@@ -45,11 +48,15 @@ Item {
         Item {
             width: parent.width; height: title.height
             BarText { id: title; width: Math.min(implicitWidth, parent.width - side.width - 12); elide: Text.ElideRight; textFormat: Text.PlainText; text: String(root.notif?.summary || root.notif?.appName || "").replace(/\n/g, " "); font.pixelSize: BarStyle.px(14); font.weight: Font.Bold; color: root.urgent ? BarStyle.danger : BarStyle.text }
-            BarText { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.more > 0 ? "+" + root.more : root.aside !== null ? root.aside : String(root.notif?.appName ?? "").slice(0, 18); font.pixelSize: BarStyle.px(11); color: root.more > 0 ? BarStyle.accent : BarStyle.faint }
+            BarText { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.more > 0 ? "+" + root.more : root.colours ? "" : root.aside !== null ? root.aside : String(root.notif?.appName ?? "").slice(0, 18); font.pixelSize: BarStyle.px(11); color: root.more > 0 ? BarStyle.accent : BarStyle.faint }
         }
         BarText {
-            visible: root.body !== ""; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideRight; maximumLineCount: root.bodyLines
+            visible: root.body !== "" && !root.colours; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideRight; maximumLineCount: root.bodyLines
             textFormat: Text.StyledText; text: root.body; color: BarStyle.subtext; linkColor: BarStyle.accent
+        }
+        Row {
+            visible: root.colours; spacing: 7; height: 20
+            Repeater { model: [WallustTheme.accent, ...WallustTheme.wallTones].slice(0, 7); delegate: Rectangle { required property var modelData; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 7; color: modelData } }
         }
     }
     Row {
