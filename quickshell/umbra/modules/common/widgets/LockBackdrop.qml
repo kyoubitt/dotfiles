@@ -18,7 +18,9 @@ Item {
     Image {
         id: bgSource
         anchors.fill: parent
-        source: Wallpapers.effectiveWallpaperUrl
+        // not before the size is known: without one the whole file is read
+        source: root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
+        visible: !sharp.covers
         fillMode: Image.PreserveAspectCrop
         // Decoded at a quarter of the screen size: the blur hides the detail
         // anyway, and upscaling the small image gives a smooth gradient
@@ -48,10 +50,12 @@ Item {
     }
 
     Image {
+        id: sharp
+        readonly property bool covers: status === Image.Ready && root.clear >= 1
         anchors.fill: parent
         visible: opacity > 0
         opacity: status === Image.Ready ? root.clear : 0
-        source: root.clear > 0 ? Wallpapers.effectiveWallpaperUrl : ""
+        source: root.clear > 0 && root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(root.width, root.height)
         asynchronous: true

@@ -7,8 +7,9 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.bars
 
-// One lock surface per monitor. First the clock with the fingerprint reader under it; any key or touch opens the panel:
-// the middle first (picture, password, reader), then both sides slide out of it. Unlocking folds it away again.
+// One lock surface per monitor. First the clock with the fingerprint reader under it; any key or touch brings three panels
+// of the same height, all at once: the weather and the computer, you with the password and the reader, the music and
+// the messages. A side with nothing to show is not there. Unlocking folds them away again.
 // Auth state lives in LockScreen (`lock`); this file is presentation only.
 Item {
     id: root
@@ -95,6 +96,7 @@ Item {
     function showLogin() {
         if (loginView) return
         loginView = true
+        intro.hurry()                 // whoever types does not wait for the effect
         closing.stop(); opening.restart()
         passwordInput.forceActiveFocus()
     }
@@ -105,17 +107,8 @@ Item {
         passwordInput.forceActiveFocus()
     }
     property real centre: 0
-    property real wings: 0
-    SequentialAnimation {
-        id: opening
-        NumberAnimation { target: root; property: "centre"; to: 1; duration: BarStyle.ms(170); easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-        NumberAnimation { target: root; property: "wings"; to: 1; duration: BarStyle.ms(280); easing.type: Easing.OutBack; easing.overshoot: 1.12 }
-    }
-    SequentialAnimation {
-        id: closing
-        NumberAnimation { target: root; property: "wings"; to: 0; duration: BarStyle.ms(120); easing.type: Easing.InCubic }
-        NumberAnimation { target: root; property: "centre"; to: 0; duration: BarStyle.ms(110); easing.type: Easing.InCubic }
-    }
+    NumberAnimation { id: opening; target: root; property: "centre"; to: 1; duration: BarStyle.ms(170); easing.type: Easing.OutCubic }
+    NumberAnimation { id: closing; target: root; property: "centre"; to: 0; duration: BarStyle.ms(130); easing.type: Easing.InCubic }
 
     // A fresh lock always starts on the clock.
     Connections {
@@ -154,69 +147,79 @@ Item {
         backdrop: behind
     }
 
-    // ---------------- the panel ----------------
+    // ---------------- the panels ----------------
+    // always glass here, with the wallpaper soft behind it, whatever the look: there is nothing else on the screen
+    component Pane: Item {
+        id: pane
+        default property alias content: inside.data
+        property int side: 0          // -1 comes from the left, 1 from the right
+        height: panel.height; y: panel.y
+        opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - (side === 0 ? 0.7 : 0.35)) / 0.3))
+        visible: opacity > 0
+        scale: (0.94 + 0.06 * root.centre) * Math.max(0, 1 - panel.gone)
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(pane.x, pane.y) }
+        MouseArea { anchors.fill: parent }
+        Item { id: inside; anchors.fill: parent }
+    }
     Item {
         id: panel
         readonly property bool reads: root.lock.fingerprint !== ""
-        readonly property int core: 440
-        readonly property int pad: 20
-        readonly property int side: Math.floor((Math.min(1280, root.width - 40) - core) / 2)
+        readonly property int core: 420
+        readonly property int gap: 14
+        readonly property int pad: 24
+        readonly property int side: Math.min(372, Math.floor((root.width - 40 - core) / 2) - gap)
         readonly property bool hasLeft: left.any && side > 260
-        readonly property bool hasRight: right.any && side > 260
-        // no room under the clock: the panel takes the middle and the clock steps back
+        readonly property bool hasRight: (messages.any || song.shown) && side > 260
+        // no room under the clock: the panels take the middle and the clock steps back
         readonly property int under: Math.round(clock.y + clock.height + 36)
         readonly property bool crowded: under + height + 24 > root.height
-        // leaving: the sides go in, then the middle folds up
-        readonly property real sides: root.wings * (1 - Math.min(1, root.unlockT / 0.45))
         readonly property real gone: { const x = Math.max(0, (root.unlockT - 0.3) / 0.7); return 2.3 * x * x * x - 1.3 * x * x }
-        readonly property real leftOut: hasLeft ? side * sides : 0
-        width: Math.round(core + leftOut + (hasRight ? side * sides : 0))
-        height: hasLeft || hasRight ? Math.min(560, root.height - 48) : reads ? 440 : 330
-        x: Math.round((root.width - core) / 2 - leftOut)
-        y: Math.round((crowded ? (root.height - height) / 2 : under) + 40 * (1 - root.centre))
-        opacity: Math.max(0, Math.min(1, root.centre)) * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3))
-        scale: (0.92 + 0.08 * root.centre) * Math.max(0, 1 - gone)
-
-        // always glass here, with the wallpaper soft behind it, whatever the look: there is nothing else on the screen
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; backdrop: behind; frost: 7; color: Qt.alpha(BarStyle.surface, Math.min(BarStyle.solid ? 0.8 : 0.66, BarStyle.glassTint)); origin: Qt.point(panel.x, panel.y) }
-        MouseArea { anchors.fill: parent }
-
+        width: core + (hasLeft ? side + gap : 0) + (hasRight ? side + gap : 0)
+        height: Math.min(root.height - 48, reads ? 404 : hasLeft || hasRight ? 356 : 270)
+        // together they stand in the middle, however many there are
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((crowded ? (root.height - height) / 2 : under) + 30 * (1 - root.centre))
+        // a song that begins while this is open moves the others over
+        readonly property int middleX: x + (hasLeft ? side + gap : 0)
+        property real midX: middleX
+        Behavior on midX { enabled: root.centre > 0.9; NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
+    }
+    Pane {
+        visible: opacity > 0 && panel.hasLeft; side: -1
+        width: panel.side; x: panel.midX - panel.gap - width + 40 * (1 - root.centre)
+        LockSide { id: left; awake: root.centre > 0.05 && panel.hasLeft; anchors { fill: parent; margins: panel.pad } }
+    }
+    Pane {
+        id: rightPane
+        visible: opacity > 0 && panel.hasRight; side: 1
+        width: panel.side; x: panel.midX + panel.core + panel.gap - 40 * (1 - root.centre)
         Item {
-            anchors.fill: parent; clip: true
-            readonly property real mid: panel.leftOut + panel.core / 2
-            LockSide {
-                id: left
-                visible: panel.hasLeft; go: panel.sides
-                x: parent.mid - panel.core / 2 - panel.side + panel.pad; y: panel.pad; width: panel.side - panel.pad; height: panel.height - 2 * panel.pad
-            }
-            Item {
-                id: right
-                readonly property bool any: messages.allowed || song.shown
-                visible: panel.hasRight
-                x: parent.mid + panel.core / 2; y: panel.pad; width: panel.side - panel.pad; height: panel.height - 2 * panel.pad
-                LockMessages { id: messages; visible: allowed; go: panel.sides; turn: 1; width: parent.width; height: parent.height - (song.shown ? song.height + 12 : 0) }
-                LockMusic { id: song; go: panel.sides; turn: 3; width: parent.width; height: messages.allowed ? implicitHeight : Math.min(parent.height, implicitHeight); anchors.bottom: parent.bottom; points: root.lock.visualizerPoints }
-            }
+            anchors { fill: parent; margins: panel.pad }
+            LockMusic { id: song; width: parent.width; height: messages.any ? implicitHeight : parent.height; points: root.lock.visualizerPoints; stage: rightPane; corners: BarStyle.radiusPane }
+            LockMessages { id: messages; visible: any; width: parent.width; y: song.shown ? song.height + 20 : 0; height: parent.height - y }
         }
-
+    }
+    Pane {
+        id: middlePane
+        width: panel.core; x: panel.midX
         Item {
             id: middle
-            x: Math.round(panel.leftOut); width: panel.core; height: parent.height
+            anchors.fill: parent
             // what is in it sits in the middle of the height, with or without a reader
-            readonly property int first: Math.round((height - (panel.reads ? 400 : 260)) / 2)
+            readonly property int first: Math.round((height - (panel.reads ? 366 : 218)) / 2)
 
             LockAvatar {
                 id: avatar
                 anchors.horizontalCenter: parent.horizontalCenter; y: middle.first
-                size: 112
+                size: 88
                 state: root.authState
             }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 122; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
+            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 96; text: root.userName; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(24); font.weight: Font.Bold }
 
         Item {
             id: fieldWrap
             anchors.horizontalCenter: parent.horizontalCenter
-            y: middle.first + 164; width: 372; height: 54
+            y: middle.first + 142; width: 372; height: 56
 
             property real shakeOffset: 0
             property bool showPassword: false
@@ -314,6 +317,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: opacity > 0
                     text: "Password"
+                    color: root.fg
                     opacity: root.shownLength === 0 ? 0.8 : 0
                     Behavior on opacity { NumberAnimation { duration: 200 } }
                     font.pixelSize: 16
@@ -379,7 +383,7 @@ Item {
 
             // one line under the field, only when there is something to say
             BarText {
-                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 228
+                anchors.horizontalCenter: parent.horizontalCenter; y: middle.first + 202
                 readonly property bool bad: root.lock.failed
                 text: root.lock.verifying ? (root.slowCheck ? "Still checking" : "Checking") : bad ? (root.lock.failCount >= 3 ? "Wrong password, " + root.lock.failCount + " times" : "Wrong password") : root.capsLock ? "Caps Lock is on" : ""
                 color: bad ? BarStyle.danger : BarStyle.subtext
@@ -396,12 +400,12 @@ Item {
         onStChanged: if (st !== "") last = st
         readonly property real t: Math.max(0, Math.min(1, root.centre))
         readonly property real big: 168
-        readonly property real small: 112
+        readonly property real small: 118
         readonly property real restY: Math.min(clock.y + clock.height + 60, root.height - big - 80)
         width: big; height: big
         scale: (1 + (small / big - 1) * t) * (root.loginView ? Math.max(0, 1 - panel.gone) : 1)
-        x: Math.round((root.width - width) / 2)
-        y: Math.round(restY + (panel.y + middle.first + 266 + (small - big) / 2 - restY) * t)
+        x: Math.round((root.width - width) / 2 + (panel.midX + (panel.core - root.width) / 2) * t)
+        y: Math.round(restY + (panel.y + middle.first + 228 + (small - big) / 2 - restY) * t)
         opacity: (st === "" ? 0 : 1) * Math.max(root.loginView ? 1 : 0, (root.settle - 0.6) / 0.4) * (1 - Math.max(0, (root.unlockT - 0.6) / 0.4))
         Behavior on opacity { enabled: !root.lock.unlocking; NumberAnimation { duration: BarStyle.ms(250) } }
         FingerReader {

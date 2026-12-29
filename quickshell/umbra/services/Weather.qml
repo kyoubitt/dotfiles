@@ -66,8 +66,8 @@ Singleton {
         result.wCode = current.weatherCode ?? "113";
         result.city = root.location.name || "Unknown";
         const today = apiData.today;
-        result.high = root.useUSCS ? (today?.maxtempF ?? "--") + "°" : (today?.maxtempC ?? "--") + "°";
-        result.low = root.useUSCS ? (today?.mintempF ?? "--") + "°" : (today?.mintempC ?? "--") + "°";
+        result.high = root.useUSCS ? (today ? root.degrees(today.maxtempF) : "--") + "°" : (today ? root.degrees(today.maxtempC) : "--") + "°";
+        result.low = root.useUSCS ? (today ? root.degrees(today.mintempF) : "--") + "°" : (today ? root.degrees(today.mintempC) : "--") + "°";
 
         if (root.useUSCS) {
             result.temp = root.degrees(current.temp_F) + "°F";

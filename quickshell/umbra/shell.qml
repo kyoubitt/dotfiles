@@ -138,4 +138,5 @@ ShellRoot {
     // never behind a LazyLoader: the compositor leaves the screen
     // permanently blanked if this is destroyed while locked.
     LockScreen {}
+    LockWarm {}
 }

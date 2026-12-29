@@ -7,12 +7,15 @@ Item {
     id: root
     property string kind: "wave"
     property Item picture                 // an Image or ShaderEffectSource of the desktop
-    property bool running: play.running
+    property bool running: play.running || rest.running
     property real reveal: 0
     signal finished()
     readonly property var lengths: ({ wave: 600, shatter: 1200, curl: 1050, burn: 1450, drop: 1350, flip: 1250, glitch: 1300 })
     readonly property int length: lengths[kind] ?? 600
     function start(): void { fx.seed = Math.random() * 100; play.restart() }
+    // someone is typing already: what is left of it goes in a blink
+    function hurry(): void { if (reveal < 1) { play.stop(); rest.restart() } }
+    NumberAnimation { id: rest; target: root; property: "reveal"; to: 1; duration: 110; onFinished: root.finished() }
     NumberAnimation { id: play; target: root; property: "reveal"; from: 0; to: 1; duration: root.length; onFinished: root.finished() }
 
     ShaderEffect {
