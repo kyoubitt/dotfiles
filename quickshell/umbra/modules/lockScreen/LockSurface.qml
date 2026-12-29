@@ -19,7 +19,7 @@ Item {
 
     property bool loginView: false
 
-    readonly property string userName: SystemInfo.username
+    readonly property string userName: Config.options?.account?.name || SystemInfo.displayName
     readonly property color fg: BarStyle.text
     readonly property color accent: BarStyle.accent
 
