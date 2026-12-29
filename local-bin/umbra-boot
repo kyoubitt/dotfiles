@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# Umbra from the power button to the login: boot menu (Limine), boot and shutdown screen (Plymouth), login screen (SDDM).
+#   umbra-boot preview   look at it in a window, nothing is changed
+#   umbra-boot install   put it in, or bring it up to the colours of the current wallpaper (asks for your password)
+#   umbra-boot undo      back to what was there before
+# It keeps a copy of everything it changes, never touches a boot entry, and puts things back by itself when a step fails.
+set -uo pipefail
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+repo="$(dirname "$(dirname "$self")")"
+state=/var/lib/umbra-boot themes=/usr/share/plymouth/themes conf=/etc/plymouth/plymouthd.conf keep=/var/lib/umbra-boot/keep
+B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'
+step() { printf '%s\n' "$B$*$N"; }
+ok() { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
+die() { printf '  %s✗%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
+
+accent() { python3 - <<'P' 2> /dev/null || echo ffa620
+import json, os, re
+get = lambda f: json.load(open(os.path.expanduser(f)))
+try: v = get("~/.config/umbra-shell/config.json")["colours"]["accent"]
+except Exception: v = ""
+v = str(v or get("~/.cache/wallust/colors.json")["colors"]["color4"]).lstrip("#"); assert re.fullmatch("[0-9a-fA-F]{6}", v); print(v.lower())
+P
+}
+draw() { # the pictures in the wallpaper's colour, or the ones that came with it
+  local to="$1" colour; colour="$(accent)"
+  mkdir -p "$to" && cp "$repo"/plymouth/umbra/* "$to"/ || die "Could not write to $to"
+  if python3 "$repo/plymouth/render.py" "$colour" "$to" 2> /dev/null; then ok "Drawn in your wallpaper's colour (#$colour)"
+  else cp "$repo"/plymouth/umbra/*.png "$to"/; colour=ffa620; warn "Could not draw it in your colour (python-pillow, python-numpy, Google Sans Flex), using the orange one"; fi
+  printf '%s' "$colour" > "$to/colour"
+}
+
+# ---------- as root ----------
+
+kernels() { # the running one first
+  local running all; running="$(cat "/usr/lib/modules/$(uname -r)/pkgbase" 2> /dev/null)"
+  all="$(cat /usr/lib/modules/*/pkgbase 2> /dev/null | sort -u)"
+  { grep -qx -- "$running" <<< "$all" && echo "$running"; grep -vx -- "${running:-none}" <<< "$all"; } | grep .
+}
+rebuild() { # rebuild <kernel>: the small system the boot screen lives in
+  if command -v limine-mkinitcpio > /dev/null; then limine-mkinitcpio "$1" >> "$state/log" 2>&1
+  else mkinitcpio -p "$1" >> "$state/log" 2>&1; fi
+}
+image_of() { # the image a kernel boots with: the newest one with its name in the path
+  find "$esp" /boot -xdev -type f -iname '*initramfs*' -path "*$1*" ! -iname '*fallback*' -printf '%T@ %p\n' 2> /dev/null |
+    while read -r at f; do case "$f" in *"$1"-lts* | *"$1"-rc*) [[ "$1" == *-lts || "$1" == *-rc ]] || continue ;; esac; echo "$at $f"; done | sort -rn | head -1 | cut -d' ' -f2-
+}
+contents() { lsinitcpio "$1" 2> /dev/null | sed 's|^\./||' | sort -u; }
+# Is the image fit to start with? The tools can say "done" for one that isn't. good_image <kernel> <theme, or nothing>
+good_image() {
+  local f list now need; f="$(image_of "$1")"; [[ -n "$f" ]] || { echo "$1: no image found"; return 1; }
+  list="$(contents "$f")"; now="$(wc -l <<< "$list")"
+  for need in '^init$' '/ld-linux[^/]*\.so' '/libc\.so' '/libply\.so' '\.ko' ${2:+"plymouth/themes/$2/"} $([[ "$2" != umbra ]] || echo 'plymouth/script\.so'); do
+    grep -E "$need" <<< "$list" > /dev/null || { echo "$1: $need is missing in $f"; return 1; }
+  done
+  # much less in it than before: something was left out
+  if [[ -s "$keep/count" && $((now * 10)) -lt $(($(cat "$keep/count") * 8)) ]]; then echo "$1: only $now files in it, it had $(cat "$keep/count")"; return 1; fi
+}
+# The files a kernel starts with, kept until the new ones have been checked
+keep_old() {
+  rm -rf "$keep"; mkdir -p "$keep"; local f; f="$(image_of "$1")"; [[ -n "$f" ]] || return 0
+  cp "$f" "$keep/image" && cmp -s "$f" "$keep/image" || return 1
+  printf '%s' "$f" > "$keep/path"; contents "$f" | wc -l > "$keep/count"
+  if [[ -f "$esp/limine.conf" ]]; then cp "$esp/limine.conf" "$keep"/ && cp -r "$esp/EFI" "$keep"/ || return 1; fi
+}
+put_back() { # the very same files, and the boot menu file whose checksums belong to them
+  [[ -s "$keep/path" ]] || return 1
+  local f; f="$(cat "$keep/path")"; mkdir -p "${f%/*}"
+  cp "$keep/image" "$f" && cmp -s "$keep/image" "$f" || return 1
+  if [[ -f "$keep/limine.conf" ]]; then cp "$keep/limine.conf" "$esp/limine.conf" && cp -r "$keep/EFI/." "$esp/EFI/" && cmp -s "$keep/limine.conf" "$esp/limine.conf" || return 1; fi
+  sync
+}
+# prepare <kernel> <theme, or nothing>: 0 = new image in place and checked, 1 = the old one is back, 2 = neither
+prepare() {
+  keep_old "$1" || { warn "No room to keep the old image of $1, so it isn't touched"; return 1; }
+  if rebuild "$1" && good_image "$1" "$2" >> "$state/log" 2>&1; then rm -rf "$keep"; return 0; fi
+  if put_back; then rm -rf "$keep"; return 1; fi
+  return 2
+}
+set_theme() {
+  mkdir -p "${conf%/*}"; [[ -f "$conf" ]] || printf '[Daemon]\n' > "$conf"
+  grep -q '^\[Daemon\]' "$conf" || printf '\n[Daemon]\n' >> "$conf"
+  sed -i '/^Theme=/d' "$conf" && sed -i "0,/^\[Daemon\]/s//[Daemon]\nTheme=$1/" "$conf"
+}
+theme_now() { sed -n 's/^Theme=//p' "$conf" 2> /dev/null | tail -1; }
+
+# All that is done to limine.conf: the lines above the first entry. What follows must come out byte for byte the same.
+limine_look() { python3 - "$@" <<'P'
+import os, re, sys
+do, esp, state, colour = sys.argv[1:5]
+path, kept = f"{esp}/limine.conf", f"{state}/limine-header"
+KEYS = """interface_branding interface_branding_colour interface_branding_color interface_help_hidden interface_help_colour interface_help_color
+interface_help_colour_bright interface_help_color_bright wallpaper wallpaper_style backdrop term_palette term_palette_bright term_background term_foreground
+term_background_bright term_foreground_bright term_font_scale term_font_spacing term_font term_font_size term_margin term_margin_gradient terse""".split()
+MARK = b"# Umbra's look. umbra-boot undo takes it out again\n"
+old = open(path, "rb").read()
+m = re.search(rb"^[ \t]*/", old, re.M)
+if not m: sys.exit("no boot entries found in limine.conf")
+head, tail = old[:m.start()], old[m.start():]
+if do == "install":
+    if MARK not in head: open(kept, "wb").write(head)
+    rgb = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]
+    mix = lambda t, k: "".join("%02x" % round(a + (b - a) * k) for a, b in zip(rgb, t))
+    pale, deep = mix((255, 255, 255), .5), mix((0, 0, 0), .78)
+    # no checksum on the picture: a wrong one would stop the computer from starting, and Limine wants none for wallpapers
+    look = f"""interface_branding: Umbra
+interface_branding_colour: {pale}
+interface_help_hidden: yes
+terse: yes
+wallpaper: boot():/umbra/menu.png
+wallpaper_style: stretched
+backdrop: 000000
+term_palette: 000000;ff8a80;{colour};{colour};{colour};{pale};{pale};c8c8cc
+term_palette_bright: 4a4a50;ff8a80;{pale};{pale};{pale};{pale};{pale};ffffff
+term_background: ff000000
+term_foreground: e6e6ea
+term_background_bright: {deep}
+term_foreground_bright: ffffff
+term_font_scale: 2x2
+term_margin: 120
+term_margin_gradient: 0
+""".encode()
+    keys = {k.encode() for k in KEYS}
+    rest = [l for l in head.splitlines(True) if l != MARK and l.split(b":")[0].strip().lower() not in keys]
+    new = MARK + look + b"".join(rest)
+else:
+    if MARK not in head: sys.exit(0)
+    new = open(kept, "rb").read()
+    # settings made since then (such as the timeout) stay
+    keys = {k.encode() for k in KEYS}; name = lambda l: l.split(b":")[0].strip().lower()
+    now = {name(l): l for l in head.splitlines(True) if b":" in l and not l.startswith(b"#")}
+    had = {name(l) for l in new.splitlines() if b":" in l}
+    new = b"".join(now.get(name(l), l) if b":" in l and not l.startswith(b"#") and name(l) not in keys else l for l in new.splitlines(True))
+    new += b"".join(l for k, l in now.items() if k not in had and k not in keys)
+if new and not new.endswith(b"\n"): new += b"\n"
+tmp = path + ".umbra"
+with open(tmp, "wb") as f: f.write(new + tail); f.flush(); os.fsync(f.fileno())
+if not open(tmp, "rb").read().endswith(tail) or len(open(tmp, "rb").read()) != len(new) + len(tail): os.unlink(tmp); sys.exit("the entries would have changed")
+os.replace(tmp, path)
+P
+}
+# The checksum of limine.conf that is locked into a Limine program: none, a checksum, or nothing when it isn't Limine.
+locked() { python3 - "$1" <<'P'
+import re, sys
+m = re.search(rb"CONFIG_B2SUM_SIGNATURE\+\+([0-9a-fA-F]{128})", open(sys.argv[1], "rb").read())
+if m: print("none" if set(m[1]) == {48} else m[1].decode().lower())
+P
+}
+sum_of() { b2sum "$1" | cut -d' ' -f1; }
+limine_change() { # limine_change install|undo
+  local f was=() any=false enrol=false sum
+  [[ -f "$esp/limine.conf" ]] || { warn "No limine.conf in $esp: the boot menu stays as it is"; return 0; }
+  grep -qsE '^ENABLE_ENROLL_LIMINE_CONFIG="?yes"?' /etc/default/limine && command -v limine-enroll-config > /dev/null && enrol=true
+  mapfile -t was < <(find "$esp/EFI" -iname '*.efi' -size -4M 2> /dev/null)
+  for f in "${was[@]}"; do
+    sum="$(locked "$f")"; [[ -n "$sum" && "$sum" != none ]] || continue
+    any=true
+    # locked, and not to this file or not by the tool: nobody can say what the next start would do
+    if ! $enrol || [[ "$sum" != "$(sum_of "$esp/limine.conf")" ]]; then warn "Limine's settings are locked with a checksum I can't renew safely (${f#"$esp"/}). The boot menu stays as it is"; return 0; fi
+  done
+  local back; back="$(mktemp -d "$state/menu.XXXXXX")"
+  cp -a "$esp/limine.conf" "$back"/ && cp -r "$esp/EFI" "$back"/ || { warn "No room for a copy: the boot menu stays as it is"; rm -rf "$back"; return 0; }
+  revert() { cp "$back/limine.conf" "$esp/limine.conf"; [[ ! -d "$back/EFI" ]] || cp -r "$back/EFI/." "$esp/EFI/"; sync; warn "$1. The boot menu is back as it was"; }
+  # shellcheck disable=SC1091
+  if [[ -f /usr/lib/limine/limine-mutex ]]; then source /usr/lib/limine/limine-mutex && mutex_lock umbra-boot || { warn "Something else is changing the boot menu right now. Try again later"; rm -rf "$back"; return 0; }; fi
+  local good=true why=""
+  why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" 2>&1)" || good=false
+  if ! $good; then revert "${why:-Could not change limine.conf}"
+  else
+    if $enrol; then
+      limine-enroll-config >> "$state/log" 2>&1
+      sum="$(sum_of "$esp/limine.conf")"
+      for f in "${was[@]}"; do case "$(locked "$f")" in "" | none | "$sum") ;; *) good=false ;; esac; done
+    elif $any; then good=false; fi
+    if $good; then ok "$([[ $1 == install ]] && echo "Boot menu: new look, the entries are byte for byte the same" || echo "Boot menu: back to its old look")"
+    else revert "The checksum could not be renewed"; fi
+  fi
+  if declare -F mutex_unlock > /dev/null; then mutex_unlock; fi
+  sync; rm -rf "$back"
+}
+
+root_common() {
+  [[ $EUID -eq 0 ]] || die "This part runs with sudo"
+  esp="$(sed -nE 's/^ESP_PATH="?([^"]*)"?/\1/p' /etc/default/limine 2> /dev/null | tail -1)"; esp="${esp:-/boot}"
+  mkdir -p "$state" && chmod 700 "$state"; printf '\n== %s %s\n' "$(date '+%F %T')" "$1" >> "$state/log"
+}
+root_install() {
+  local from="$1" first second=() k before; root_common install
+  colour="$(cat "$from/colour")"; [[ "$colour" =~ ^[0-9a-f]{6}$ ]] || colour=ffa620
+  command -v plymouth > /dev/null && command -v lsinitcpio > /dev/null || die "Plymouth and mkinitcpio are needed for this"
+  grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2> /dev/null || die "mkinitcpio doesn't use Plymouth yet: add plymouth to HOOKS in /etc/mkinitcpio.conf (before filesystems), then run this again"
+  local free; free="$(df -Pm /boot | awk 'NR==2 {print $4}')"; [[ "$free" -ge 200 ]] || die "Only $free MB free on /boot, 200 are needed"
+
+  step "Boot and shutdown screen"
+  before="$(theme_now)"
+  if [[ ! -e "$state/theme" ]]; then printf '%s' "$before" > "$state/theme"; if [[ -f "$conf" ]]; then cp "$conf" "$state/plymouthd.conf"; fi; fi
+  rm -rf "$themes/.umbra-new"; mkdir -p "$themes/.umbra-new"
+  cp "$from"/*.png "$from"/umbra.script "$from"/umbra.plymouth "$themes/.umbra-new"/ && rm -f "$themes/.umbra-new/menu.png" && chmod -R u=rwX,go=rX "$themes/.umbra-new" || die "Could not copy the theme"
+  rm -rf "$themes/umbra" && mv "$themes/.umbra-new" "$themes/umbra"
+  local had=false; if [[ -f "$conf" ]]; then had=true; cp "$conf" "$state/conf.now"; fi
+  set_theme umbra
+  mapfile -t second < <(kernels); first="${second[0]:-}"; second=("${second[@]:1}")
+  [[ -n "$first" ]] || { if $had; then cp "$state/conf.now" "$conf"; else rm -f "$conf"; fi; die "No kernel found"; }
+  echo "  Preparing $first (up to a minute)"
+  prepare "$first" umbra; case $? in
+    0) ok "$first" ;;
+    1) if $had; then cp "$state/conf.now" "$conf"; else rm -f "$conf"; fi
+      die "$first could not be prepared. Its old files are back and everything starts as before. What went wrong: $state/log" ;;
+    *) die "$first could not be prepared and its old files could not be put back. DON'T restart yet: they are in $keep, and $state/log says what went wrong" ;;
+  esac
+  for k in "${second[@]}"; do
+    echo "  Preparing $k"
+    prepare "$k" umbra; case $? in 0) ok "$k" ;; 1) warn "$k keeps its old boot screen, see $state/log" ;; *) warn "$k may not start, its old files are in $keep. $first is fine" ;; esac
+  done
+
+  step "Boot menu"
+  if [[ -f "$esp/limine.conf" ]]; then
+    mkdir -p "$esp/umbra" && cp "$from/menu.png" "$esp/umbra/menu.png" && sync
+    cmp -s "$from/menu.png" "$esp/umbra/menu.png" && limine_change install || warn "The picture could not be copied: the boot menu stays as it is"
+  else ok "You don't use Limine, nothing to do"; fi
+}
+root_undo() {
+  local was k; root_common undo
+  [[ -e "$state/theme" ]] || die "Nothing to undo: umbra-boot was not installed"
+  was="$(cat "$state/theme")"
+  step "Boot menu"; limine_change undo; grep -qs "umbra/menu.png" "$esp/limine.conf" || rm -rf "$esp/umbra"
+  step "Boot and shutdown screen"
+  if [[ -f "$state/plymouthd.conf" ]]; then cp "$state/plymouthd.conf" "$conf"; else rm -f "$conf"; fi
+  while read -r k; do echo "  Preparing $k"; prepare "$k" "$was"; case $? in 0) ok "$k" ;; 1) warn "$k keeps the Umbra boot screen for now, see $state/log" ;; *) warn "$k may not start, its old files are in $keep" ;; esac; done < <(kernels)
+  rm -rf "$themes/umbra" "$state/theme" "$state/plymouthd.conf" "$state/limine-header"
+  ok "Back to ${was:-the default}"
+}
+
+# ---------- as you ----------
+
+case "${1:-}" in
+  preview)
+    tmp="${XDG_CACHE_HOME:-$HOME/.cache}/umbra-boot"; rm -rf "$tmp"; draw "$tmp"
+    qml="$(command -v qml6 || echo /usr/lib/qt6/bin/qml)"
+    echo "  Space goes on, Esc closes"
+    exec "$qml" "$repo/plymouth/preview.qml" -- "$tmp" > /dev/null 2>&1 ;;
+  install)
+    [[ $EUID -ne 0 ]] || die "Run it as yourself, it asks for your password when needed"
+    step "Pictures"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; draw "$tmp"
+    sudo -v || die "Without your password nothing is changed"
+    sudo bash "$self" __install "$tmp" || exit 1
+    if command -v sddm > /dev/null; then
+      step "Login screen"
+      if bash "$repo/sddm/umbra-login/install.sh" "$(cat "$HOME/.cache/awww/last-wallpaper" 2> /dev/null)" > /dev/null; then ok "Umbra's login screen"; else warn "The login screen could not be installed, the old one stays"; fi
+    fi
+    printf '\n%sDone.%s You see it at the next restart. Esc shows the messages while starting. Take it out with: umbra-boot undo\n' "$B" "$N" ;;
+  undo) sudo bash "$self" __undo ;;
+  __install) root_install "$2" ;;
+  __undo) root_undo ;;
+  *) sed -n '2,6s/^# \{0,1\}//p' "$self"; [[ -z "${1:-}" ]] || exit 2 ;;
+esac

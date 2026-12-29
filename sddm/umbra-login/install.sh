@@ -4,9 +4,13 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 dest=/usr/share/sddm/themes/umbra-login
+# the colours of your wallpaper, if it was here before
+keep="$(mktemp)"; trap 'rm -f "$keep"' EXIT
+cat "$dest/theme.conf" > "$keep" 2>/dev/null || true
 sudo rm -rf "$dest"
 sudo mkdir -p "$dest"
-sudo cp -r "$here"/Main.qml "$here"/EdgeSheet.qml "$here"/metadata.desktop "$here"/theme.conf "$here"/shaders "$dest"/
+sudo cp -r "$here"/Main.qml "$here"/GlassPane.qml "$here"/GlassText.qml "$here"/Eclipse.qml "$here"/metadata.desktop "$here"/theme.conf "$here"/shaders "$dest"/
+if [[ -s "$keep" ]]; then sudo cp "$keep" "$dest/theme.conf"; sudo chmod 644 "$dest/theme.conf"; fi
 # theme.conf belongs to you so scripts/theme-sync.sh can recolour it on every wallpaper change
 sudo chown "$USER:$(id -gn)" "$dest/theme.conf"
 # The login picture. Yours to write, so scripts/theme-sync.sh can replace it when login.followWallpaper is on.

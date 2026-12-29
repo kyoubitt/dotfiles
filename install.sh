@@ -444,6 +444,7 @@ finish() {
   Super+N  right panel     Super+Shift+E  power     Super+Shift+Q  lock
 
 $(command -v fprintd-enroll > /dev/null && echo "  umbra fingerprint lets you unlock with a finger.")
+  umbra-boot preview shows the matching boot, shutdown and login screens, umbra-boot install puts them in.
   umbra doctor checks everything, umbra help lists the commands.
   Log: $LOG_FILE
 EOF

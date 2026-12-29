@@ -1,0 +1,10 @@
+[Plymouth Theme]
+Name=Umbra
+Description=The moon slides over the sun while booting, and the light goes out on the way out
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/umbra
+ScriptFile=/usr/share/plymouth/themes/umbra/umbra.script
+Font=Cantarell 13
+MonospaceFont=Adwaita Mono 12

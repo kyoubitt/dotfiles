@@ -1,0 +1,195 @@
+# Umbra's boot screen. Starting: the moon slides over the sun, as far as the computer has come, and ends as the bright ring.
+# Leaving: the ring the power menu closed to stays, and its light goes out slowly.
+# Esc always shows the real messages (Plymouth does that itself).
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+radius = 96;
+mode = Plymouth.GetMode();
+leaving = 0;
+if (mode == "shutdown") leaving = 1;
+if (mode == "reboot") leaving = 1;
+working = 0;
+if (mode == "updates") working = 1;
+if (mode == "system-upgrade") working = 1;
+if (mode == "firmware-upgrade") working = 1;
+
+fun centre(sprite, image, y, z) {
+    sprite.SetImage(image);
+    sprite.SetPosition(Math.Int(cx - image.GetWidth() / 2), Math.Int(y), z);
+}
+
+sun.image = Image("sun.png");
+sun.sprite = Sprite();
+centre(sun.sprite, sun.image, cy - sun.image.GetHeight() / 2, 1);
+moon.image = Image("moon.png");
+moon.sprite = Sprite();
+moon.sprite.SetImage(moon.image);
+ring.image = Image("eclipse.png");
+ring.sprite = Sprite();
+centre(ring.sprite, ring.image, cy - ring.image.GetHeight() / 2, 3);
+
+if (leaving) {
+    if (mode == "reboot") { line[0] = Image("again-0.png"); line[3] = Image("again-3.png"); }
+    else { line[0] = Image("off-0.png"); line[3] = Image("off-3.png"); }
+    line[1] = Image("off-1.png");
+    line[2] = Image("off-2.png");
+} else if (working) {
+    line[1] = Image("work.png"); line[2] = line[1]; line[3] = line[1];
+} else {
+    line[1] = Image("up-1.png"); line[2] = Image("up-2.png"); line[3] = Image("up-3.png");
+}
+line[4] = Image("wait.png");
+
+status = Sprite();
+status_y = cy + radius + 60;        # where the power menu has its line
+shown = -1;
+fade = 0;
+level = 0;                          # how far the moon has come, 0..1
+goal = 0;
+ticks = 0;
+asking = 0;
+seen = 0;                           # everything fades in once
+
+fun say(n) {
+    global.fade;
+    global.shown;
+    if (shown != n) {
+        shown = n;
+        fade = 0;
+        centre(status, line[n], status_y, 4);
+        status.SetOpacity(0);
+    }
+}
+
+# the moon comes from the upper right and lands exactly on the sun
+fun place(p) {
+    left = 1 - p;
+    off = left * (0.35 + 0.65 * left) * radius * 2.15;
+    moon.sprite.SetPosition(Math.Int(cx + off * 0.94 - moon.image.GetWidth() / 2 + 0.5), Math.Int(cy - off * 0.34 - moon.image.GetHeight() / 2 + 0.5), 2);
+    bright = (p - 0.9) / 0.1;
+    if (bright < 0) bright = 0;
+    if (bright > 1) bright = 1;
+    dim = 1 - asking * 0.6;
+    ring.sprite.SetOpacity(bright * seen * dim);
+    sun.sprite.SetOpacity((1 - bright) * seen * dim);
+}
+
+# 50 times a second
+fun refresh() {
+    global.ticks;
+    global.goal;
+    global.level;
+    global.fade;
+    global.seen;
+    ticks++;
+    dim = 1 - asking * 0.6;
+    if (leaving) {
+        # nobody knows how long this takes: the light goes down quickly at first, then slower and slower, never quite out
+        level = level + (0.8 - level) * 0.006;
+        ring.sprite.SetOpacity((1 - level + 0.06 * Math.Sin(ticks / 40)) * dim);
+        if (ticks > 1000) say(4);
+        else if (ticks > 260) say(3);
+        else if (ticks > 140) say(2);
+        else if (ticks > 30) say(1);
+        else if (shown < 0) { say(0); fade = 0.99; }
+    } else {
+        if (seen < 1) { seen += 0.05; if (seen > 1) seen = 1; }
+        # it never stands still: most of the way in the first seconds, whatever is reported
+        if (!working && goal < 0.85) goal += (0.87 - goal) * 0.006;
+        level += (goal - level) * 0.06;
+        place(level);
+        if (ticks > 2000 && !working) say(4);
+        else if (level > 0.75) say(3);
+        else if (level > 0.3) say(2);
+        else say(1);
+    }
+    if (fade < 1 && !asking) {
+        fade += 0.06;
+        if (fade > 1) fade = 1;
+        status.SetOpacity(fade);
+    }
+}
+if (leaving) { sun.sprite.SetOpacity(0); moon.sprite.SetOpacity(0); ring.sprite.SetOpacity(1); }
+else { sun.sprite.SetOpacity(0); ring.sprite.SetOpacity(0); place(0); }
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(time, part) {
+    global.goal;
+    if (!leaving && !working && part > goal) { goal = part; if (goal > 1) goal = 1; }
+}
+Plymouth.SetBootProgressFunction(progress);
+
+fun update_progress(percent) {
+    global.goal;
+    if (working) goal = percent / 100;
+}
+Plymouth.SetSystemUpdateFunction(update_progress);
+
+# the last picture stays until the login screen takes over: always the finished ring
+fun finish() {
+    global.seen;
+    if (!leaving) { seen = 1; place(1); status.SetOpacity(0); }
+}
+Plymouth.SetQuitFunction(finish);
+
+# ---- a disk password or a question
+field.image = Image("field.png");
+field.sprite = Sprite();
+centre(field.sprite, field.image, status_y + 34, 5);
+field.sprite.SetOpacity(0);
+prompt = Sprite();
+answer = Sprite();
+dot = Image("dot.png");
+most = 18;
+for (i = 0; i < most; i++) { dots[i] = Sprite(dot); dots[i].SetOpacity(0); }
+
+fun ask(text) {
+    global.asking;
+    asking = 1;
+    status.SetOpacity(0);
+    field.sprite.SetOpacity(1);
+    centre(prompt, Image.Text(text, 0.85, 0.85, 0.87), status_y, 5);
+    prompt.SetOpacity(1);
+}
+fun password(text, count) {
+    ask(text);
+    if (count > most) count = most;
+    for (i = 0; i < most; i++) {
+        dots[i].SetPosition(Math.Int(cx - count * 9 + i * 18 + 3), Math.Int(status_y + 34 + 21), 6);
+        if (i < count) dots[i].SetOpacity(1); else dots[i].SetOpacity(0);
+    }
+}
+Plymouth.SetDisplayPasswordFunction(password);
+fun question(text, entry) {
+    ask(text);
+    centre(answer, Image.Text(entry, 1, 1, 1), status_y + 34 + 17, 6);
+    answer.SetOpacity(1);
+}
+Plymouth.SetDisplayQuestionFunction(question);
+fun normal() {
+    global.asking;
+    global.fade;
+    if (asking) {
+        asking = 0;
+        fade = 0;
+        field.sprite.SetOpacity(0);
+        prompt.SetOpacity(0);
+        answer.SetOpacity(0);
+        for (i = 0; i < most; i++) dots[i].SetOpacity(0);
+    }
+}
+Plymouth.SetDisplayNormalFunction(normal);
+
+# ---- messages meant for people, such as a disk check
+note = Sprite();
+fun message(text) {
+    centre(note, Image.Text(text, 0.62, 0.62, 0.66), Window.GetY() + Window.GetHeight() * 0.92, 5);
+    note.SetOpacity(1);
+}
+Plymouth.SetDisplayMessageFunction(message);
+fun unmessage(text) { note.SetOpacity(0); }
+Plymouth.SetHideMessageFunction(unmessage);
