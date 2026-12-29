@@ -8,7 +8,8 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 | --- | --- |
 | ![Weather around the clock](docs/today.jpg) | ![Music and equaliser](docs/music.jpg) |
 | ![Left panel](docs/left.jpg) | ![Launcher](docs/launcher.jpg) |
-| ![Settings](docs/settings.jpg) | ![Umbra Files](docs/files.jpg) |
+| ![Every workspace as a card](docs/overview.jpg) | ![Alt+Tab](docs/tabs.jpg) |
+| ![Settings](docs/settings.jpg) | ![Eclipse, the file manager](docs/files.jpg) |
 | ![Power menu](docs/power.jpg) | ![Boot menu, boot screen and login](docs/boot.jpg) |
 
 # DONT EXPECT UPDATES
@@ -17,13 +18,15 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 ## What's in it
 
 - **Glass** in three looks: Clear, Frosted and Dark. The colours come from the wallpaper, in the shell, the terminal and the apps.
-- **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser.
+- **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser you draw as one line.
 - **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
+- **Workspaces and windows**: `Mod+Escape` shows every workspace as a card, with windows you can drag between them and a search. Alt+Tab shows the window you are going to large in the middle.
 - **Launcher** for apps, files, settings, sums and emoji.
 - **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
-- **Screenshots and recording**: area, window or screen. Pens for pictures; countdown, sound, pause, cutting and GIFs for videos.
-- **Umbra Files**: a file manager of its own (C++ and Qt Quick) with tabs, previews, undo, drives and drag and drop.
-- **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse.
+- **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures; countdown, sound, pause, cutting and GIFs for videos.
+- **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
+- **Extras**, each with its own switch: Focus (messages wait, the clock counts down), another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
+- **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse over your wallpaper.
 - **Touch**: swipe panels in from the edges, hold for the right-click menu.
 - **Orbit**, a Spotify client in QML.
 
@@ -37,10 +40,11 @@ cd ~/.dotfiles-umbra
 ./install.sh
 ```
 
-Needs an internet connection, sudo and about 6 GB free. It asks two questions at the start and then runs by itself for 15-30 minutes: packages (official and AUR), configs, colours, login screen, services. A package that fails only costs its own feature and is listed at the end. Configs that were there before are moved to `~/.config_backup_<date>`.
+Needs an internet connection, sudo and about 6 GB free. It asks up to three questions at the start and then runs by itself for 15-30 minutes: packages (listed in `packages.txt`, official and AUR), configs, colours, login screen, services. A package that fails only costs its own feature and is listed at the end. Configs that were there before are moved to `~/.config_backup_<date>`.
 
 ```bash
 ./install.sh --update   # repair or update: only what is missing, no questions
+./install.sh --themes   # also the extra GTK themes: Colloid Grey, Rose Pine, Osaka
 umbra doctor            # check that everything is in place
 ```
 
@@ -52,8 +56,9 @@ The installer leaves the boot screens alone. They have their own command:
 
 ```bash
 umbra-boot preview   # look at it in a window, nothing is changed
-umbra-boot install   # put it in (again, to take on the colours of a new wallpaper)
+umbra-boot install   # put it in (again, for the pictures of a new wallpaper)
 umbra-boot undo      # back to what was there before
+umbra-boot status    # none, current or outdated
 ```
 
 It checks every new boot image before trusting it, puts the old files back when something is off, and never touches a boot entry. It needs mkinitcpio with the `plymouth` hook; the boot menu part is for Limine and is skipped without it.
@@ -65,6 +70,10 @@ It checks every new boot image before trusting it, puts the old files back when 
 | `Mod+A` | launcher |
 | `Mod+V` | clipboard history |
 | `Mod+W` | wallpapers |
+| `Mod+Escape` | all workspaces |
+| `Alt+Tab` | windows |
+| `Mod+E` | files |
+| `Mod+B` | browser |
 | `Print` | screenshot or recording |
 | `Mod+D` | left panel |
 | `Mod+N` | right panel |
@@ -92,7 +101,7 @@ Settings live in `~/.config/umbra-shell/config.json` and in the Settings window.
 | `umbra-shell/config.json` | the default settings |
 | `niri/` | window manager: keys, window rules, start-up |
 | `wallust/`, `matugen/`, `scripts/theme-sync.sh` | colours from the wallpaper, for every app |
-| `apps/files/` | Umbra Files (`apps/files/build.sh` builds and installs it) |
+| `packages.txt` | what the installer installs, and what each package is for |
 | `plymouth/`, `local-bin/umbra-boot` | boot menu, boot and shutdown screen |
 | `sddm/umbra-login/` | the login screen |
 | `scripts/umbra` | the `umbra` command |

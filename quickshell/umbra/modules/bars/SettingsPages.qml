@@ -139,7 +139,7 @@ QtObject {
                 { t: "choice", icon: "home", label: "Opens with", path: "files.start", def: "home", opts: [{ v: "home", l: "Home" }, { v: "last", l: "The last folder" }] },
                 { t: "choice", icon: "left_click", label: "Open things with", path: "files.oneClick", def: false, opts: [{ v: false, l: "Two clicks" }, { v: true, l: "One click" }] },
                 { t: "toggle", icon: "search", label: "Folders from the launcher open here", path: "files.launcher", def: true },
-                { t: "actions", icon: "folder_open", label: "Umbra Files", acts: [{ text: "Open", cmd: ["umbra-files"] }] } ] } ] },
+                { t: "actions", icon: "folder_open", label: "Eclipse, the file manager", acts: [{ text: "Open", cmd: ["eclipse-files"] }] } ] } ] },
         { head: "Apps", name: "Equaliser", icon: "equalizer", blurb: "The curve itself is in the music panel", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "equalizer", label: "Equaliser", path: "bars.eq.on", def: false },

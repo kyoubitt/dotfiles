@@ -680,7 +680,7 @@ Singleton {
                 }
             }
 
-            property JsonObject files: JsonObject {        // Umbra Files reads these itself
+            property JsonObject files: JsonObject {        // Eclipse, the file manager, reads these itself
                 property string start: "home"              // home, last
                 property bool oneClick: false              // one click opens
                 property bool launcher: true               // folders found in the launcher open there

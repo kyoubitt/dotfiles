@@ -101,7 +101,7 @@ Scope {
         function folder(name: string): void { if (!root.open) root.show(); root.folder = name; root.index = 0 }
         function random(): void { if (WallpaperState.items.length === 0) WallpaperState.refresh(); root.random() }
         function next(): void { root.step(1) }
-        function set(path: string): void { WallpaperState.apply(path, "", 0.5, 0.5) }     // from Umbra Files
+        function set(path: string): void { WallpaperState.apply(path, "", 0.5, 0.5) }     // from Eclipse
         function prev(): void { root.step(-1) }
     }
     Component.onCompleted: WallpaperState.refresh()

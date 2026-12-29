@@ -202,7 +202,7 @@ PanelWindow {
                 readonly property var list: win.windowsOf(modelData)
                 readonly property var places: win.layOut(list)
                 readonly property real k: win.cardW / Math.max(1, win.width)
-                readonly property bool fresh: list.length === 0
+                readonly property bool fresh: list.length === 0 && !here && index === win.spaces.length - 1     // the one to start a new workspace on
                 x: win.cardX(index); y: win.cardY(index); width: win.cardW; height: win.cardH
                 Behavior on x { enabled: win.t === 1; NumberAnimation { duration: BarStyle.ms(260); easing.type: BarStyle.settle; easing.overshoot: 0.8 } }
                 Behavior on y { enabled: win.t === 1; NumberAnimation { duration: BarStyle.ms(260); easing.type: BarStyle.settle; easing.overshoot: 0.8 } }
@@ -261,7 +261,7 @@ PanelWindow {
                             property point from
                             onPressed: m => { from = Qt.point(m.x, m.y) }
                             onPositionChanged: m => {
-                                if (!pressed) { if (win.query === "") { win.pickWindow = tile.w.id; win.pickSpace = -1 } return }
+                                if (!pressed) { if (win.query === "" && win.t === 1) { win.pickWindow = tile.w.id; win.pickSpace = -1 } return }
                                 if (ghost.id < 0 && pressedButtons & Qt.LeftButton && Math.abs(m.x - from.x) + Math.abs(m.y - from.y) > 10) ghost.lift(tile, shot.source, from)
                                 if (ghost.id === tile.w.id) ghost.move(mapToItem(null, m.x, m.y))
                             }

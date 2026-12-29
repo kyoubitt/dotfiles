@@ -909,7 +909,7 @@ PanelWindow {
         if (item.kind === "file") {
             let script = "p=\"$1\"\n"
                 + "if [ -d \"$p\" ]; then\n"
-                + (Config.options.files.launcher ? "  command -v umbra-files >/dev/null && exec umbra-files \"$p\"\n" : "")
+                + (Config.options.files.launcher ? "  command -v eclipse-files >/dev/null && exec eclipse-files \"$p\"\n" : "")
                 + "  xdg-open \"$p\"\n"
                 + "  exit 0\n"
                 + "fi\n"
