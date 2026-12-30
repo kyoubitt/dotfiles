@@ -322,78 +322,12 @@ QtObject {
         return file ? Qt.resolvedUrl(file) : "";
     }
 
-    function variantFaceFile(moduleId, variant) {
-        let norm = normalizeId(moduleId);
-        let t = types[norm];
-        if (!t || !t.variants) return faceFile(norm, variant);
-        let vKey = variant || getModuleVariant(norm);
-        let v = t.variants[vKey] || t.variants[t.defaultVariant];
-        if (!v || !v.face) return "";
-        return Qt.resolvedUrl(v.face);
-    }
-
-    function moduleIds() {
-        return Object.keys(types);
-    }
-
-    function moduleList() {
-        return Object.keys(types).map(k => Object.assign({ id: k }, types[k]));
-    }
-
-    function variantList(moduleId) {
-        let norm = normalizeId(moduleId);
-        let t = types[norm];
-        if (!t || !t.variants) return [];
-        return Object.keys(t.variants).map(k => Object.assign({ id: k }, t.variants[k]));
-    }
-
     function defaultVariant(moduleId) {
         let norm = normalizeId(moduleId);
         let t = types[norm];
         return t ? (t.defaultVariant || "default") : "default";
     }
 
-    function moduleZ(moduleId) {
-        let norm = normalizeId(moduleId);
-        if (norm === "timedate" || norm === "info" || norm === "weather") return 10;
-        return 1;
-    }
-
-    function registerModule(moduleId, def) {
-        if (!moduleId || !def) return;
-        let updated = Object.assign({}, types);
-        updated[moduleId] = def;
-        types = updated;
-    }
-
-    function unregisterModule(moduleId) {
-        if (!types[moduleId]) return;
-        let updated = Object.assign({}, types);
-        delete updated[moduleId];
-        types = updated;
-    }
-
     readonly property var menuItemIds: ["settings", "launcher", "nightlight", "caffeine", "shuffle"]
 
-    function menuItemIcon(id) {
-        if (id === "settings") return "󰒓";
-        if (id === "launcher") return "󰍉";
-        if (id === "nightlight") return "󰖔";
-        if (id === "caffeine") return "󰅶";
-        if (id === "shuffle") return "󰒝";
-        return "";
-    }
-
-    function menuItemsFromSettings(bs) {
-        let res = [];
-        if (bs && Array.isArray(bs.menuItems)) {
-            res = bs.menuItems.filter((id, i, arr) => menuItemIds.indexOf(id) !== -1 && arr.indexOf(id) === i);
-        } else {
-            if (!bs || bs.menuShowSettings !== false) res.push("settings");
-            if (!bs || bs.menuShowLauncher !== false) res.push("launcher");
-            if (bs && bs.menuShowNightLight === true) res.push("nightlight");
-            if (bs && bs.menuShowCaffeine === true) res.push("caffeine");
-        }
-        return res.length > 0 ? res : ["settings"];
-    }
 }

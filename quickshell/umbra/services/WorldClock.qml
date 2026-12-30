@@ -46,33 +46,6 @@ Singleton {
         return normalized.length > 0 ? normalized : root.defaultTimezones;
     }
 
-    function setTimezone(index: int, tz: string): void {
-        let updated = root.timezones.slice();
-        if (index < 0 || index >= updated.length)
-            return;
-        updated[index] = tz;
-        Config.setNestedValue("desktopWidgets.worldClock.timezones", updated);
-    }
-
-    function addTimezone(tz: string): void {
-        const candidate = String(tz ?? "");
-        if (!candidate || root.timezones.length >= root.maxTimezones)
-            return;
-        const updated = root.timezones.slice();
-        if (updated.includes(candidate))
-            return;
-        updated.push(candidate);
-        Config.setNestedValue("desktopWidgets.worldClock.timezones", updated);
-    }
-
-    function removeTimezone(index: int): void {
-        if (root.timezones.length <= 1 || index < 0 || index >= root.timezones.length)
-            return;
-        const updated = root.timezones.slice();
-        updated.splice(index, 1);
-        Config.setNestedValue("desktopWidgets.worldClock.timezones", updated);
-    }
-
     readonly property string ampmToken: {
         const fmt = Config.options?.time?.format ?? "HH:mm";
         if (fmt.includes("AP"))

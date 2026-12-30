@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs.services
 import qs.modules.bars
@@ -9,12 +10,19 @@ Item {
     id: root
     property bool open: false
     property string cover: ""           // the picture of a song: its colours lie over the wallpaper while it plays
+    property bool soft: false           // the wallpaper out of focus
     property bool bare: false           // without the veil: the power menu lays its own over the glass
     Rectangle { anchors.fill: parent; color: "#08080a" }
     Image {
-        anchors.fill: parent
+        id: paper
+        anchors.fill: parent; visible: !root.soft
         source: root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
         sourceSize: Qt.size(root.width, root.height); fillMode: Image.PreserveAspectCrop; asynchronous: true
+    }
+    // blurred small and stretched: soft all the way, and cheap
+    Item {
+        anchors.fill: parent; visible: root.soft; clip: true
+        MultiEffect { anchors.fill: parent; anchors.margins: -64; source: paper; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1 }
     }
     ColorQuantizer { id: seen; depth: 2; rescaleSize: 32; source: root.cover }
     // deep enough for white words, whatever the picture is like

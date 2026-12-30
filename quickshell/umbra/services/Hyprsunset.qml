@@ -194,14 +194,6 @@ Singleton {
         }
     }
 
-    function fetchState() {
-        if (CompositorService.isNiri) {
-            niriFetchProc.running = true;
-        } else {
-            fetchProc.running = true;
-        }
-    }
-
     // === Hyprland processes ===
     Process {
         id: hyprsunsetStartProc

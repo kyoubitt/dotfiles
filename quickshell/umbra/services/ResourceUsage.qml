@@ -14,6 +14,9 @@ Singleton {
     property real cpuUsage: 0
     property real memoryUsedPercentage: 0
     property real diskUsedPercentage: 0
+    property real memoryUsedGb: 0
+    property real diskUsedGb: 0
+    property real diskTotalGb: 0
     property real gpuUsage: 0
     property bool gpuAvailable: false
     property real cpuTemp: 0
@@ -62,7 +65,11 @@ Singleton {
                     const memAvail = parseInt(lines[2].split(/\s+/)[1])
                     root.memoryUsedPercentage = 1 - memAvail / memTotal
                     root.memoryUsageHistory = root._push(root.memoryUsageHistory, root.memoryUsedPercentage)
-                    root.diskUsedPercentage = parseFloat(lines[3].trim().split(/\s+/)[4]) / 100
+                    root.memoryUsedGb = (memTotal - memAvail) / 1048576
+                    const disk = lines[3].trim().split(/\s+/)
+                    root.diskUsedPercentage = parseFloat(disk[4]) / 100
+                    root.diskTotalGb = disk[1] / 1048576
+                    root.diskUsedGb = disk[2] / 1048576
 
                     const gpu = parseFloat((lines.find(l => l.startsWith("GPU:")) ?? "GPU:").slice(4))
                     root.gpuAvailable = !isNaN(gpu)

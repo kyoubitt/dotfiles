@@ -19,6 +19,5 @@ singleton ThemeBackend 1.0 ThemeBackend.qml
 singleton Popups 1.0 Popups.qml
 HoverMenuController 1.0 HoverMenuController.qml
 singleton Sounds 1.0 Sounds.qml
-singleton Location 1.0 Location.qml
 singleton Lyrics 1.0 Lyrics.qml
 singleton Cava 1.0 Cava.qml

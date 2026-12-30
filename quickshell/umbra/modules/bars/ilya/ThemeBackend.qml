@@ -56,7 +56,6 @@ QtObject {
     readonly property color green: Svc.WallustColors.green
     readonly property color teal: Svc.WallustColors.cyan
 
-
     // Nerd Font glyph -> Material Symbol, so every bar icon is one font at one size
     readonly property var symbols: ({
         "F04C3": "speaker",
@@ -164,8 +163,4 @@ QtObject {
     }
     readonly property string symbolFont: "Material Symbols Rounded"
 
-
-    function faded(col) {
-        return Qt.alpha(col, root.elementOpacity);
-    }
 }

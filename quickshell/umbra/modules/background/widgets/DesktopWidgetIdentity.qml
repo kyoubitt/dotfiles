@@ -39,6 +39,5 @@ QtObject {
     readonly property string fallbackTint: "#8e8e93"
 
     function glyph(key: string): string { return root.glyphs[key] ?? "widgets" }
-    function keywordsOf(key: string): string { return root.keywords[key] ?? "" }
     function tint(key: string): string { return root.tints[key] ?? (key.startsWith("custom.") ? root.customTint : root.fallbackTint) }
 }

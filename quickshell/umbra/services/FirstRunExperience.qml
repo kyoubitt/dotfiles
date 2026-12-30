@@ -18,13 +18,6 @@ Singleton {
         firstRunFileView.reload()
     }
 
-    function enableNextTime() {
-        Quickshell.execDetached(["/usr/bin/rm", "-f", root.firstRunFilePath])
-    }
-    function disableNextTime() {
-        firstRunFileView.setText(root.firstRunFileContent)
-    }
-
     function handleFirstRun(): void {
         // a wallpaper already in the config (install.sh puts one there) wins over the default
         const chosen = Config.options?.background?.wallpaperPath ?? ""

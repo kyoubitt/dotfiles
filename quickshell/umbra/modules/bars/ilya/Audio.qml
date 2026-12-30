@@ -189,14 +189,6 @@ Singleton {
         return d.length > 0 ? d : getNodeName(node);
     }
 
-    function getNodeSubDesc(node) {
-        if (!node) return "";
-        if (node.isStream) {
-            return node.properties?.["media.name"] || node.properties?.["window.title"] || node.properties?.["media.role"] || "Audio Stream";
-        }
-        return node.name || "Unknown";
-    }
-
     function getNodeAppName(node) {
         if (!node) return "";
         return node.properties?.["application.name"] || node.properties?.["application.process.binary"] || node.description || "Unknown App";

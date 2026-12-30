@@ -59,13 +59,11 @@ Singleton {
     property string thumbgenScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/thumbgen-venv.sh`
     property string generateThumbnailsMagickScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/generate-thumbnails-magick.sh`
     property alias directory: folderModel.folder
-    readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
     property url defaultFolder: Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
     property alias folderModel: folderModel
     property string searchQuery: ""
     readonly property list<string> extensions: ["jpg", "jpeg", "png", "webp", "avif", "bmp", "svg", "gif", "mp4", "webm", "mkv", "avi", "mov"]
     property list<string> wallpapers: []
-    readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
 
     readonly property bool applying: applyProc.running || Palettes.waiting !== ""
@@ -85,13 +83,6 @@ Singleton {
         })
     }
     
-    function openFallbackPicker(darkMode = Appearance.m3colors.darkmode) {
-        // command + running instead of exec(): exec() blocks the whole shell's
-        // UI thread until the script returns, which made wallpaper switching
-        // feel frozen/slow (the color pipeline can take a couple seconds).
-        applyProc.command = [Directories.wallpaperSwitchScriptPath, "--mode", (darkMode ? "dark" : "light")]
-        applyProc.running = true
-    }
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return
@@ -121,14 +112,6 @@ Singleton {
 
     function select(filePath, darkMode = Appearance.m3colors.darkmode) {
         selectProc.select(filePath, darkMode)
-    }
-
-    // Same as select(), but for callers that already know filePath is a
-    // regular file (e.g. a grid delegate that already branched on its own
-    // fileIsDir) - skips the "test -d" round-trip that only exists to
-    // disambiguate an unknown path, which just adds latency here.
-    function applyFile(filePath, darkMode = Appearance.m3colors.darkmode) {
-        root.apply(filePath, darkMode)
     }
 
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
@@ -210,12 +193,6 @@ Singleton {
     property string _pendingThumbnailSize: ""
     property string _pendingThumbnailDir: ""
     
-    function generateThumbnail(size: string) {
-        if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size")
-        root._pendingThumbnailSize = size
-        root._pendingThumbnailDir = FileUtils.trimFileProtocol(root.directory)
-        thumbgenDebounce.restart()
-    }
     
     Timer {
         id: thumbgenDebounce

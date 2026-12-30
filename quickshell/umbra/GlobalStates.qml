@@ -10,25 +10,14 @@ import Quickshell.Io
 
 Singleton {
     id: root
-    property bool barOpen: true
-    property bool crosshairOpen: false
     property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
-    property bool mediaControlsOpen: false
-    property bool osdBrightnessOpen: false
-    property bool osdVolumeOpen: false
     property bool osdMediaOpen: false
     property string osdMediaAction: "play" // "play", "pause", "next", "previous"
-    property bool oskOpen: false
-    property bool overlayOpen: false
-    property bool altSwitcherOpen: false
     property bool screenLocked: false
     property bool sleeping: false          // the power menu has put the computer to sleep and it has not woken up yet
-    property bool screenLockContainsCharacters: false
-    property bool screenUnlockFailed: false
     property bool sessionOpen: false
     property bool superDown: false
-    property bool superReleaseMightTrigger: true
     property bool wallpaperSelectorOpen: false
     // Selection targets: "main", "backdrop", "waffle", "waffle-backdrop"
     property string wallpaperSelectionTarget: "main"
@@ -43,9 +32,6 @@ Singleton {
             }
         }
     }
-    property bool cheatsheetOpen: false
-    property bool workspaceShowNumbers: false
-    property var activeTaskViewMenu: null  // Track which WindowThumbnail has its menu open
     // Waffle-specific states
     property bool searchOpen: false
     // Orbit (the music window) is opened from inside the shell, not by starting another process

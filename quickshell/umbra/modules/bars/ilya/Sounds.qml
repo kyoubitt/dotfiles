@@ -166,10 +166,4 @@ Item {
         delete root.activeHandles[handleId];
     }
 
-    function stopAllSfx() {
-        for (let id in root.activeHandles) {
-            root.activeHandles[id].running = false;
-        }
-        root.activeHandles = ({});
-    }
 }

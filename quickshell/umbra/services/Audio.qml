@@ -18,39 +18,21 @@ Singleton {
     property PwNode source: Pipewire.defaultAudioSource
     readonly property real hardMaxValue: 2.00 // People keep joking about setting volume to 5172% so...
     // Used by UI sliders to avoid overshooting when protection is enabled.
-    readonly property real uiMaxSinkVolume: (Config.options?.audio?.protection?.enable ?? false)
-        ? ((Config.options?.audio?.protection?.maxAllowed ?? 100) / 100)
-        : 1.54
     property string audioTheme: Config.options?.sounds?.theme ?? "freedesktop"
     property real value: sink?.audio.volume ?? 0
-    property bool micBeingAccessed: Pipewire.links.values.filter(link =>
-        !link.source.isStream && !link.source.isSink && link.target.isStream
-    ).length > 0
     function friendlyDeviceName(node) {
         return node ? (node.nickname || node.description || Translation.tr("Unknown")) : Translation.tr("Unknown");
-    }
-    function appNodeDisplayName(node) {
-        if (!node) return Translation.tr("Unknown");
-        return (node.properties?.["application.name"] || node.description || node.name || Translation.tr("Unknown"))
     }
 
     // Lists
     function correctType(node, isSink) {
         return (node.isSink === isSink) && node.audio
     }
-    function appNodes(isSink) {
-        return Pipewire.nodes.values.filter((node) => { // Should be list<PwNode> but it breaks ScriptModel
-            return root.correctType(node, isSink) && node.isStream
-        })
-    }
     function devices(isSink) {
         return Pipewire.nodes.values.filter(node => {
             return root.correctType(node, isSink) && !node.isStream
         })
     }
-    readonly property list<var> outputAppNodes: root.appNodes(true)
-    readonly property list<var> inputAppNodes: root.appNodes(false)
-    readonly property list<var> outputDevices: root.devices(true)
     readonly property list<var> inputDevices: root.devices(false)
 
     // Signals
@@ -113,14 +95,6 @@ Singleton {
             ? Math.max(0.005, configuredStep)
             : (currentVolume <= 0.1 ? 0.01 : 0.02);
         root.setSinkVolume(Math.max(0, currentVolume - step), true);
-    }
-
-    function setDefaultSink(node) {
-        Pipewire.preferredDefaultAudioSink = node;
-    }
-
-    function setDefaultSource(node) {
-        Pipewire.preferredDefaultAudioSource = node;
     }
 
     // Internals

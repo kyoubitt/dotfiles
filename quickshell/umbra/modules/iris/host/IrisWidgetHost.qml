@@ -80,13 +80,8 @@ Item {
         return options[key] !== undefined ? options[key] : fallback
     }
     function lockScreen(): void { Session.lock() }
-    function setIrisOption(key: string, value: var): void {}
-    function commitIrisValue(key: string, value: var): void {}
-    function commitIrisSize(size: string): void {}
-    function previewIrisValue(key: string, value: var): void {}
     function _setOutputValue(key: string, value: var): void {}
     function _readConfigKey(key: string): var { return undefined }
-
 
     // ---- state for the calendar / date / day / uptime / battery / timer / to-do /
     // ---- world clock / notes cards (the same values iNiR's own hosts compute)

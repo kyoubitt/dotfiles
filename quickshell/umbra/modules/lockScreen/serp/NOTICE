@@ -1,0 +1,6 @@
+The panel of the lock screen. Ported and changed from serpantinum by ilyamiro
+(https://github.com/ilyamiro/serpantinum), under the GNU Affero General Public
+License, version 3 (see LICENSE next to this file). Changed for Umbra in
+December 2026: clear glass, Umbra's font, clock and colours, its own wallpaper,
+notifications, computer readings, fingerprint and power menu. The changes are
+under the same licence.

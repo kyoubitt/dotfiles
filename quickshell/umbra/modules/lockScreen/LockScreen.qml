@@ -137,12 +137,12 @@ Scope {
         }
     }
 
-    property int leaving: 260          // ms from the right password to the desktop; a finger gets time for its sparks
+    property int leaving: 400          // ms from the right password to the desktop; a finger gets time for its sparks
     readonly property int misses: finger.misses
     readonly property int maxMisses: finger.maxMisses
 
     // The right password or the right finger: a short fade-out, then the lock drops.
-    function accept(ms = 260): void {
+    function accept(ms = 400): void {
         if (!root.locked || root.unlocking) return
         root.verifying = false
         root.pendingPassword = ""
@@ -160,7 +160,7 @@ Scope {
         onAccepted: { console.log("[LockScreen] fingerprint accepted"); root.accept(420) }
     }
 
-    // sleep, restart and shut down from the lock screen (held down first, see LockPower)
+    // sleep, restart and shut down from the lock screen (held down first, see LockPowerMenu)
     function power(kind: string): void {
         if (!root.locked || root.unlocking) return
         const verb = ({ sleep: "suspend", restart: "reboot", off: "poweroff" })[kind]

@@ -72,9 +72,6 @@ Singleton {
             "urgency": notif.urgency,
         }
     }
-    function notifToString(notif) {
-        return JSON.stringify(notifToJSON(notif), null, 2);
-    }
 
     component NotifTimer: Timer {
         required property int notificationId

@@ -1059,22 +1059,6 @@ Item {
         xhr.send();
     }
 
-    function loadLocalLyricsFile(filePath) {
-        if (!filePath || filePath.trim() === "" || !root.isMediaActive) return;
-        let cleanPath = filePath.toString();
-        if (cleanPath.startsWith("file://")) {
-            cleanPath = cleanPath.substring(7);
-        }
-        try {
-            cleanPath = decodeURIComponent(cleanPath);
-        } catch (e) {}
-
-        let key = root.currentTrackKey;
-        fileReadProcess.targetKey = key;
-        if (fileReadProcess.path === cleanPath) fileReadProcess.reload();
-        else fileReadProcess.path = cleanPath;
-    }
-
     function loadLocalLyricsContent(content, key) {
         if (!content || key !== root.currentTrackKey) return;
         let parsed = parseWordLevelLyrics(content);

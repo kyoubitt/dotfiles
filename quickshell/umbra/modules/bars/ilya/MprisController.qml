@@ -191,7 +191,4 @@ Singleton {
         artFetchProc.running = true;
     }
 
-    function forceArtRefresh() {
-        root.fetchArt();
-    }
 }

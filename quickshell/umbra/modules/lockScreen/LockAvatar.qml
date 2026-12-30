@@ -11,7 +11,8 @@ Item {
     id: root
 
     property real size: 100
-    readonly property real corner: Math.round(size * 0.24)
+    property bool round: false
+    readonly property real corner: round ? size / 2 : Math.round(size * 0.24)
 
     readonly property var candidates: [
         Config.options?.account?.avatar ?? "",

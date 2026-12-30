@@ -90,21 +90,6 @@ Singleton {
         }
     }
 
-    function stopStopwatch() {
-        stopwatchReset();
-    }
-
-    function stopwatchPause() {
-        Persistent.states.timer.stopwatch.paused = true;
-    }
-
-    function stopwatchResume() {
-        if (stopwatchTime === 0) Persistent.states.timer.stopwatch.laps = [];
-        Persistent.states.timer.stopwatch.paused = false;
-        Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
-        if (!stopwatchRunning) Persistent.states.timer.stopwatch.running = true;
-    }
-
     function stopwatchReset() {
         stopwatchTime = 0;
         Persistent.states.timer.stopwatch.laps = [];
@@ -147,23 +132,11 @@ Singleton {
         }
     }
 
-    function stopCountdown(): void {
-        resetCountdown();
-    }
-
     function resetCountdown(): void {
         Persistent.states.timer.countdown.running = false;
         Persistent.states.timer.countdown.paused = false;
         countdownSecondsLeft = countdownDuration;
         Persistent.states.timer.countdown.start = getCurrentTimeInSeconds();
-    }
-
-    function setCountdownDuration(seconds: int): void {
-        Persistent.states.timer.countdown.duration = seconds;
-        countdownDuration = seconds;
-        if (!countdownRunning) {
-            countdownSecondsLeft = seconds;
-        }
     }
 
     function adjustCountdownDuration(deltaSeconds: int): void {

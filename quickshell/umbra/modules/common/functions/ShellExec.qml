@@ -37,32 +37,6 @@ Singleton {
         return root._fishAvailable === 1
     }
 
-    function execCmd(cmd: string): void {
-        const c = String(cmd ?? "").trim()
-        if (c.length === 0) return
-
-        if (supportsFish()) {
-            Quickshell.execDetached([root.fishPath, "-c", c])
-            return
-        }
-
-        Quickshell.execDetached([root.bashPath, "-lc", c])
-    }
-
-    function execFishOrBashOneLiner(fishCmd: string, bashCmd: string): void {
-        const f = String(fishCmd ?? "").trim()
-        const b = String(bashCmd ?? "").trim()
-
-        if (supportsFish()) {
-            if (f.length === 0) return
-            Quickshell.execDetached([root.fishPath, "-c", f])
-            return
-        }
-
-        if (b.length === 0) return
-        Quickshell.execDetached([root.bashPath, "-lc", b])
-    }
-
     function writeFileViaShell(path: string, content: string): void {
         const p = String(path ?? "").trim()
         if (p.length === 0) return

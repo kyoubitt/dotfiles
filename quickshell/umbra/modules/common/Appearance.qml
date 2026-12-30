@@ -166,14 +166,11 @@ Singleton {
         property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config?.options?.appearance?.extraBackgroundTint ? 0.99 : 1)
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
         property color colOnLayer0: root._auroraLightMode ? _inkPrimary : m3colors.m3onBackground
-        property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9, root.contentTransparency))
-        property color colLayer0Active: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.8, root.contentTransparency))
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         // Layer 1
         property color colLayer1Base: m3colors.m3surfaceContainerLow
         property color colLayer1: ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency)
         property color colOnLayer1: root._auroraLightMode ? _inkPrimary : m3colors.m3onSurfaceVariant
-        property color colOnLayer1Inactive: root._auroraLightMode ? _inkMuted : ColorUtils.mix(colOnLayer1, colLayer1, 0.45)
         property color colLayer1Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
         property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency)
         // Layer 2
@@ -181,9 +178,7 @@ Singleton {
         property color colLayer2: ColorUtils.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
         property color colLayer2Hover: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
         property color colLayer2Active: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency)
-        property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, m3colors.m3background, 0.8), 1 - root.contentTransparency)
         property color colOnLayer2: root._auroraLightMode ? _inkPrimary : m3colors.m3onSurface
-        property color colOnLayer2Disabled: root._auroraLightMode ? _inkMuted : ColorUtils.mix(colOnLayer2, m3colors.m3background, 0.4)
         // Layer 3
         property color colLayer3Base: m3colors.m3surfaceContainerHigh
         property color colLayer3: ColorUtils.solveOverlayColor(colLayer2Base, colLayer3Base, 1 - root.contentTransparency)
@@ -208,41 +203,26 @@ Singleton {
         // Secondary
         property color colSecondary: m3colors.m3secondary
         property color colSecondaryHover: ColorUtils.mix(m3colors.m3secondary, colLayer1Hover, 0.85)
-        property color colSecondaryActive: ColorUtils.mix(m3colors.m3secondary, colLayer1Active, 0.4)
-        property color colOnSecondary: m3colors.m3onSecondary
         property color colSecondaryContainer: m3colors.m3secondaryContainer
         property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
         property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
         property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
-        property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1Hover, 0.85)
-        property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1Active, 0.4)
         property color colTertiaryContainer: m3colors.m3tertiaryContainer
-        property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
-        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1Active, 0.54)
-        property color colOnTertiary: m3colors.m3onTertiary
         property color colOnTertiaryContainer: m3colors.m3onTertiaryContainer
         // Surface
-        property color colBackgroundSurfaceContainer: ColorUtils.transparentize(m3colors.m3surfaceContainer, root.backgroundTransparency)
-        property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
         property color colSurfaceContainerHigh: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)
         property color colSurfaceContainerHighest: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest, 1 - root.contentTransparency)
-        property color colSurfaceContainerHighestHover: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.95)
-        property color colSurfaceContainerHighestActive: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.85)
         property color colOnSurface: m3colors.m3onSurface
         property color colOnSurfaceVariant: m3colors.m3onSurfaceVariant
         // Misc
         property color colTooltip: m3colors.m3inverseSurface
-        property color colOnTooltip: m3colors.m3inverseOnSurface
         property color colScrim: ColorUtils.transparentize(m3colors.m3scrim, 0.5)
         property color colShadow: ColorUtils.transparentize(m3colors.m3shadow, 0.7)
         property color colOutline: m3colors.m3outline
-        property color colOutlineVariant: m3colors.m3outlineVariant
         property color colError: m3colors.m3error
-        property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1Hover, 0.85)
-        property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1Active, 0.7)
         property color colOnError: m3colors.m3onError
         property color colErrorContainer: m3colors.m3errorContainer
         property color colErrorContainerHover: ColorUtils.mix(m3colors.m3errorContainer, m3colors.m3onErrorContainer, 0.90)
@@ -251,15 +231,12 @@ Singleton {
     }
 
     rounding: QtObject {
-        property int unsharpen: 2
         property int unsharpenmore: 6
         property int verysmall: 10
         property int small: 12
         property int normal: 17
         property int large: 23
-        property int verylarge: 30
         property int full: 9999
-        property int screenRounding: large
         property int windowRounding: 18
     }
 
@@ -276,7 +253,6 @@ Singleton {
             property string numbers: shell
             property string title: pick(Config.options?.appearance?.typography?.titleFont, "Gabarito")
             property string iconMaterial: "Material Symbols Rounded"
-            property string iconNerd: "JetBrains Mono NF"
             property string monospace: { const f = Config.options?.appearance?.typography?.monospaceFont; return !f || f === "JetBrainsMono Nerd Font" ? terminal : f }
             property string reading: shell
             property string expressive: shell
@@ -301,9 +277,7 @@ Singleton {
             })
         }
         property QtObject pixelSize: QtObject {
-            property int smallest: Math.round(12 * root.fontSizeScale)
             property int smaller: Math.round(13 * root.fontSizeScale)
-            property int smallie: Math.round(14 * root.fontSizeScale)
             property int small: Math.round(15 * root.fontSizeScale)
             property int normal: Math.round(16 * root.fontSizeScale)
             property int large: Math.round(17 * root.fontSizeScale)
@@ -317,19 +291,14 @@ Singleton {
     animationCurves: QtObject {
         readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
         readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms
-        readonly property list<real> expressiveSlowSpatial: [0.39, 1.29, 0.35, 0.98, 1, 1] // Default, 650ms
         readonly property list<real> expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // Default, 200ms
         readonly property list<real> emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
-        readonly property list<real> emphasizedFirstHalf: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82]
-        readonly property list<real> emphasizedLastHalf: [5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedAccel: [0.3, 0, 0.8, 0.15, 1, 1]
         readonly property list<real> emphasizedDecel: [0.05, 0.7, 0.1, 1, 1, 1]
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
-        readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
         readonly property real expressiveFastSpatialDuration: 350
         readonly property real expressiveDefaultSpatialDuration: 500
-        readonly property real expressiveSlowSpatialDuration: 650
         readonly property real expressiveEffectsDuration: 200
     }
 
@@ -443,8 +412,6 @@ Singleton {
         
         // === Main Panel Overlay (Layer 0) ===
         readonly property color colOverlay: ColorUtils.transparentize(root.colors.colLayer0Base, overlayTransparentize)
-        readonly property color colOverlayHover: ColorUtils.transparentize(
-            ColorUtils.mix(root.colors.colLayer0Base, root.colors.colOnLayer0, 0.95), overlayTransparentize)
         
         // === Sub-Surface (Layer 1 - cards, groups within panels) ===
         readonly property color colSubSurface: ColorUtils.transparentize(root.colors.colLayer1Base, subSurfaceTransparentize)
@@ -453,28 +420,16 @@ Singleton {
         readonly property color colSubSurfaceActive: ColorUtils.transparentize(
             ColorUtils.mix(root.colors.colLayer1Base, root.colors.colOnLayer1, 0.85), subSurfaceTransparentize)
         
-        // === Elevated Surface (Layer 2 - elevated cards) ===
-        readonly property color colElevatedSurface: ColorUtils.transparentize(root.colors.colLayer2Base, subSurfaceTransparentize * 0.9)
-        readonly property color colElevatedSurfaceHover: ColorUtils.transparentize(
-            ColorUtils.mix(root.colors.colLayer2Base, root.colors.colOnLayer2, 0.92), subSurfaceTransparentize * 0.9)
         
         // === Popup Surface (menus, dialogs, floating elements) ===
         readonly property color colPopupSurface: ColorUtils.transparentize(root.colors.colLayer2Base, popupTransparentize)
-        readonly property color colPopupSurfaceHover: ColorUtils.transparentize(
-            ColorUtils.mix(root.colors.colLayer2Base, root.colors.colOnLayer2, 0.92), popupTransparentize)
-        readonly property color colPopupSurfaceActive: ColorUtils.transparentize(
-            ColorUtils.mix(root.colors.colLayer2Base, root.colors.colOnLayer2, 0.85), popupTransparentize)
         
         // === Tooltip Surface (high contrast for readability) ===
         readonly property color colTooltipSurface: ColorUtils.transparentize(root.colors.colLayer3Base, tooltipTransparentize)
         readonly property color colTooltipBorder: ColorUtils.transparentize(
             ColorUtils.mix(root.colors.colLayer3Base, root.colors.colOnLayer3, 0.85), tooltipTransparentize * 0.8)
         
-        // === Dialog Surface (modal dialogs) ===
-        readonly property color colDialogSurface: ColorUtils.transparentize(root.colors.colLayer3Base, popupTransparentize * 0.85)
         
-        // Legacy alias for backward compatibility
-        readonly property real popupSurfaceTransparentize: popupTransparentize
     }
 
     inir: QtObject {
@@ -507,23 +462,13 @@ Singleton {
         // BORDER SYSTEM (Elegant, subtle - refined appearance)
         // ═══════════════════════════════════════════════════════════════
         readonly property color colBorder: ColorUtils.transparentize(root.m3colors.m3outlineVariant, 0.3)
-        readonly property color colBorderHover: root.m3colors.m3outlineVariant
-        readonly property color colBorderAccent: ColorUtils.transparentize(root.m3colors.m3primary, 0.6)
-        readonly property color colBorderFocus: ColorUtils.transparentize(root.m3colors.m3primary, 0.3)
-        readonly property color colBorderSubtle: ColorUtils.transparentize(root.m3colors.m3outlineVariant, 0.6)
         readonly property color colBorderMuted: ColorUtils.transparentize(root.m3colors.m3outline, 0.7)
         
         // ═══════════════════════════════════════════════════════════════
         // TEXT COLORS (refined hierarchy)
         // ═══════════════════════════════════════════════════════════════
         readonly property color colText: root.m3colors.m3onSurface
-        readonly property color colTextSecondary: root.m3colors.m3onSurfaceVariant
-        readonly property color colTextMuted: ColorUtils.transparentize(root.m3colors.m3onSurfaceVariant, 0.3)
-        readonly property color colTextDisabled: ColorUtils.transparentize(root.m3colors.m3outline, 0.5)
         
-        // Labels (subtle accent)
-        readonly property color colLabel: root.m3colors.m3primary
-        readonly property color colLabelSecondary: root.m3colors.m3secondary
         
         // ═══════════════════════════════════════════════════════════════
         // PRIMARY/ACCENT (calm, not overwhelming)
@@ -545,89 +490,38 @@ Singleton {
         
         readonly property color colTertiary: root.m3colors.m3tertiary
         
-        // ═══════════════════════════════════════════════════════════════
-        // SELECTION (subtle, elegant highlighting)
-        // ═══════════════════════════════════════════════════════════════
-        readonly property color colSelection: ColorUtils.transparentize(root.m3colors.m3primaryContainer, 0.15)
-        readonly property color colSelectionHover: root.m3colors.m3primaryContainer
-        readonly property color colOnSelection: root.m3colors.m3onPrimaryContainer
         
-        // ═══════════════════════════════════════════════════════════════
-        // SEMANTIC COLORS (softer variants)
-        // ═══════════════════════════════════════════════════════════════
-        readonly property color colSuccess: root.m3colors.m3success
-        readonly property color colOnSuccess: root.m3colors.m3onSuccess
-        readonly property color colSuccessContainer: ColorUtils.transparentize(root.m3colors.m3successContainer, 0.3)
         
         readonly property color colError: root.m3colors.m3error
         readonly property color colOnError: root.m3colors.m3onError
         readonly property color colErrorContainer: ColorUtils.transparentize(root.m3colors.m3errorContainer, 0.3)
         
-        readonly property color colWarning: root.m3colors.m3tertiary
-        readonly property color colInfo: root.m3colors.m3secondary
         
         // ═══════════════════════════════════════════════════════════════
         // COMPONENT ALIASES
         // ═══════════════════════════════════════════════════════════════
-        readonly property color colSurface: colLayer2
-        readonly property color colSurfaceHover: colLayer2Hover
         readonly property color colPopupSurface: colLayer3
         readonly property color colOverlay: colLayer1
         readonly property color colTooltip: colLayer3
         readonly property color colTooltipBorder: colBorder
-        readonly property color colDialog: colLayer2
-        readonly property color colDialogBorder: colBorder
         
-        // Input fields
-        readonly property color colInput: colLayer1
-        readonly property color colInputBorder: colBorderMuted
-        readonly property color colInputBorderFocus: colBorderFocus
-        readonly property color colInputPlaceholder: colTextMuted
         
-        // Scrollbar (very subtle)
-        readonly property color colScrollbar: "transparent"
-        readonly property color colScrollbarThumb: ColorUtils.transparentize(root.m3colors.m3outline, 0.6)
-        readonly property color colScrollbarThumbHover: ColorUtils.transparentize(root.m3colors.m3outline, 0.4)
         
         // ═══════════════════════════════════════════════════════════════
         // ROUNDING (refined, slightly larger for elegance)
         // ═══════════════════════════════════════════════════════════════
         readonly property int roundingSmall: 6
         readonly property int roundingNormal: 8
-        readonly property int roundingLarge: 12
     }
 
     sizes: QtObject {
         property real spacingSmall: 8
         property real spacingMedium: 12
-        property real spacingLarge: 16
         property real baseBarHeight: 40
         property real barHeight: (((Config.options?.bar?.cornerStyle ?? 0) === 1) || ((Config.options?.bar?.cornerStyle ?? 0) === 3)) ? 
             (baseBarHeight + root.sizes.hyprlandGapsOut * 2) : baseBarHeight
-        property real barCenterSideModuleWidth: Config.options?.bar.verbose ? 360 : 140
-        property real barCenterSideModuleWidthShortened: 280
-        property real barCenterSideModuleWidthHellaShortened: 190
-        property real barShortenScreenWidthThreshold: 1200 // Shorten if screen width is at most this value
-        property real barHellaShortenScreenWidthThreshold: 1000 // Shorten even more...
         property real elevationMargin: 10
-        property real fabShadowRadius: 5
-        property real fabHoveredShadowRadius: 7
         property real hyprlandGapsOut: 5
-        property real mediaControlsWidth: 440
-        property real mediaControlsHeight: 160
-        property real notificationPopupWidth: 410
-        property real osdWidth: 180
-        property real searchWidthCollapsed: 210
-        property real searchWidth: 360
-        property real sidebarWidth: 460
-        property real sidebarWidthExtended: 750
-        property real baseVerticalBarWidth: 46
-        property real verticalBarWidth: (((Config.options?.bar?.cornerStyle ?? 0) === 1) || ((Config.options?.bar?.cornerStyle ?? 0) === 3)) ? 
-            (baseVerticalBarWidth + root.sizes.hyprlandGapsOut * 2) : baseVerticalBarWidth
-        property real wallpaperSelectorWidth: 1200
-        property real wallpaperSelectorHeight: 690
-        property real wallpaperSelectorItemMargins: 8
-        property real wallpaperSelectorItemPadding: 6
     }
 
     syntaxHighlightingTheme: root.m3colors.darkmode ? "Monokai" : "ayu Light"

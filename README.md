@@ -79,7 +79,7 @@ If a package fails, only the feature that needs it is missing, and the installer
 - **Music** with lyrics that follow the song and a ten-band equaliser for all sound.
 - **Side panels** with quick buttons, volume per app, wallpapers, screenshots, apps and folders, tasks, messages, a timer and a translator. Move, fold or hide each part.
 - **Desktop widgets** you place from the right panel, and can pin there to use them over your windows.
-- **Lock screen** with password or fingerprint, the song that plays, and how many messages came in, never what they say.
+- **Lock screen** with password or fingerprint: your clock on the wallpaper, and behind any key a glass panel with the weather, the computer, your messages and the song. Messages can be hidden in Settings.
 - **Screenshots and recording**: drag and it's saved and copied. Draw on pictures, copy the text in them, read QR codes. Cut videos or turn them into GIFs.
 - **Alt+Tab** with live pictures of your windows, in a circle, a row or a list.
 - **Extras you can switch on**: a focus timer that holds back messages, game mode, screen time per app, a wallpaper for each time of day, and your phone through KDE Connect.
@@ -154,10 +154,10 @@ Umbra is MIT ([LICENSE](LICENSE)), except for the parts that came from other peo
 | Part | From | Licence |
 | --- | --- | --- |
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
-| `quickshell/umbra/modules/lockScreen/` (layout, sizes and timing), `modules/bars/FingerReader.qml`, `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag`, the sounds in `modules/bars/ilya/assets/sounds/` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | AGPL-3.0 |
+| `quickshell/umbra/modules/lockScreen/serp/` (ported and changed), `modules/bars/FingerReader.qml`, `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag`, the sounds in `modules/bars/ilya/assets/sounds/` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | [AGPL-3.0](quickshell/umbra/modules/lockScreen/serp/LICENSE) |
 | `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
 | `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
-| `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording), the shapes of the password (`LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
+| `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording), the shapes of the password on the login screen (`sddm/umbra-login/LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
 | `cursors/Future-cursors-Black/` | [Future Cursors](https://github.com/yeyushengfan258/Future-cursors) by yeyushengfan258, drawn again in more sizes | [GPL-3.0](cursors/Future-cursors-Black/LICENSE) |
 | `fonts/sumi-maple/` | the letters of [Maple Mono](https://github.com/subframe7536/maple-font), everything else from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), icons from [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | [OFL-1.1](fonts/sumi-maple/OFL.txt) |
 | `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |

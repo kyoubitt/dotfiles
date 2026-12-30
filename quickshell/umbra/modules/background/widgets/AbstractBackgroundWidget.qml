@@ -69,8 +69,6 @@ Item {
             : role === "tertiary" ? WallustColors.cyan
             : role === "error" ? WallustColors.red : WallustTheme.accent
     }
-    function widgetSemanticColor(role: string): color { return _role(role) }
-    function widgetSemanticForeground(role: string): color { return _role(role) }
     function widgetSemanticContainer(role: string): color { return Qt.rgba(_role(role).r * 0.35 + 0.05, _role(role).g * 0.35 + 0.05, _role(role).b * 0.35 + 0.05, 1) }
     function widgetSemanticOnContainer(role: string): color { return _role(role) }
 }

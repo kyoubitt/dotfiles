@@ -19,7 +19,6 @@ Singleton {
 
     property bool wifiEnabled: false
     property bool wifiScanning: false
-    property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
     readonly property list<WifiAccessPoint> wifiNetworks: []
     readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
@@ -45,12 +44,6 @@ Singleton {
                     : (root.wifiStatus === "disabled")
                         ? "signal_wifi_off"
                         : "signal_wifi_bad"
-
-    // Control
-    function enableWifi(enabled = true): void {
-        const cmd = enabled ? "on" : "off";
-        enableWifiProc.exec(["/usr/bin/nmcli", "radio", "wifi", cmd]);
-    }
 
     // This machine runs iwd + systemd-networkd with NetworkManager off, so
     // nmcli never reflects reality; rfkill does, whichever manager is in use.
@@ -82,35 +75,6 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         onTriggered: if (!rfkillProc.running) rfkillProc.running = true
-    }
-
-    function rescanWifi(): void {
-        wifiScanning = true;
-        rescanProcess.running = true;
-    }
-
-    function connectToWifiNetwork(accessPoint: WifiAccessPoint): void {
-        accessPoint.askingPassword = false;
-        root.wifiConnectTarget = accessPoint;
-        // We use this instead of `nmcli connection up SSID` because this also creates a connection profile
-        connectProc.exec(["/usr/bin/nmcli", "dev", "wifi", "connect", accessPoint.ssid])
-
-    }
-
-    function disconnectWifiNetwork(): void {
-        if (active) disconnectProc.exec(["/usr/bin/nmcli", "connection", "down", active.ssid]);
-    }
-
-    function openPublicWifiPortal() {
-        Quickshell.execDetached(["/usr/bin/xdg-open", "https://nmcheck.gnome.org/"]) // From some StackExchange thread, seems to work
-    }
-
-    function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
-        // TODO: enterprise wifi with username
-        network.askingPassword = false;
-        changePasswordProc.exec({
-            "command": ["/usr/bin/nmcli", "connection", "modify", network.ssid, "wifi-sec.psk", password]
-        })
     }
 
     Process {

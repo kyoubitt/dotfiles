@@ -15,7 +15,6 @@ Singleton {
     // One typeface for the whole shell. Clocks and titles are the same face, heavier.
     readonly property string displayFont: Appearance.font.family.expressive
     readonly property var axes: displayFont === "Google Sans Flex" ? ({ "ROND": 100 }) : ({})
-    readonly property int displayWeight: Font.Bold
     // The bar's tabs hang from the screen's edge and flare into it; `gutter` is the gap round the few things that float.
     readonly property bool strip: Config.options?.bars?.top?.look === "strip"
     readonly property int flare: Math.round(18 * Math.min(1, corners))
@@ -76,7 +75,6 @@ Singleton {
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
     readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
     readonly property color plate: surface
-    readonly property color pillPlate: card
     readonly property color surface: schemed ? IrisStyle.surfaceOpaque : shade
     readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
     readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
@@ -96,14 +94,11 @@ Singleton {
     // state layers: the text colour faintly over a surface (hover 8 %, press 12 %)
     readonly property color plateHover: Qt.tint(plate, Qt.rgba(text.r, text.g, text.b, 0.08))
     readonly property color plateActive: Qt.tint(plate, Qt.rgba(text.r, text.g, text.b, 0.12))
-    readonly property color cardHover: Qt.tint(card, Qt.rgba(text.r, text.g, text.b, 0.08))
 
     // shared look tokens for the other bar widgets
-    readonly property color plateGlass: Qt.rgba(1, 1, 1, 0.06)          // a chip or box on a dark scrim
     readonly property color hoverFill: Qt.rgba(text.r, text.g, text.b, 0.08)
     readonly property color pressFill: Qt.rgba(text.r, text.g, text.b, 0.12)
     readonly property color focusRing: Qt.rgba(accent.r, accent.g, accent.b, 0.9)
-    readonly property int focusRingWidth: 2
 
     readonly property real textScale: Math.max(80, Math.min(125, look?.shape?.text ?? 100)) / 100
     // second lines and labels one step bigger than drawn: under 12 px letters have too few pixels to look sharp
@@ -117,7 +112,6 @@ Singleton {
     readonly property int radiusSmall: Math.round(8 * corners)      // buttons, fields
     readonly property int radiusMedium: Math.round(12 * corners)     // cards
     readonly property int radiusLarge: Math.round(18 * corners)      // panels, banners
-    readonly property int radiusXL: Math.round(24 * corners)         // big surfaces
     readonly property color edge: "transparent"                 // panels and cards have no outline
     readonly property real shadowOpacity: 0.3
     // Motion (Settings > Look): every length goes through ms(). Liquid overshoots a little and settles, Quick is short
@@ -131,7 +125,6 @@ Singleton {
     readonly property int motionSlow: ms(240)
     readonly property int settle: liquid ? Easing.OutBack : Easing.OutCubic      // things that move to a place
     readonly property real give: 0.9                                             // how far past it they go
-    readonly property var easeExpressive: [0.38, 1.21, 0.22, 1.0, 1, 1]
     readonly property var easeEmphasized: [0.05, 0.7, 0.1, 1.0, 1, 1]
 
     // wttr.in weather codes -> Material symbol and plain text.

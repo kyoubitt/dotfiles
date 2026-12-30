@@ -152,22 +152,6 @@ FocusScope {
         }
     }
 
-    function releaseFocus() {
-        if (root.multiLine) {
-            innerTextEdit.focus = false;
-        } else {
-            innerInput.focus = false;
-        }
-        root.focus = false;
-    }
-
-    function triggerShake() {
-        shakeAnim.restart();
-        if (typeof Sounds !== "undefined") {
-            Sounds.playSfx(root.errorSound);
-        }
-    }
-
     function computeRowX(rowWidth, fieldWidth) {
         switch (root.horizontalAlignment) {
             case TextInput.AlignHCenter:

@@ -17,7 +17,6 @@ BarTip 1.0 BarTip.qml
 Sidebars 1.0 Sidebars.qml
 QuickToggles 1.0 QuickToggles.qml
 QuickSliders 1.0 QuickSliders.qml
-BarMarquee 1.0 BarMarquee.qml
 AccordionSection 1.0 AccordionSection.qml
 TasksSection 1.0 TasksSection.qml
 NotesSection 1.0 NotesSection.qml
