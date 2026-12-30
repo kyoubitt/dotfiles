@@ -179,8 +179,7 @@ QtObject {
                 { t: "actions", icon: "visibility", label: "See it", hint: "The real thing, without needing your password: Enter closes it", acts: [{ text: "Show the lock screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "pseudoLock"] }] } ] },
             { title: "On it", rows: [
                 { t: "toggle", icon: "partly_cloudy_day", label: "Show the weather", path: "bars.lock.weather", def: true },
-                { t: "toggle", icon: "memory", hint: "Processor, memory, heat and disk", label: "Show the computer", path: "bars.lock.system", def: true },
-                { t: "toggle", icon: "notifications", hint: "Which apps and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
+                { t: "toggle", icon: "notifications", hint: "How many, never from whom or what they say", label: "Show messages", path: "lock.showNotifications", def: true },
                 { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true },
                 { t: "toggle", icon: "power_settings_new", hint: "Sleep, restart and shut down, held to confirm", label: "Power button", path: "bars.lock.power", def: true } ] },
             { title: "Login", rows: [

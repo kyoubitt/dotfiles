@@ -10,9 +10,10 @@ import qs.modules.common.widgets
 import qs.modules.bars
 import qs.modules.bars.ilya as Ilya
 
-// One lock surface per monitor: clock and date over the wallpaper. Any key or touch brings the password below them, in clear
-// glass like everything here that can be used; what is only to be read stands straight on the wallpaper. The clock stays where
-// it is. The timing is from ilyamiro's lock screen (serpantinum, AGPL-3.0).
+// One lock surface per monitor, in one column: the clock, a line of facts, the song, and the reader; any key or touch puts you
+// and the password in its place. The clock stands where the power menu has it and never
+// moves. What can be used is clear glass, what is only to be read stands on the wallpaper. The timing is from ilyamiro's lock
+// screen (serpantinum, AGPL-3.0).
 // Auth state lives in LockScreen (`lock`); this file is presentation only.
 Item {
     id: root
@@ -117,7 +118,7 @@ Item {
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
 
     // a click does what a key does; beside the panel it closes it
-    MouseArea { anchors.fill: parent; onClicked: { if (!root.loginView) root.showLogin(); else if (power.open) power.open = false; else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
+    MouseArea { anchors.fill: parent; onClicked: { if (power.open) power.open = false; else if (!root.loginView) root.showLogin(); else if (passwordInput.text === "" && !root.lock.verifying) root.showClock() } }
 
     // ---------------- waking up ----------------
     // Put to sleep from the power menu the screen went dark, and stays so until it is awake: then the dark opens and the
@@ -149,7 +150,7 @@ Item {
     LockClock {
         k: root.k
         greeting: "Welcome back, " + root.userName; hello: root.hello
-        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.4 - height / 2 + 20 * (1 - root.appear))
+        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 20 * (1 - root.appear))
         opacity: root.appear * (1 - root.unlockT); visible: opacity > 0.01
     }
     // the reader near the foot of the screen, while there is nothing else
@@ -157,7 +158,7 @@ Item {
         anchors.fill: parent
         opacity: root.appear * (root.loginView ? 0 : 1) * (1 - root.unlockT) * (1 - root.hello); visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Reader { x: Math.round((parent.width - width) / 2); y: Math.round(parent.height * 0.92 - 49) }
+        Reader { x: Math.round((parent.width - width) / 2); y: Math.round(parent.height * 0.11 + (root.below + 58) * root.k) }
     }
     component Reader: FingerReader {
         readonly property string st: root.lock.fingerprint
@@ -174,13 +175,15 @@ Item {
     Item {
         id: stack
         readonly property real k: root.k
-        width: Math.round(400 * k); height: 124 * k
-        x: Math.round((root.width - width) / 2); y: Math.round(root.height * 0.4 + 156 * k + 16 * (1 - root.open))
+        width: Math.round(360 * k); height: 220 * k
+        x: Math.round((root.width - width) / 2); y: Math.round(root.height * 0.11 + root.below * k + 16 * (1 - root.open))
         opacity: root.open * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3)); visible: opacity > 0.01
         MouseArea { anchors.fill: parent }        // beside the field a click closes nothing
+        LockAvatar { size: Math.round(96 * stack.k); x: Math.round((parent.width - width) / 2); opacity: fieldWrap.chrome }
+        LockText { x: Math.round((parent.width - width) / 2); y: 134 * stack.k - baselineOffset; width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; opacity: fieldWrap.chrome; text: root.userName; font.pixelSize: Math.round(22 * stack.k); font.weight: Font.DemiBold }
         Item {
             id: fieldWrap
-            width: parent.width; height: 60 * stack.k
+            y: parent.height - height; width: parent.width; height: 60 * stack.k
 
             property real shakeOffset: 0
             property bool showPassword: false
@@ -203,7 +206,7 @@ Item {
                 NumberAnimation { target: fieldWrap; property: "shakeOffset"; to: 0; duration: 50 }
             }
 
-            LockGlass { anchors.fill: parent; k: stack.k; backdrop: behind; origin: Qt.point(stack.x + fieldWrap.shakeOffset, stack.y); opacity: fieldWrap.chrome; color: root.lock.failed ? Qt.alpha(ScreenColors.red, 0.3) : Qt.alpha(ScreenColors.bright, 0.13) }
+            LockGlass { anchors.fill: parent; k: stack.k; frost: 14 * k; bend: 12 * k; backdrop: behind; origin: Qt.point(stack.x + fieldWrap.shakeOffset, stack.y + fieldWrap.y); opacity: fieldWrap.chrome; color: root.lock.failed ? Qt.alpha(ScreenColors.red, 0.3) : Qt.alpha(ScreenColors.bright, 0.13) }
             // a light along its foot while the password is checked
             Item {
                 x: 14 * stack.k; y: parent.height - 3; width: parent.width - 2 * x; height: 3; clip: true
@@ -330,23 +333,24 @@ Item {
                 MouseArea { id: press; anchors.fill: parent; enabled: !submitBtn.busy; onClicked: { chevronTurn.restart(); passwordInput.accepted() } }
             }
         }
+    }
 
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 92 * stack.k; spacing: 28 * stack.k; opacity: fieldWrap.chrome
-            LockFact { k: stack.k; visible: Weather.enabled && (Config.options?.bars?.lock?.weather ?? true); icon: Weather.icon(Weather.data.wCode, Weather.isNightNow()); text: String(Weather.data.temp).replace(/[CF]$/, "") }
-            LockFact { k: stack.k; visible: glance.battery; alarm: !glance.plugged && glance.level < 0.2; icon: glance.plugged ? "battery_charging_full" : alarm ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%" }
-            LockFact { k: stack.k; visible: NiriService.keyboardLayoutNames.length > 1; icon: "keyboard"; text: String(NiriService.keyboardLayoutNames[NiriService.currentKeyboardLayoutIndex] ?? "").slice(0, 2).toUpperCase() }
-            LockMessages { k: stack.k }
-        }
-    }
-    // along the foot: the computer, the song, the power button
-    LockSide {
-        k: root.k; awake: root.open > 0.5; opacity: stack.opacity * fieldWrap.chrome
-        x: 34 * root.k; y: parent.height - 56 * root.k - height / 2
-    }
+    // ---------------- the song, and the corner ----------------
+    readonly property real calm: root.appear * (1 - Math.min(1, root.unlockT * 3))
+    property real below: song.shown ? 412 : 326        // where the reader and you stand: without a song they move up
+    Behavior on below { enabled: root.appear === 1; NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
     LockMusic {
-        k: root.k; backdrop: behind; opacity: stack.opacity * fieldWrap.chrome
-        x: Math.round((parent.width - width) / 2); y: Math.round(parent.height - height - 28 * root.k)
+        id: song
+        k: root.k; backdrop: behind; opacity: root.calm
+        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 284 * root.k)
+    }
+    Row {
+        id: facts
+        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 232 * root.k)
+        height: 24 * root.k; spacing: 24 * root.k; opacity: root.calm * (1 - root.hello)
+        LockFact { k: root.k; anchors.verticalCenter: parent.verticalCenter; visible: Weather.enabled && (Config.options?.bars?.lock?.weather ?? true); icon: Weather.icon(Weather.data.wCode, Weather.isNightNow()); text: String(Weather.data.temp).replace(/[CF]$/, "") }
+        LockFact { k: root.k; anchors.verticalCenter: parent.verticalCenter; visible: glance.battery; alarm: !glance.plugged && glance.level < 0.2; icon: glance.plugged ? "battery_charging_full" : alarm ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%" }
+        LockMessages { k: root.k; anchors.verticalCenter: parent.verticalCenter }
     }
     QtObject {
         id: glance

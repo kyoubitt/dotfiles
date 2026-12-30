@@ -16,9 +16,10 @@ Item {
     readonly property bool shown: (Config.options?.bars?.lock?.music ?? true) && heard && !!player && (player.trackTitle ?? "") !== ""
     onPlayingChanged: if (playing) heard = true
     Component.onCompleted: if (playing) heard = true
-    visible: shown && opacity > 0; width: 440 * k; height: 76 * k
+    visible: shown && opacity > 0; width: 420 * k; height: 76 * k
     LockGlass { anchors.fill: parent; k: root.k; backdrop: root.backdrop; origin: Qt.point(root.x, root.y) }
 
+    MouseArea { anchors.fill: parent }        // a click beside the buttons is not one on the screen
     component Key: Item {
         id: key
         property string icon

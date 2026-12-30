@@ -68,7 +68,8 @@ Item {
         x: Math.round(root.width / 2 - ink.tightBoundingRect.x - ink.tightBoundingRect.width / 2)
         y: Math.round(root.height / 2 - baselineOffset - ink.tightBoundingRect.y - ink.tightBoundingRect.height / 2)
         visible: picture.status !== Image.Ready
-        text: SystemInfo.username.length > 0 ? SystemInfo.username[0].toUpperCase() : "?"
+        readonly property string from: Config.options?.account?.name || SystemInfo.username
+        text: from.length > 0 ? from[0].toUpperCase() : "?"
         color: ScreenColors.accent
         font.pixelSize: root.size * 0.44
         font.bold: true

@@ -3,7 +3,7 @@ import qs.modules.common
 import qs.modules.bars
 import qs.modules.sessionScreen
 
-// The button in the corner of the locked screen, as on the login screen. Above it three lines, each held to act.
+// The power button in the corner of the locked screen, as on the login screen. Above it three lines, each held to act.
 Item {
     id: root
     property bool shown: false
@@ -41,6 +41,6 @@ Item {
         LockGlass { anchors.fill: parent; k: root.k; backdrop: root.backdrop; bright: over.hovered; origin: Qt.point(root.x + button.x, root.y) }
         BarIcon { anchors.centerIn: parent; name: root.open ? "close" : "power_settings_new"; size: Math.round(24 * root.k); color: root.open ? ScreenColors.mid : ScreenColors.red }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.open = !root.open }
+        MouseArea { anchors.fill: parent; onClicked: root.open = !root.open }
     }
 }

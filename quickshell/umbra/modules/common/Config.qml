@@ -306,7 +306,6 @@ Singleton {
                     property string finger: "classic"      // the reader: classic, ring, scanner, pulse, orbit, liquid
                     property bool music: true
                     property bool weather: true
-                    property bool system: true             // processor, memory, heat, disk
                     property bool power: true
                 }
                 property JsonObject power: JsonObject {

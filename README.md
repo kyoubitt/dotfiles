@@ -22,7 +22,7 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 - **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
 - **Workspaces and windows**: `Mod+Escape` or `Mod+Tab` opens niri's own overview. Alt+Tab turns the open windows round a circle, with their pictures; a row and a list are there too, in Settings > Extras.
 - **Launcher** for apps, files, settings, sums and emoji.
-- **Lock screen and power menu**: the same clock as the login screen, over your wallpaper. The power buttons fill with liquid while you hold them. The lock screen is clear glass and adds weather, computer, music and messages, takes a password or a finger, and has seven ways for the desktop to go away. The power menu wants a short hold.
+- **Lock screen and power menu**: the same clock as the login screen, over your wallpaper. The power buttons fill with liquid while you hold them. The lock screen is clear glass, shows the song, the weather and how many messages wait, takes a password or a finger, and has seven ways for the desktop to go away. The power menu wants a short hold.
 - **LibreWolf, Firefox and Zen**: clear glass, with tabs, menus and new tab page in the wallpaper's colours. A profile with a look of its own is left alone; new colours show the next time it starts.
 - **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures, copy the text in them, QR codes, pick a colour; countdown, sound, pause, cutting and GIFs for videos.
 - **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
