@@ -12,8 +12,6 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 | ![Settings](docs/settings.jpg) | ![Eclipse, the file manager](docs/files.jpg) |
 | ![Power menu](docs/power.jpg) | ![Boot menu, boot screen and login](docs/boot.jpg) |
 
-# DONT EXPECT UPDATES
-- I dont use niri, nor arch anymore.
 
 ## What's in it
 
