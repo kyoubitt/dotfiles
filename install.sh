@@ -249,6 +249,17 @@ link_configs() {
   for item in "$REPO"/local-bin/*; do link "$item" "$HOME/.local/bin/${item##*/}"; done
   link "$REPO/systemd/user/low-battery-notify.service" "$CONFIG/systemd/user/low-battery-notify.service"
   link "$REPO/wallpapers" "$HOME/Pictures/Wallpapers"
+  # the pointer and the letters
+  local data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  link "$REPO/cursors/Future-cursors-Black" "$data/icons/Future-cursors-Black"
+  link "$REPO/fonts/sumi-maple" "$data/fonts/sumi-maple"
+  quiet fc-cache "$data/fonts"
+  if command -v gsettings > /dev/null; then       # GTK apps ask here first
+    quiet gsettings set org.gnome.desktop.interface cursor-theme Future-cursors-Black
+    quiet gsettings set org.gnome.desktop.interface cursor-size 36
+    quiet gsettings set org.gnome.desktop.interface font-name 'Sumi Maple 11'
+    quiet gsettings set org.gnome.desktop.interface monospace-font-name 'Sumi Maple 11'
+  fi
   # zsh reads ~/.zshrc: add one line to yours, or make one
   if command -v zsh > /dev/null && ! grep -qs 'zsh/config.zsh' "$HOME/.zshrc"; then
     printf '\n# Umbra\nsource "$HOME/.config/zsh/config.zsh"\n' >> "$HOME/.zshrc"

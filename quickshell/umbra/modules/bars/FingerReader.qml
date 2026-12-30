@@ -12,6 +12,8 @@ Item {
     property int misses: 0
     property int allowed: 5
     property string label: ""
+    property string family: BarStyle.displayFont
+    property int textSize: 12
     property bool moving: visible && BarStyle.motion !== "off"
     property color ink: BarStyle.subtext    // the print at rest, in the looks that fill it
     width: 73; height: width
@@ -202,10 +204,10 @@ Item {
     onLabelChanged: { words.text = label; if (label !== "") swap.restart() }
     NumberAnimation { id: swap; target: words; property: "opacity"; from: 0; to: 1; duration: 250; easing.type: Easing.OutCubic }
     BarText {
-        id: words
+        id: words; font.family: root.family
         visible: root.label !== ""
         anchors { top: parent.bottom; topMargin: root.mark * 0.04; horizontalCenter: parent.horizontalCenter }
-        font.pixelSize: 12; font.weight: Font.Medium; color: root.mood === "ready" ? BarStyle.subtext : root.tone
+        font.pixelSize: root.textSize; font.hintingPreference: Font.PreferDefaultHinting; font.weight: Font.Medium; color: root.mood === "ready" ? BarStyle.subtext : root.tone
     }
     Row {
         visible: root.label !== ""; opacity: root.misses > 0 && root.mood !== "ok" ? 1 : 0

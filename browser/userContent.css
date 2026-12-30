@@ -1,0 +1,23 @@
+/* The new tab page and the browser's own pages in the wallpaper's colours. Websites are left alone. */
+@import url("shades.css");
+@-moz-document url("about:newtab"), url("about:home"), url("about:blank"), url("about:privatebrowsing") {
+  :root { color-scheme: dark !important; --newtab-background-color: var(--u-back) !important; --newtab-background-color-secondary: var(--u-tile) !important; --newtab-text-primary-color: var(--u-text) !important; --newtab-primary-action-background: var(--u-bright) !important; }
+  html, body { background-color: var(--u-back) !important; }
+}
+@-moz-document url("about:newtab"), url("about:home") {
+  body { background: linear-gradient(rgb(0 0 0 / .22), rgb(0 0 0 / .22)), url("wallpaper.jpg") center / cover fixed !important; font-family: "Google Sans Flex", sans-serif !important; }
+  content-search-handoff-ui { --content-search-handoff-ui-border-radius: 14px !important; --content-search-handoff-ui-background-color: transparent !important; --content-search-handoff-ui-color: var(--u-text) !important; --content-search-handoff-ui-border-width: 0px !important; }
+  /* no adverts, news or weather: the wallpaper and the search */
+  .weather, .weather-widget, .weather-placeholder, .weather-forecast-widget, .widgets-wrapper, .widgets-section-container, .ds-section-wrapper, .ds-section-grid, .ds-section-title, .collapsible-section[data-section-id="topstories"], .ds-card-grid, .ds-header, .ds-column-grid > div:has(.ds-card-grid, .ds-section-wrapper), .top-site-outer:has(.sponsored-label), .top-site-outer:has([data-is-sponsored-link="true"]), .ds-layout a[href*="privacy"] { display: none !important; }
+  .logo-and-wordmark, .personalize-button, .personalizeButtonWrapper { display: none !important; }
+  .outer-wrapper { min-height: 100vh !important; padding: 0 !important; }
+  .outer-wrapper main { margin: auto !important; }
+  .search-wrapper { padding: 0 0 8vh !important; }
+  .search-wrapper :is(.search-inner-wrapper, .search-handoff-button, content-search-handoff-ui, input) { border-radius: 14px !important; }
+  .search-wrapper :is(.search-handoff-button, .fake-textbox, input) { background-color: transparent !important; color: var(--u-text) !important; border: none !important; box-shadow: none !important; }
+  .search-wrapper :is(.search-inner-wrapper, content-search-handoff-ui) { background: hsl(from var(--u-back) h s l / .35) !important; backdrop-filter: blur(16px) saturate(1.3) !important; }
+  .top-site-outer .tile { background: var(--u-tile) !important; box-shadow: none !important; border-radius: 14px !important; }
+}
+@-moz-document url-prefix("about:preferences"), url-prefix("about:addons"), url-prefix("about:config"), url-prefix("about:logins"), url-prefix("about:downloads") {
+  :root { color-scheme: dark !important; --background-color-canvas: var(--u-back) !important; --in-content-page-background: var(--u-back) !important; --in-content-page-color: var(--u-text) !important; --background-color-box: var(--u-tile) !important; --in-content-box-background: var(--u-tile) !important; --in-content-primary-button-background: var(--u-bright) !important; --in-content-primary-button-text-color: var(--u-ink) !important; --color-accent-primary: var(--u-bright) !important; --in-content-link-color: var(--u-bright) !important; --in-content-border-color: transparent !important; --border-color-card: transparent !important; --border-color: transparent !important; --border-color-interactive: var(--u-high) !important; --button-border-color: transparent !important; --input-text-background-color: var(--u-tile) !important; }
+}

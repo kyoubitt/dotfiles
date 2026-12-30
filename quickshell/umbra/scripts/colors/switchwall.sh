@@ -447,6 +447,7 @@ switch() {
         else "$HOME/.config/niri/scripts/sync-colors.sh"; fi
         [[ ! -f "$HOME/.config/fastfetch/logo.py" ]] || python3 "$HOME/.config/fastfetch/logo.py" 2>/dev/null
         [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
+        [[ ! -f "$HOME/.config/scripts/browser.sh" ]] || bash "$HOME/.config/scripts/browser.sh" "$picture"
         if [[ -f "$HOME/.config/scripts/theme-sync.sh" && -f "$picture" ]]; then
             source "$HOME/.config/scripts/theme-sync.sh"
             update_sddm_theme "$picture"

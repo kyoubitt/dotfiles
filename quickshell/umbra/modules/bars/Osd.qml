@@ -116,21 +116,21 @@ Scope {
             mask: Region { item: root.shown ? pill : null }              // only the pill itself takes the pointer
             BackgroundEffect.blurRegion: Region { item: BarStyle.blur && pill.visible ? pill : null; radius: pill.round }
 
-            // one pill for all of it: it changes shape instead of closing and opening. It slides in from its edge.
+            // one pill for all of it: it changes shape instead of closing and opening. It fades in where it stands: its blur cannot keep up with a slide.
             Item {
                 id: pill
                 readonly property bool level: root.kind === "volume" || root.kind === "brightness"
                 property real out: root.shown ? 1 : 0
                 Behavior on out { NumberAnimation { duration: BarStyle.ms(root.shown ? 300 : 170); easing.type: root.shown ? BarStyle.settle : Easing.InCubic; easing.overshoot: 1.1 } }
                 readonly property real there: Math.max(0, Math.min(1, out))
-                readonly property real round: Math.min(BarStyle.radiusPane + 4, Math.min(width, height) / 2)
-                width: win.upright ? 60 : level ? 304 : Math.round(words.implicitWidth + 88)
+                readonly property real round: BarStyle.radiusLarge
+                width: win.upright ? 60 : level ? 304 : Math.round(words.implicitWidth + 80)
                 height: win.upright ? (level ? 264 : 60) : 60
                 Behavior on width { enabled: pill.there > 0.5; NumberAnimation { duration: BarStyle.ms(260); easing.type: BarStyle.settle; easing.overshoot: 1 } }
                 Behavior on height { enabled: pill.there > 0.5; NumberAnimation { duration: BarStyle.ms(260); easing.type: BarStyle.settle; easing.overshoot: 1 } }
-                x: win.upright ? win.width - (width + 18) * out : Math.round((win.width - width) / 2)
-                y: win.upright ? Math.round((win.height - height) / 2) : root.position === "top" ? BarStyle.underBar + 10 - (1 - out) * (height + BarStyle.underBar + 10) : win.height - root.lift - (height + 26) * out
-                opacity: Math.min(1, there * 2.5)
+                x: win.upright ? win.width - width - 18 : Math.round((win.width - width) / 2)
+                y: win.upright ? Math.round((win.height - height) / 2) : root.position === "top" ? BarStyle.underBar + 10 : win.height - root.lift - height - 26
+                opacity: there
                 visible: out > 0.01
 
                 GlassPane { anchors.fill: parent; radius: pill.round }
@@ -182,10 +182,9 @@ Scope {
                         anchors.fill: parent; radius: 22
                         property bool lit: false                       // which side is up; changes halfway through the turn
                         property real angle: 0
-                        color: lit ? BarStyle.accent : BarStyle.cardHigh
+                        color: "transparent"
                         transform: Rotation { origin.x: 22; origin.y: 22; axis { x: 0; y: 1; z: 0 } angle: coin.angle }
-                        BarIcon { visible: root.kind === "mic"; anchors.centerIn: parent; name: coin.lit ? "mic" : "mic_off"; size: 24; fill: 1; color: coin.lit ? BarStyle.inkOnAccent : BarStyle.text }
-                        BarText { visible: root.kind === "caps"; anchors.centerIn: parent; text: coin.lit ? "A" : "a"; font.pixelSize: 22; font.weight: Font.Bold; color: coin.lit ? BarStyle.inkOnAccent : BarStyle.text }
+                        BarIcon { anchors.centerIn: parent; name: root.kind === "mic" ? (coin.lit ? "mic" : "mic_off") : "keyboard_capslock"; size: 26; fill: 1; color: coin.lit ? BarStyle.accent : BarStyle.subtext }
                         SequentialAnimation {
                             id: turn
                             NumberAnimation { target: coin; property: "angle"; from: 0; to: 90; duration: BarStyle.ms(130); easing.type: Easing.InQuad }
@@ -205,7 +204,7 @@ Scope {
                     RollingNumber { id: digits; visible: parent.number; anchors.verticalCenter: parent.verticalCenter; value: parseInt(root.text) || 0; pixelSize: BarStyle.px(win.upright ? 16 : 18); weight: Font.Bold }
                     BarText { id: word; visible: !parent.number; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.pixelSize: BarStyle.px(win.upright ? 11 : 15); font.weight: Font.Bold }
                 }
-                BarText { id: words; visible: !pill.level && !win.upright; x: 64; anchors.verticalCenter: parent.verticalCenter; text: pill.level ? "" : root.text; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
+                BarText { id: words; visible: !pill.level && !win.upright; x: 56; anchors.verticalCenter: parent.verticalCenter; text: pill.level ? "" : root.text; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
 
                 MouseArea {
                     id: grip

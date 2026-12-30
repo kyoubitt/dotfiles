@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
@@ -9,61 +8,46 @@ import qs.modules.bars
 // stays when paused, so the music can be started again without unlocking.
 Item {
     id: root
-    property list<real> points: []
-    property Item stage: null                 // the panel it is in: the cover, far out of focus, is its light
-    property real corners: 0
-    readonly property bool wavy: height > 400
+    property real k: 1
+    property ShaderEffectSource backdrop
     readonly property var player: MprisController.activePlayer
     readonly property bool playing: player?.isPlaying ?? false
     property bool heard: false
     readonly property bool shown: (Config.options?.bars?.lock?.music ?? true) && heard && !!player && (player.trackTitle ?? "") !== ""
     onPlayingChanged: if (playing) heard = true
     Component.onCompleted: if (playing) heard = true
-    visible: shown
-    property bool tall: false                 // alone on its side: large, with the sound under it
-    property real far: 0
-    Timer { running: root.shown && root.visible; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: { const p = root.player; if (typeof p?.positionChanged === "function") p.positionChanged(); root.far = (p?.length ?? 0) > 0 ? Math.max(0, Math.min(1, p.position / p.length)) : 0 } }
+    visible: shown && opacity > 0; width: 440 * k; height: 76 * k
+    LockGlass { anchors.fill: parent; k: root.k; backdrop: root.backdrop; origin: Qt.point(root.x, root.y) }
 
-    ClippingRectangle {
-        parent: root.stage ?? root
-        visible: root.shown; z: -1
-        anchors.fill: parent; radius: root.corners; color: "transparent"
-        Image {
-            anchors.fill: parent; source: art.picture; sourceSize: Qt.size(24, 24); fillMode: Image.PreserveAspectCrop; smooth: true; asynchronous: true; opacity: 0.42
-            layer.enabled: visible && status === Image.Ready
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 48; autoPaddingEnabled: false }
-        }
+    component Key: Item {
+        id: key
+        property string icon
+        property bool can: false
+        property bool main: false
+        signal tapped()
+        anchors.verticalCenter: parent.verticalCenter
+        width: 44 * root.k; height: width; opacity: can ? 1 : 0.35
+        Rectangle { anchors.fill: parent; radius: 10 * root.k; color: key.main ? (at.hovered ? Qt.lighter(ScreenColors.bright, 1.08) : ScreenColors.bright) : at.hovered && key.can ? Qt.alpha(ScreenColors.bright, 0.16) : "transparent" }
+        BarIcon { anchors.centerIn: parent; name: key.icon; size: Math.round(26 * root.k); fill: 1; color: key.main ? ScreenColors.onAccent : ScreenColors.mid }
+        HoverHandler { id: at; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: key.can; onTapped: key.tapped() }
     }
     ClippingRectangle {
         id: art
-        readonly property string picture: root.shown ? String(root.player.trackArtUrl ?? "") : ""
-        width: root.tall ? Math.max(76, Math.min(200, root.height - (root.wavy ? 260 : 176))) : 56; height: width; radius: root.tall ? BarStyle.radiusLarge : BarStyle.radiusMedium; color: BarStyle.cardHigh
-        x: root.tall ? Math.round((root.width - width) / 2) : 0; y: 0
-        BarIcon { anchors.centerIn: parent; name: "music_note"; size: root.tall ? 38 : 28; fill: 1; color: BarStyle.accent }
-        Image { anchors.fill: parent; source: art.picture; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(256, 256); asynchronous: true }
+        x: 10 * root.k; anchors.verticalCenter: parent.verticalCenter; width: 56 * root.k; height: width; radius: 10 * root.k; color: Qt.alpha(ScreenColors.bright, 0.14)
+        BarIcon { anchors.centerIn: parent; name: "music_note"; size: Math.round(26 * root.k); fill: 1; color: ScreenColors.mid }
+        Image { anchors.fill: parent; source: root.shown ? String(root.player.trackArtUrl ?? "") : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(128, 128); asynchronous: true }
     }
     Column {
-        x: root.tall ? 0 : art.width + 14; width: (root.tall ? parent.width : keys.x - 8) - x; spacing: 2
-        y: root.tall ? art.height + 12 : Math.round((art.height - height) / 2)
-        BarText { width: parent.width; elide: Text.ElideRight; horizontalAlignment: root.tall ? Text.AlignHCenter : Text.AlignLeft; text: root.player?.trackTitle ?? ""; font.weight: Font.Bold; font.pixelSize: BarStyle.px(root.tall ? 21 : 16) }
-        BarText { width: parent.width; elide: Text.ElideRight; horizontalAlignment: root.tall ? Text.AlignHCenter : Text.AlignLeft; text: root.player?.trackArtist ?? ""; visible: text !== ""; font.pixelSize: BarStyle.px(root.tall ? 15 : 13); font.weight: Font.Medium; font.hintingPreference: Font.PreferDefaultHinting; color: BarStyle.subtext }
+        anchors.verticalCenter: parent.verticalCenter; x: 80 * root.k; width: keys.x - x - 10 * root.k; spacing: 2 * root.k
+        LockText { width: parent.width; elide: Text.ElideRight; text: root.player?.trackTitle ?? ""; font.pixelSize: Math.round(18 * root.k); font.weight: Font.DemiBold }
+        LockText { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: root.player?.trackArtist ?? ""; font.pixelSize: Math.round(15 * root.k); color: ScreenColors.soft }
     }
     Row {
         id: keys
-        readonly property real big: root.tall ? 1 : 0.76
-        x: root.tall ? Math.round((parent.width - width) / 2) : parent.width - width; y: root.tall ? parent.height - height - 18 : Math.round((art.height - height) / 2)
-        spacing: root.tall ? 14 : 2
-        PanelButton { anchors.verticalCenter: parent.verticalCenter; tone: "plain"; size: 46 * keys.big; iconSize: 28 * keys.big; radius: size / 2; icon: "skip_previous"; enabled: root.player?.canGoPrevious ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.previous() }
-        PanelButton { tone: "filled"; size: 56 * keys.big; iconSize: 32 * keys.big; radius: size / 2; icon: root.playing ? "pause" : "play_arrow"; enabled: root.player?.canTogglePlaying ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.togglePlaying() }
-        PanelButton { anchors.verticalCenter: parent.verticalCenter; tone: "plain"; size: 46 * keys.big; iconSize: 28 * keys.big; radius: size / 2; icon: "skip_next"; enabled: root.player?.canGoNext ?? false; opacity: enabled ? 1 : 0.4; onTapped: root.player.next() }
+        x: parent.width - width - 10 * root.k; anchors.verticalCenter: parent.verticalCenter; spacing: 2 * root.k
+        Key { icon: "skip_previous"; can: root.player?.canGoPrevious ?? false; onTapped: root.player.previous() }
+        Key { icon: root.playing ? "pause" : "play_arrow"; main: true; can: root.player?.canTogglePlaying ?? false; onTapped: root.player.togglePlaying() }
+        Key { icon: "skip_next"; can: root.player?.canGoNext ?? false; onTapped: root.player.next() }
     }
-    SoundWave {
-        visible: root.wavy
-        anchors { left: parent.left; right: parent.right; bottom: keys.top; bottomMargin: 8 } height: 80
-        live: root.playing && root.shown; feed: root.points; ceiling: 1000; gain: 1.35
-        color: BarStyle.accent; other: WallustTheme.tones[1]; threads: 3; waves: 3.2; thick: 2.5; glow: 7; fades: true
-    }
-    // how far the song is
-    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 4; radius: 2; color: BarStyle.cardHigh
-        Rectangle { width: parent.width * root.far; height: 4; radius: 2; color: BarStyle.accent } }
 }

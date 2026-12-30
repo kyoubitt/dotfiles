@@ -13,6 +13,26 @@ Rectangle {
     width: Screen.width
     height: Screen.height
 
+    // Umbra's clear glass: the wallpaper shows through and bends at the edge
+    component Glass: ShaderEffect {
+        id: pane
+        property color tint: root.cSurface
+        readonly property point at: { root.ui1; root.width; width; return visible ? mapToItem(paper, 0, 0) : Qt.point(0, 0) }
+        anchors.fill: parent
+        property vector2d size: Qt.vector2d(width, height)
+        property vector2d origin: Qt.vector2d(at.x, at.y)
+        property vector2d screen: Qt.vector2d(root.width, root.height)
+        property real radius: root.radius
+        property real bend: 22 * root.s
+        property real bevel: 14 * root.s
+        property real frost: 3 * root.s
+        property real rim: 1
+        property real lined: 0
+        property real refracts: 1
+        property var backdrop: behind
+        fragmentShader: Qt.resolvedUrl("shaders/glass.frag.qsb")
+    }
+
     component Ico: Item {
         id: ico
         property string name: "power"
@@ -350,8 +370,9 @@ Rectangle {
     readonly property color cText: isDark ? shade(0.87, 0.94) : shade(0.39, 0.245)
     readonly property color cDark: isDark ? shade(0.84, 0.81) : shade(0.44, 0.31)
     readonly property color cMid: isDark ? shade(0.63, 0.74) : shade(0.35, 0.445)
-    readonly property color cSurface: isDark ? shade(0.42, 0.14, 0.9) : shade(0.73, 0.955, 0.92)
+    readonly property color cSurface: isDark ? shade(0.5, 0.3, 0.42) : shade(0.73, 0.98, 0.5)
     readonly property color cSurfaceHover: cField
+    readonly property color cGlassHover: isDark ? shade(0.5, 0.42, 0.55) : shade(0.76, 1, 0.75)
     readonly property color cField: isDark ? shade(0.41, 0.22) : shade(0.76, 0.904)
     readonly property color cFieldBox: isDark ? shade(0.385, 0.306) : shade(0.8, 0.86)
     readonly property color cSurfaceSolid: isDark ? shade(0.42, 0.15) : shade(0.74, 0.955)
@@ -482,13 +503,23 @@ Rectangle {
         id: scene
         anchors.fill: parent
 
-    Image {
-        id: paper
+    Item {
+        id: ground
         anchors.fill: parent
-        source: "file://" + root.conf("Background", "")
-        sourceSize.height: root.height
-        fillMode: Image.PreserveAspectCrop
+        Image {
+            id: paper
+            anchors.fill: parent
+            source: "file://" + root.conf("Background", "")
+            sourceSize.height: root.height
+            fillMode: Image.PreserveAspectCrop
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: root.isDark ? "#000000" : "#ffffff"
+            opacity: root.isDark ? 0.15 + 0.5 * meter.glare : 0.6 - 0.45 * meter.glare
+        }
     }
+    ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: ground; visible: false }
     // how bright the wallpaper is behind the clock: the veil is as strong as it has to be
     Canvas {
         id: meter
@@ -506,11 +537,6 @@ Rectangle {
             for (let y = 2; y < 10; y++) for (let x = 5; x < 11; x++) { const i = (y * 16 + x) * 4; sum += (0.21 * d[i] + 0.72 * d[i + 1] + 0.07 * d[i + 2]) / 255; n++; }
             glare = sum / n;
         }
-    }
-    Rectangle {
-        anchors.fill: parent
-        color: root.isDark ? "#000000" : "#ffffff"
-        opacity: root.isDark ? 0.15 + 0.5 * meter.glare : 0.6 - 0.45 * meter.glare
     }
 
     MouseArea {
@@ -541,82 +567,13 @@ Rectangle {
         scale: 0.96 + (0.04 * root.ui1)
         transform: Translate { y: (1 - root.ui1) * 30 * s }
 
-        Rectangle {
-            id: clockCard
+        ClockFace {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: digits.width
-            height: digits.height
-            color: "transparent"
-
-            Item {
-                id: digits
-                anchors.centerIn: parent
-                readonly property real fitSize: 230 * s
-                readonly property var inkRects: {
-                    var rects = [];
-                    for (var i = 0; i < 10; i++) rects.push(ref.tightBoundingRect(String(i)));
-                    return rects;
-                }
-                readonly property real refCellW: {
-                    var m = 1;
-                    for (var i = 0; i < inkRects.length; i++) m = Math.max(m, inkRects[i].width);
-                    return m;
-                }
-                readonly property real refCellH: {
-                    var m = 1;
-                    for (var i = 0; i < inkRects.length; i++) m = Math.max(m, inkRects[i].height);
-                    return m;
-                }
-                readonly property real pixelSize: Math.min(fitSize / (2 * refCellW), fitSize / (2 * refCellH)) * 100
-                readonly property real sf: pixelSize / 100
-                readonly property real cellW: refCellW * sf
-                readonly property real cellH: refCellH * sf
-                readonly property string h: Qt.formatTime(root.now, "hh")
-                readonly property string m: Qt.formatTime(root.now, "mm")
-
-                readonly property real gap: 12 * s
-                width: cellW * 2 + gap
-                height: cellH * 2 + gap
-
-                FontMetrics {
-                    id: ref
-                    font.family: root.flexName
-                    font.pixelSize: 100
-                    font.weight: Font.Black
-                    font.variableAxes: ({ "wght": 1000, "ROND": 100, "wdth": 100 })
-                }
-
-                Repeater {
-                    model: 4
-
-                    delegate: Item {
-                        id: cell
-                        readonly property int col: index % 2
-                        readonly property int row: Math.floor(index / 2)
-                        readonly property string digit: (row === 0 ? digits.h : digits.m).charAt(col)
-                        readonly property var ink: digits.inkRects[digit >= "0" && digit <= "9" ? Number(digit) : 0]
-                        readonly property real textX: (digits.cellW - ink.width * digits.sf) / 2 - ink.x * digits.sf
-                        readonly property color tint: (row + col) % 2 === 0 ? root.cText : root.cMid
-
-                        x: col * (digits.cellW + digits.gap)
-                        y: row * (digits.cellH + digits.gap)
-                        width: digits.cellW
-                        height: digits.cellH
-
-                        Text {
-                            x: cell.textX
-                            y: cell.height - baselineOffset
-                            text: cell.digit
-                            font.family: root.flexName
-                            font.pixelSize: digits.pixelSize
-                            font.weight: Font.Black
-                            font.variableAxes: ({ "wght": 1000, "ROND": 100, "wdth": 100 })
-                            renderType: Text.NativeRendering
-                            color: cell.tint
-                        }
-                    }
-                }
-            }
+            size: 107 * s
+            family: root.flexName
+            time: Qt.formatTime(root.now, "hh:mm")
+            first: root.cText
+            second: root.cMid
         }
 
         Text {
@@ -763,8 +720,8 @@ Rectangle {
                 Rectangle {
                     anchors.fill: parent
                     radius: root.radius
-                    color: root.cSurface
-                    Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                    color: "transparent"
+                    Glass {}
                 }
 
                 Item {
@@ -1176,7 +1133,8 @@ Rectangle {
                 width: Math.round((pw.width - 8 * s) / 2)
                 height: 40 * s
                 radius: root.radius
-                color: userMa.pressed ? root.cFieldBox : (userMa.containsMouse ? root.cField : root.cSurface)
+                color: "transparent"
+                Glass { tint: userMa.containsMouse ? root.cGlassHover : root.cSurface }
                 scale: userMa.pressed ? 0.96 : 1.0
                 Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
@@ -1237,7 +1195,8 @@ Rectangle {
                 width: Math.round((pw.width - 8 * s) / 2)
                 height: 40 * s
                 radius: root.radius
-                color: sessionMa.pressed ? root.cFieldBox : (sessionMa.containsMouse ? root.cField : root.cSurface)
+                color: "transparent"
+                Glass { tint: sessionMa.containsMouse ? root.cGlassHover : root.cSurface }
                 scale: sessionMa.pressed ? 0.96 : 1.0
                 Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
@@ -1301,7 +1260,7 @@ Rectangle {
             clip: true
             visible: height > 0 || opacity > 0
             opacity: root.powerMenuOpen ? 1.0 : 0.0
-            color: root.cSurface
+            color: "transparent"
             transformOrigin: Item.BottomRight
             scale: 0.92
             Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
@@ -1355,7 +1314,8 @@ Rectangle {
             width: 40 * s
             height: 40 * s
             radius: root.radius
-            color: themeMa.containsMouse ? root.cField : root.cSurface
+            color: "transparent"
+            Glass { tint: themeMa.containsMouse ? root.cGlassHover : root.cSurface }
             scale: themeMa.pressed ? 0.94 : 1.0
             Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
@@ -1383,7 +1343,8 @@ Rectangle {
             width: 40 * s
             height: 40 * s
             radius: root.radius
-            color: root.powerMenuOpen ? root.cFieldBox : (toggleMa.containsMouse ? root.cField : root.cSurface)
+            color: "transparent"
+            Glass { tint: root.powerMenuOpen || toggleMa.containsMouse ? root.cGlassHover : root.cSurface }
             scale: toggleMa.pressed ? 0.94 : 1.0
             Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }

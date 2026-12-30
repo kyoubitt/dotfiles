@@ -1,0 +1,72 @@
+/* LibreWolf and Firefox in Umbra's look: the window is clear glass in the wallpaper's hue, panes without lines on it.
+   Copied into the profile by scripts/browser.sh. New colours show the next time the browser starts. */
+@import url("shades.css");
+
+:root {
+  --umbra-radius: 10px;
+  color-scheme: dark !important;
+  --toolbox-bgcolor: transparent !important; --toolbox-bgcolor-inactive: transparent !important; --toolbox-textcolor: var(--u-text) !important; --toolbox-textcolor-inactive: var(--u-text) !important;
+  --lwt-accent-color: transparent !important; --lwt-text-color: var(--u-text) !important;
+  --toolbar-bgcolor: transparent !important; --toolbar-background-color: transparent !important; --toolbar-color: var(--u-text) !important; --toolbar-text-color: var(--u-text) !important;
+  --toolbarbutton-icon-fill: var(--u-mid) !important; --toolbarbutton-border-radius: var(--umbra-radius) !important;
+  --toolbarbutton-hover-background: var(--u-pane) !important; --toolbarbutton-active-background: var(--u-pane-high) !important;
+  --toolbarbutton-background-color-hover: var(--u-pane) !important; --toolbarbutton-background-color-active: var(--u-pane-high) !important;
+  --toolbar-field-background-color: var(--u-pane) !important; --toolbar-field-color: var(--u-text) !important; --toolbar-field-text-color: var(--u-text) !important;
+  --toolbar-field-focus-background-color: var(--u-tile) !important; --toolbar-field-background-color-focus: var(--u-tile) !important;
+  --toolbar-field-focus-color: var(--u-text) !important; --toolbar-field-text-color-focus: var(--u-text) !important;
+  --toolbar-field-border-color: transparent !important; --toolbar-field-focus-border-color: transparent !important; --toolbar-field-border-color-focus: transparent !important;
+  --urlbarView-highlight-background: var(--u-high) !important; --urlbarView-highlight-color: var(--u-text) !important; --urlbarView-hover-background: var(--u-high) !important;
+  --urlbar-box-bgcolor: var(--u-pane-high) !important; --urlbar-box-hover-bgcolor: var(--u-pane-high) !important; --urlbar-box-text-color: var(--u-text) !important;
+  --arrowpanel-background: var(--u-tile) !important; --arrowpanel-color: var(--u-text) !important; --arrowpanel-border-color: transparent !important; --arrowpanel-border-radius: 14px !important;
+  --panel-background: var(--u-tile) !important; --panel-background-color: var(--u-tile) !important; --panel-text-color: var(--u-text) !important; --panel-border-color: transparent !important; --panel-border-radius: 14px !important;
+  --panel-item-hover-bgcolor: var(--u-high) !important; --panel-item-active-bgcolor: var(--u-high) !important; --panel-separator-color: var(--u-high) !important;
+  --tab-selected-bgcolor: var(--u-pane) !important; --tab-background-color-selected: var(--u-pane) !important; --tab-selected-textcolor: var(--u-text) !important; --tab-text-color-selected: var(--u-text) !important;
+  --tab-hover-background-color: var(--u-pane) !important; --tab-background-color-hover: var(--u-pane) !important; --tab-border-radius: var(--umbra-radius) !important;
+  --tabs-navbar-separator-style: none !important; --chrome-content-separator-color: transparent !important;
+  --tabpanel-background-color: transparent !important; --sidebar-background-color: transparent !important; --sidebar-text-color: var(--u-text) !important;
+  --focus-outline-color: var(--u-mid) !important; --color-accent-primary: var(--u-bright) !important; --button-text-color-primary: var(--u-ink) !important;
+  --link-color: var(--u-bright) !important;
+}
+/* the window itself is the glass, everything on it is see-through or a lighter pane */
+:root, body { background: transparent !important; appearance: none !important; }
+#navigator-toolbox, #browser, #sidebar-box, #sidebar-main, #tabbrowser-tabbox, #tabbrowser-tabpanels, #appcontent { background: transparent !important; border: none !important; }
+body { background: var(--u-glass) !important; }
+#navigator-toolbox { font-family: "Sumi Maple", "Google Sans Flex", sans-serif !important; font-weight: 500; }
+
+/* tabs: words on the back, the open one on a tile */
+.titlebar-buttonbox-container, .titlebar-spacer { display: none !important; }      /* niri closes and moves windows */
+#TabsToolbar { padding: 6px 8px 0 !important; }
+.tabbrowser-tab { padding-inline: 0 4px !important; }
+.tab-background { box-shadow: none !important; outline: none !important; border: none !important; }
+.tabbrowser-tab:not([selected], [multiselected]) .tab-label { color: var(--u-soft) !important; }
+.tabbrowser-tab:not([pinned]):not(:hover):not([selected]) .tab-close-button { display: none !important; }
+#tabs-newtab-button, #new-tab-button { border-radius: var(--umbra-radius) !important; }
+
+/* address bar in the middle, as wide as one reads */
+#nav-bar { border: none !important; box-shadow: none !important; padding: 2px 8px 6px !important; }
+#urlbar-background, .urlbar-background { border: none !important; outline: none !important; box-shadow: none !important; border-radius: var(--umbra-radius) !important; background: var(--u-pane) !important; }
+#urlbar[breakout-extend] :is(#urlbar-background, .urlbar-background) { border-radius: 14px !important; background: var(--u-tile) !important; box-shadow: 0 8px 28px rgb(0 0 0 / .45) !important; }
+.urlbarView { border: none !important; }
+.urlbarView-body-outer { border: none !important; }
+.urlbarView-row, .urlbarView-row-inner { border-radius: 8px !important; }
+.urlbarView-row[selected], .urlbarView-row[selected] > .urlbarView-row-inner, .urlbarView-row-inner[selected] { background: var(--u-high) !important; color: var(--u-text) !important; }
+.urlbarView-url, .urlbarView-action { color: var(--u-mid) !important; }
+#identity-icon-box, #tracking-protection-icon-container { border-radius: 8px !important; }
+#urlbar ::selection { background: var(--u-mid) !important; color: var(--u-ink) !important; }
+
+/* the page stands in the window with the same corners as the tiles; a video in full screen fills everything */
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabbox { padding: 0 8px 8px !important; outline: none !important; box-shadow: none !important; }
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels browser { border-radius: 12px !important; }
+#statuspanel-label { background: var(--u-tile) !important; color: var(--u-text) !important; border: none !important; border-radius: 8px !important; margin: 0 0 14px 14px !important; padding: 4px 10px !important; }
+findbar { background: transparent !important; border: none !important; color: var(--u-text) !important; }
+
+/* menus */
+menupopup, panel { --panel-shadow: 0 8px 28px rgb(0 0 0 / .45) !important; }
+menupopup { --panel-padding: 6px !important; }
+:is(menupopup, #menu_popup) > :is(menuitem, menu) { border-radius: 8px !important; padding-block: 6px !important; color: var(--u-text) !important; }
+menupopup > :is(menuitem, menu)[_moz-menuactive]:not([disabled]) { background: var(--u-high) !important; color: var(--u-text) !important; }
+tooltip { background: var(--u-tile) !important; color: var(--u-text) !important; border: none !important; border-radius: 8px !important; }
+
+/* a bookmarks bar without bookmarks only says that it is empty */
+#PersonalToolbar { padding: 0 8px 4px !important; }
+#PersonalToolbar:has(#personal-toolbar-empty:not([hidden])) { display: none !important; }

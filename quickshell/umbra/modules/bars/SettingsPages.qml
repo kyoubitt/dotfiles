@@ -9,9 +9,9 @@ QtObject {
     id: pages
     readonly property var mics: Audio.inputDevices.filter(n => !n.name.startsWith("umbra")).map(n => ({ v: n.name, l: n.nickname || n.description || n.name }))
     // fonts to offer: the ones that are installed, of the few that fit
-    readonly property var fonts: [{ v: "", l: "Google Sans" }].concat(["Gabarito", "Rubik", "Cantarell", "Adwaita Sans", "Maple Mono NF CN", "JetBrainsMono Nerd Font"].filter(f => Qt.fontFamilies().includes(f)).map(f => ({ v: f, l: f.replace(/ (Nerd Font|NF CN|Sans)$/, "") }))).slice(0, 5)
+    readonly property var fonts: [{ v: "", l: "Google Sans" }].concat(["Sumi Maple", "Gabarito", "Rubik", "Cantarell", "Adwaita Sans", "Maple Mono NF CN", "JetBrainsMono Nerd Font"].filter(f => Qt.fontFamilies().includes(f)).map(f => ({ v: f, l: f.replace(/ (Nerd Font|NF CN|Sans)$/, "") }))).slice(0, 6)
     // names pages had before, still used by shortcuts and `umbra ipc settings page`
-    readonly property var names: ({ overview: "Home", colours: "Theme and colours", time: "Clock and weather", widgets: "Desktop widgets", controls: "Shortcuts", notifications: "Alerts",
+    readonly property var names: ({ overview: "Home", colours: "Theme", time: "Clock and weather", widgets: "Desktop widgets", controls: "Shortcuts", notifications: "Alerts",
         feedback: "Alerts", lock: "Lock screen", power: "Power menu", messages: "Alerts", "volume pop-up": "Alerts", sounds: "Alerts", motion: "Motion and text",
         "text and corners": "Motion and text", song: "Bar", weather: "Weather and tools", clipboard: "Weather and tools", tools: "Weather and tools",
         launcher: "Launcher and browser", browser: "Launcher and browser", terminal: "Terminal and files", files: "Terminal and files", "starting up": "Power menu", "saved set-ups": "Profile" })
@@ -41,7 +41,7 @@ QtObject {
                 { t: "step", icon: "lens_blur", hint: "The round buttons of the power menu", label: "Bend", path: "bars.glass.bend", min: 0, max: 200, by: 10, def: 100, unit: "%" },
                 { t: "choice", icon: "water_drop", hint: "White is milk glass", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
                 { t: "toggle", icon: "blur_on", hint: "Softens the wallpaper behind the glass", label: "Blur", path: "bars.glass.blur", def: true } ] } ] },
-        { head: "Look", name: "Theme and colours", icon: "format_paint", blurb: "Everything takes its colours from here", groups: [
+        { head: "Look", name: "Theme", icon: "format_paint", blurb: "Everything takes its colours from here", groups: [
             { title: "", rows: [
                 { t: "themes", icon: "format_paint", hint: "From wallpaper takes the colours of the picture", label: "Theme", keep: true },
                 { t: "swatches", icon: "colorize", label: "Accent" } ] },
@@ -180,7 +180,7 @@ QtObject {
             { title: "On it", rows: [
                 { t: "toggle", icon: "partly_cloudy_day", label: "Show the weather", path: "bars.lock.weather", def: true },
                 { t: "toggle", icon: "memory", hint: "Processor, memory, heat and disk", label: "Show the computer", path: "bars.lock.system", def: true },
-                { t: "toggle", icon: "notifications", hint: "Who and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
+                { t: "toggle", icon: "notifications", hint: "Which apps and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
                 { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true },
                 { t: "toggle", icon: "power_settings_new", hint: "Sleep, restart and shut down, held to confirm", label: "Power button", path: "bars.lock.power", def: true } ] },
             { title: "Login", rows: [

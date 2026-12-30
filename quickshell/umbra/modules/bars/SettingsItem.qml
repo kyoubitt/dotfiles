@@ -529,7 +529,7 @@ SettingsRow {
                 columns: 4; spacing: 10
                 readonly property real each: Math.floor((parent.width - 30) / 4)
                 Repeater {
-                    model: ["Glass", "Theme and colours", "Wallpaper", "Bar", "Lock screen", "Fingerprint", "Side panels", "Equaliser"]
+                    model: ["Glass", "Theme", "Wallpaper", "Bar", "Lock screen", "Fingerprint", "Side panels", "Equaliser"]
                     delegate: BarButton {
                         id: sq
                         required property string modelData

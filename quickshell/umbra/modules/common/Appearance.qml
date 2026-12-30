@@ -270,7 +270,7 @@ Singleton {
         property QtObject family: QtObject {
             // one typeface everywhere: Google Sans Flex, with its corners rounded (BarText). Settings > Look can change it.
             readonly property string shell: Config.options?.bars?.shape?.font || ["Google Sans Flex", "Rubik", "Cantarell", "Noto Sans"].find(f => Qt.fontFamilies().includes(f)) || "sans-serif"
-            readonly property string terminal: ["Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "JetBrainsMono Nerd Font"].find(f => Qt.fontFamilies().includes(f)) || "monospace"
+            readonly property string terminal: ["Sumi Maple", "Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "JetBrainsMono Nerd Font"].find(f => Qt.fontFamilies().includes(f)) || "monospace"
             function pick(name: string, old: string): string { return !name || name === old ? shell : name }
             property string main: pick(Config.options?.appearance?.typography?.mainFont, "Roboto Flex")
             property string numbers: shell

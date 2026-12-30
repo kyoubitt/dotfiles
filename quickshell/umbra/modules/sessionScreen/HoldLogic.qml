@@ -10,6 +10,7 @@ Item {
     id: root
     property real weight: 1                           // heavier actions take longer to confirm
     property bool selected: false                     // chosen with the keyboard
+    property real restLevel: 0.5                      // how full it is while the pointer rests on it
     property bool keyHeld: false                      // a key is down
     property real base: 0.55                          // seconds; Settings > Lock and power
     property real fillSeconds: base + (base - 0.05) * weight    // seconds to go from half to full
@@ -17,7 +18,7 @@ Item {
     readonly property bool hovered: ma.containsMouse
     readonly property bool holding: ma.pressed || keyHeld
     readonly property bool resting: hovered || selected
-    readonly property real goal: holding ? 1 : (resting ? 0.5 : 0)
+    readonly property real goal: holding ? 1 : (resting ? restLevel : 0)
     property real level: 0
     property bool fired: false
     property real heldFor: 0                          // seconds of the current press

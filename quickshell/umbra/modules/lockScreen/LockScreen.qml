@@ -32,21 +32,6 @@ Scope {
     // it can't be used as a bypass for an actual lock.
     property bool pseudoLock: false
 
-
-    // --- Cava equalizer, one shared process regardless of monitor count ---
-    property list<real> visualizerPoints: []
-    Process {
-        id: cavaProc
-        running: root.locked && NowPlaying.isPlaying
-        onRunningChanged: { if (!running) root.visualizerPoints = [] }
-        command: ["cava", "-p", `${FileUtils.trimFileProtocol(Directories.scriptPath)}/cava/lockscreen_config.txt`]
-        stdout: SplitParser {
-            onRead: data => {
-                root.visualizerPoints = data.split(";").map(p => parseFloat(p.trim())).filter(p => !isNaN(p))
-            }
-        }
-    }
-
     // --- PAM auth: uses the "login" service (owned by util-linux, not
     // gtklock) so this keeps working regardless of gtklock being installed. ---
     property bool authBusy: false

@@ -1,0 +1,16 @@
+/* The shades of the login and lock screen: the accent's hue, from dark to light. */
+@import url("umbra-colours.css");
+:root {
+  /* clear glass: niri shows the softened wallpaper through what is see-through */
+  --u-glass: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .4) 7% / .62);
+  --u-pane: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * 1.1) 81% / .11);
+  --u-pane-high: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * 1.1) 81% / .2);
+  --u-back: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .5) 8%);
+  --u-tile: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .75) 14%);
+  --u-high: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .75) 21%);
+  --u-soft: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .55) 68%);
+  --u-mid: hsl(from var(--umbra-accent, #ca8b4f) h s 74%);
+  --u-bright: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * 1.3) 81%);
+  --u-text: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * 1.3) 94%);
+  --u-ink: hsl(from var(--umbra-accent, #ca8b4f) h calc(s * .85) 13%);
+}

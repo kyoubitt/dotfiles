@@ -13,3 +13,4 @@ starship = { src = "starship", dst = "~/.config/starship/starship.toml" }
 btop = { src = "btop", dst = "~/.config/btop/themes/umbra.theme" }
 fzf = { src = "fzf", dst = "~/.cache/wallust/fzf" }
 mpv = { src = "mpv", dst = "~/.cache/wallust/mpv.conf" }
+browser = { src = "browser.css", dst = "~/.cache/wallust/browser.css" }

@@ -124,13 +124,14 @@ Scope {
                 // the wallpaper, sharp, for the glass to bend; the same picture and clock as the lock screen, so Lock has no seam
                 LockBackdrop {
                     id: wall
+                    bare: true
                     anchors.fill: parent
-                    sharp: true
                     visible: !fx.covered
                 }
                 ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
                 Rectangle { anchors.fill: parent; color: "black"; opacity: 0.36 * (1 - content.leave); visible: !fx.covered }
                 LockClock {
+                    k: Math.max(0.3, Math.min(parent.height / 1080, parent.width / 560))
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round(parent.height * 0.11 - 24 * (1 - Math.min(1, content.enter * 1.6)))
                     opacity: fx.covered ? 0 : (content.fadeBackdrop ? 1 - content.leave : 1)

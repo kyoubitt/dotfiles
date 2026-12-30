@@ -33,7 +33,7 @@ hotkey-overlay {
 
 cursor {
     xcursor-theme "Future-cursors-Black"
-    xcursor-size 16
+    xcursor-size 36
     hide-when-typing
     hide-after-inactive-ms 5000
 }
@@ -380,8 +380,8 @@ environment {
     QT_STYLE_OVERRIDE "kvantum"
     SDL_VIDEODRIVER "wayland"
     _JAVA_AWT_WM_NONREPARENTING "1"
-    XCURSOR_THEME "Adwaita"
-    XCURSOR_SIZE "24"
+    XCURSOR_THEME "Future-cursors-Black"
+    XCURSOR_SIZE "36"
 }
 
 // The wallpaper program lies underneath everything; the shell draws its own copy over it, and that is what the glass shows.

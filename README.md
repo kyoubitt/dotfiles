@@ -22,7 +22,8 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 - **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
 - **Workspaces and windows**: `Mod+Escape` or `Mod+Tab` opens niri's own overview. Alt+Tab turns the open windows round a circle, with their pictures; a row and a list are there too, in Settings > Extras.
 - **Launcher** for apps, files, settings, sums and emoji.
-- **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
+- **Lock screen and power menu**: the same clock as the login screen, over your wallpaper. The power buttons fill with liquid while you hold them. The lock screen is clear glass and adds weather, computer, music and messages, takes a password or a finger, and has seven ways for the desktop to go away. The power menu wants a short hold.
+- **LibreWolf, Firefox and Zen**: clear glass, with tabs, menus and new tab page in the wallpaper's colours. A profile with a look of its own is left alone; new colours show the next time it starts.
 - **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures, copy the text in them, QR codes, pick a colour; countdown, sound, pause, cutting and GIFs for videos.
 - **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
 - **Extras**, each with its own switch: Focus (messages wait, the clock counts down), game mode (starts with a full screen game: no blur, no animations, messages wait), screen time per app, another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
@@ -105,6 +106,7 @@ Settings live in `~/.config/umbra-shell/config.json` and in the Settings window.
 | `packages.txt` | what the installer installs, and what each package is for |
 | `plymouth/`, `local-bin/umbra-boot` | boot menu, boot and shutdown screen |
 | `sddm/umbra-login/` | the login screen |
+| `browser/` | the look of LibreWolf, Firefox and Zen, copied into its profiles by `scripts/browser.sh` |
 | `scripts/umbra` | the `umbra` command |
 | `tests/check.sh` | checks scripts, QML, JSON and the niri config; GitHub runs it on every push |
 | `tests/colours.py`, `tests/apps.py` | check that the C++ parts give the same results as the Python ones |
@@ -120,6 +122,8 @@ This repo is MIT ([LICENSE](LICENSE)), except for the parts that came from other
 | `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
 | `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
 | `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording) the shapes of the password (`LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
+| `cursors/Future-cursors-Black/` | [Future Cursors](https://github.com/yeyushengfan258/Future-cursors) by yeyushengfan258, drawn again in more sizes | [GPL-3.0](cursors/Future-cursors-Black/LICENSE) |
+| `fonts/sumi-maple/` | the letters of [Maple Mono](https://github.com/subframe7536/maple-font), everything else from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), icons from [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | [OFL-1.1](fonts/sumi-maple/OFL.txt) |
 | `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |
 | `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |
 

@@ -124,8 +124,8 @@ Flickable {
                     LetterShape {
                         id: shape
                         number: charItem.index
-                        readonly property color base: Qt.tint(ScreenColors.accent, Qt.rgba(ScreenColors.fg.r, ScreenColors.fg.g, ScreenColors.fg.b, charItem.settle))
-                        readonly property color withAccent: Qt.tint(base, Qt.rgba(ScreenColors.accent.r, ScreenColors.accent.g, ScreenColors.accent.b, charItem.fx[5]))
+                        readonly property color base: Qt.tint(ScreenColors.mid, Qt.rgba(ScreenColors.text.r, ScreenColors.text.g, ScreenColors.text.b, charItem.settle))
+                        readonly property color withAccent: Qt.tint(base, Qt.rgba(ScreenColors.mid.r, ScreenColors.mid.g, ScreenColors.mid.b, charItem.fx[5]))
                         color: Qt.tint(withAccent, Qt.rgba(root.warnColor.r, root.warnColor.g, root.warnColor.b, charItem.fx[6]))
                         opacity: 0
                         scale: 0

@@ -1,5 +1,6 @@
 background-opacity = 0.85
 background-blur = true
+font-family = "Sumi Maple"
 font-family = "Maple Mono NF CN"
 font-family = "JetBrainsMono Nerd Font"
 font-style = Medium

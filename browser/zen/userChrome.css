@@ -1,0 +1,53 @@
+/* Zen and Little Zen in Umbra's look: the window is clear glass in the wallpaper's hue, tabs and address are lighter panes.
+   Copied into the profile by scripts/browser.sh. New colours show the next time Zen starts. */
+@import url("shades.css");
+
+:root {
+  color-scheme: dark !important;
+  --zen-primary-color: var(--u-bright) !important;
+  --zen-accent-button-background: var(--u-bright) !important; --zen-accent-button-color: var(--u-ink) !important;
+  --zen-colors-primary: var(--u-high) !important; --zen-colors-secondary: var(--u-high) !important; --zen-colors-tertiary: var(--u-tile) !important;
+  --zen-colors-hover-bg: var(--u-pane-high) !important; --zen-colors-primary-foreground: var(--u-text) !important; --zen-colors-input-bg: var(--u-high) !important;
+  --zen-colors-border: transparent !important; --zen-colors-border-contrast: transparent !important;
+  --zen-toolbar-element-bg: var(--u-pane) !important; --zen-toolbar-element-bg-hover: var(--u-pane-high) !important;
+  --zen-dialog-background: var(--u-tile) !important; --zen-urlbar-background: var(--u-tile) !important;
+  --zen-main-browser-background: var(--u-glass) !important; --zen-main-browser-background-toolbar: transparent !important;
+  --zen-main-browser-background-old: transparent !important; --zen-main-browser-background-toolbar-old: transparent !important;
+  --zen-themed-toolbar-bg-transparent: transparent !important; --zen-background-opacity: 1 !important; --zen-grainy-background-opacity: 0 !important;
+  --zen-big-shadow: none !important;
+  /* Little Zen */
+  --zen-little-window-container-background: var(--u-pane) !important; --zen-little-window-container-color: var(--u-text) !important;
+  --zen-little-window-open-background: var(--u-pane) !important; --zen-little-window-open-color: var(--u-text) !important;
+  --zen-little-window-open-muted-color: var(--u-soft) !important; --zen-little-window-open-space-color: var(--u-bright) !important;
+  --zen-little-window-open-shortcut-background: var(--u-pane) !important; --zen-little-window-open-shortcut-color: var(--u-soft) !important;
+
+  --toolbox-textcolor: var(--u-text) !important; --toolbox-textcolor-inactive: var(--u-text) !important; --lwt-text-color: var(--u-text) !important;
+  --toolbar-color: var(--u-text) !important; --toolbar-text-color: var(--u-text) !important; --toolbarbutton-icon-fill: var(--u-mid) !important;
+  --toolbarbutton-background-color-hover: var(--u-pane) !important; --toolbarbutton-background-color-active: var(--u-pane-high) !important;
+  --toolbar-field-color: var(--u-text) !important; --toolbar-field-text-color: var(--u-text) !important; --toolbar-field-text-color-focus: var(--u-text) !important;
+  --tab-background-color-selected: var(--u-pane-high) !important; --tab-text-color-selected: var(--u-text) !important; --tab-background-color-hover: var(--u-pane) !important;
+  --arrowpanel-background: var(--u-tile) !important; --arrowpanel-color: var(--u-text) !important; --arrowpanel-border-color: transparent !important;
+  --panel-background: var(--u-tile) !important; --panel-background-color: var(--u-tile) !important; --panel-text-color: var(--u-text) !important; --panel-border-color: transparent !important;
+  --panel-separator-color: var(--u-high) !important;
+  --color-accent-primary: var(--u-bright) !important; --button-text-color-primary: var(--u-ink) !important; --focus-outline-color: var(--u-mid) !important; --link-color: var(--u-bright) !important;
+}
+.zen-browser-generic-background { --zen-main-browser-background: inherit !important; }
+:root, body, #zen-main-app-wrapper { background: transparent !important; }
+#navigator-toolbox, #nav-bar, #urlbar { font-family: "Sumi Maple", "Google Sans Flex", sans-serif !important; font-weight: 500; }
+.titlebar-buttonbox-container { display: none !important; }      /* niri closes and moves windows */
+.tab-background, .urlbar-background { border: none !important; outline: none !important; box-shadow: none !important; }
+.tabbrowser-tab:not([selected], [multiselected]) .tab-label { color: var(--u-soft) !important; }
+
+/* the address list opens over the page: thicker glass, so it can be read */
+#urlbar[breakout-extend] .urlbar-background { background: hsl(from var(--u-back) h s l / .78) !important; backdrop-filter: blur(28px) saturate(1.4) !important; box-shadow: 0 8px 28px rgb(0 0 0 / .35) !important; }
+.urlbarView-row[selected] { background: var(--u-pane-high) !important; --zen-selected-bg: var(--u-pane-high) !important; }
+.urlbarView-row[selected] * { color: var(--u-text) !important; }
+#urlbar ::selection { background: var(--u-mid) !important; color: var(--u-ink) !important; }
+
+/* Little Zen: the page stands in the glass like in the big window */
+:root[zen-little-window]:not([inFullscreen], [inDOMFullscreen]) #zen-tabbox-wrapper { margin: 0 8px 8px !important; }
+:root[zen-little-window]:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels .browserSidebarContainer { border-radius: 12px !important; overflow: clip !important; }
+
+/* no page open: only the glass */
+:root[zen-has-empty-tab="true"] #tabbrowser-tabpanels .browserSidebarContainer.deck-selected { background: transparent !important; box-shadow: none !important; }
+:root[zen-has-empty-tab="true"] #tabbrowser-tabpanels .browserSidebarContainer.deck-selected browser { opacity: 0 !important; }
