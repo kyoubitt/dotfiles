@@ -8,8 +8,9 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 
-// Small pictures of the open windows, for Super+Esc, Alt+Tab and the screenshot tool. Whoever shows them asks for new
-// ones (captureIds); they stay in ~/.cache/inir/window-previews until the window is closed.
+// Pictures of the open windows, for Super+Esc, Alt+Tab and the screenshot tool; WindowShot shows them. With the plugin
+// they come from the graphics card (`direct`) and nothing here has to work. Without it, whoever shows them asks for
+// screenshots (captureIds), which stay in ~/.cache/inir/window-previews until the window is closed.
 Singleton {
     id: root
 
@@ -19,11 +20,22 @@ Singleton {
     property var previewCache: ({})
     
     property bool initialized: false
+    // scripts/shell.sh says whether the plugin is there
+    property var plug: null
+    readonly property bool direct: plug?.works ?? false
+    onDirectChanged: if (!direct) captureIds((NiriService.windows ?? []).map(w => w.id))   // it gave up while someone was looking
+    function plugIn(): void {
+        if (plug || Quickshell.env("UMBRA_WINDOWS") !== "1") return
+        const c = Qt.createComponent("WindowsPlug.qml")
+        if (c.status === Component.Ready) plug = c.createObject(root)
+        else console.warn("[WindowPreviewService] the plugin does not load, screenshots take over:", c.errorString())
+    }
     property bool capturing: false
     
     function initialize(): void {
         if (initialized) return
         initialized = true
+        plugIn()
         ensureDirProcess.running = true
     }
     
@@ -59,6 +71,7 @@ Singleton {
     function cleanupOrphans(): void {
         const windows = NiriService.windows ?? []
         const windowIds = new Set(windows.map(w => w.id))
+        if (root.plug) root.plug.keep([...windowIds])
         
         const toDelete = []
         for (const id in previewCache) {
@@ -84,8 +97,8 @@ Singleton {
 
     // Thumbnails for the given windows only, without losing the clipboard (see scripts/capture-previews.sh).
     function captureIds(ids): void {
-        if (capturing || !ids || ids.length === 0) return
         if (!initialized) initialize()
+        if (direct || capturing || !ids || ids.length === 0) return
         capturing = true
         captureProcess.idsToCapture = ids
         captureProcess.command = ["/usr/bin/bash", Quickshell.shellPath("scripts/capture-previews.sh")].concat(ids.map(i => String(i)))

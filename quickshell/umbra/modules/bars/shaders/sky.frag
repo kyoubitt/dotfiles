@@ -1,6 +1,6 @@
 #version 440
 // The weather panel's sky: what the hour in front of the ring looks like outside. It lies over the glass, stops just
-// inside the sheet's rim and fades out under the bar. Every kind of weather is an amount from 0 to 1, so one
+// inside the sheet's rim; under a bar that is one strip it fades in. Every kind of weather is an amount from 0 to 1, so one
 // hour can turn into the next.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float storm;
     float wind;         // how far rain and snow are blown sideways
     float pale;         // 1: light glass with dark text
+    float head;         // how far down it fades in, 0: not at all
     float ends;         // how far the sheet has come down
     float radius;       // of its lower corners
     vec4 high;          // the sky above
@@ -97,6 +98,6 @@ void main() {
     vec4 o = vec4(sky * a + add * (1.0 - 0.75 * pale), clamp(a + dot(add, vec3(0.33)) * 0.5, 0.0, 1.0));
     vec2 e = vec2(abs(p.x - size.x * 0.5) - size.x * 0.5, p.y - ends) + radius + 1.5;
     float d = min(max(e.x, e.y), 0.0) + length(max(e, vec2(0.0))) - radius;
-    float edge = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 110.0, p.y);
+    float edge = clamp(0.5 - d, 0.0, 1.0) * (head > 0.0 ? smoothstep(0.0, head, p.y) : 1.0);
     fragColor = o * edge * qt_Opacity;
 }

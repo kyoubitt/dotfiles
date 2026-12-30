@@ -3,7 +3,7 @@ import QtQml
 import Quickshell
 import qs.services
 
-// The two pictures behind the lock screen (LockBackdrop: sharp and soft), kept loaded in the same sizes, so locking never
+// The two pictures behind the lock screen (LockBackdrop: the soft one; the power menu's, sharp), kept loaded in the same sizes, so locking never
 // waits for a large wallpaper.
 Scope {
     Instantiator {

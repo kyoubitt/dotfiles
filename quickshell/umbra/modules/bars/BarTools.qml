@@ -42,6 +42,18 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t.length > 0) root.obsDir = t } }
     }
 
+    // Wi-Fi and Bluetooth, switched or connected while a panel is open: what happens by itself stays silent
+    function heard(what: string): void { if (BarState.sidebar !== "" || GlobalStates.barPopup) Ilya.Sounds.tap(what) }
+    readonly property bool wifiOn: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled
+    readonly property string wifiName: NetLink.iwd ? (NetLink.connected ? NetLink.ssid : "") : Network.networkName
+    readonly property bool blueOn: BluetoothStatus.enabled
+    readonly property int blueCount: BluetoothStatus.activeDeviceCount
+    property int blueWas: 0
+    onWifiOnChanged: root.heard(wifiOn ? "powerOn" : "powerOff")
+    onWifiNameChanged: if (wifiOn) root.heard(wifiName !== "" ? "connect" : "disconnect")
+    onBlueOnChanged: root.heard(blueOn ? "powerOn" : "powerOff")
+    onBlueCountChanged: { if (blueOn) root.heard(blueCount > blueWas ? "connect" : "disconnect"); blueWas = blueCount }
+
     // mode: screen, area ("x,y WxH") or window (its id); box is the area on its own screen. scripts/record.py does the work
     // by itself, so a video goes on when the shell restarts; the file it leaves in the runtime folder says how it is doing.
     readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"

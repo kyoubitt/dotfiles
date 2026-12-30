@@ -30,5 +30,5 @@ Item {
         Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    MouseArea { id: ma; anchors.fill: parent; onClicked: { Ilya.Sounds.tap(root.checked ? "off" : "on"); root.toggled() } }
+    MouseArea { id: ma; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("toggle"); root.toggled() } }
 }

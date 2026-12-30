@@ -42,40 +42,49 @@ Singleton {
         const m = Math.max(k.r, k.g, k.b, 0.001), q = Math.min(1, top / m)
         return Qt.rgba(k.r * q, k.g * q, k.b * q, 1)
     }
-    readonly property color shade: tint === "black" ? "#000000" : tint === "clear" ? "#0b0b0d" : pale ? "#f4f4f7"
+    readonly property color umbra: tint === "black" ? "#000000" : tint === "clear" ? "#0b0b0d" : pale ? "#f4f4f7"
         : tint === "accent" ? deep(accent, 0.2) : deep(WallustTheme.rawBackground, themed ? 0.17 : 0.062)
-    // how bright the picture is: 0 for a dark one, 1 for a pale one. Clear glass has no blur to calm what is behind it, so
-    // over a bright picture it takes more shade.
-    readonly property ColorQuantizer seen: ColorQuantizer { depth: 0; rescaleSize: 32; source: clear && (Config.options?.background?.wallpaperPath ?? "") !== "" ? Qt.resolvedUrl("file://" + Config.options.background.wallpaperPath) : "" }
-    readonly property color average: seen.colors[0] ?? "#000000"
-    readonly property real glare: Math.max(0, Math.min(1, (0.3 * average.r + 0.59 * average.g + 0.11 * average.b - 0.3) / 0.3))
-    readonly property real baseTint: solid ? 1 : Math.min(0.95, Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100 * (tint === "clear" ? 0.5 : 1) * (clear ? 0.75 + 0.45 * glare : 0.95))
-    // Clear glass is for the bar and the dock, which lie on the wallpaper. What opens has text in it and can lie over anything:
-    // it is always soft and nearly solid, so every panel looks the same.
-    readonly property real glassTint: clear ? Math.max(0.9, baseTint) : baseTint
+    // Wallpaper glass: what opens shows the blurred wallpaper through a mid-dark shade of the wallpaper's own colour. The
+    // shade is only as thick as white text needs over the brightest part of the picture, so a dark picture shows most.
+    readonly property ColorQuantizer seen: ColorQuantizer { depth: 3; rescaleSize: 32; source: !solid && (Config.options?.background?.wallpaperPath ?? "") !== "" ? Qt.resolvedUrl("file://" + Config.options.background.wallpaperPath) : "" }
+    function luma(k: color): real { return 0.3 * k.r + 0.59 * k.g + 0.11 * k.b }
+    readonly property color average: {
+        const l = seen.colors, n = Math.max(1, l.length)
+        return Qt.rgba(l.reduce((a, k) => a + k.r, 0) / n, l.reduce((a, k) => a + k.g, 0) / n, l.reduce((a, k) => a + k.b, 0) / n, 1)
+    }
+    readonly property real brightest: seen.colors.reduce((a, k) => Math.max(a, luma(k), 0.62 * Math.max(k.r, k.g, k.b)), 0.3) * 1.06
+    readonly property color shade: solid || pale || tint !== "theme" ? umbra : themed ? deep(WallustTheme.rawBackground, 0.17) : deep(Qt.hsva(Math.max(0, average.hsvHue), Math.min(0.6, average.hsvSaturation * 1.7), average.hsvValue, 1), 0.105)
+    readonly property real wish: Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100            // Settings > Panels > Glass darkness; 65 is what the text needs
+    readonly property real need: Math.max(0.4, Math.min(0.9, (brightest - 0.32) / Math.max(0.05, brightest - luma(shade))))
+    // how bright the picture is: 0 for a dark one, 1 for a pale one. The clear bar has no blur to calm what is behind it.
+    readonly property real glare: Math.max(0, Math.min(1, (luma(average) - 0.3) / 0.3))
+    readonly property real glassTint: solid ? 1 : pale ? Math.max(0.8, Math.min(0.95, wish)) : wish > 0.65 ? need + (0.95 - need) * Math.min(1, (wish - 0.65) / 0.35) : need - (0.65 - wish) * 0.5
+    readonly property real baseTint: solid ? 1 : clear ? Math.min(0.95, wish * (tint === "clear" ? 0.5 : 1) * (0.75 + 0.45 * glare)) : glassTint
     readonly property bool frosted: glassStyle === "frosted" && (look?.glass?.blur ?? true)
     readonly property bool blur: frosted || (clear && (look?.glass?.blur ?? true))                 // what opens; the bar and the dock only when `frosted`
-    readonly property real rim: Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100 * (clear ? 1.25 : solid ? 0.45 : 1)
+    // up to 100 % it is hardly more than a hint; from there on it can be seen
+    readonly property real rim: (v => v <= 1 ? v : 1 + (v - 1) * 4)(Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100) * (clear ? 1.25 : solid ? 0.45 : 1)
     readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100
     readonly property real thin: solid ? 1 : clear ? 0.86 : 0.96           // the bar is a little clearer than what opens from it
     readonly property color glass: Qt.alpha(surface, glassTint)                       // panes with text in them
-    readonly property color glassClear: Qt.alpha(surface, baseTint * thin)           // the bar, the volume pill: a word or two
+    readonly property color barShade: clear ? umbra : surface
+    readonly property color glassClear: Qt.alpha(barShade, baseTint * thin)          // the bar, the volume pill: a word or two
     // a tab is as clear as the bar and gets the popup's tint as it grows into one
-    function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); return Qt.alpha(surface, baseTint * thin * (1 - q) + glassTint * q) }
+    function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); const a = barShade, b = surface; return Qt.rgba(a.r + (b.r - a.r) * q, a.g + (b.g - a.g) * q, a.b + (b.b - a.b) * q, baseTint * thin * (1 - q) + glassTint * q) }
     readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
     // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
     readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
     readonly property color plate: surface
     readonly property color pillPlate: card
-    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : frosted && !pale ? Qt.tint(shade, Qt.alpha(ice, 0.055)) : shade
+    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : shade
     readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
     readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
     // the same two without glass, for what floats on its own
     readonly property color cardSolid: Qt.tint(surface, card)
     readonly property color cardHighSolid: Qt.tint(surface, cardHigh)
     readonly property color text: schemed ? IrisStyle.text : ice
-    readonly property color subtext: schemed ? IrisStyle.subtext : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, 0.86))
+    readonly property color subtext: schemed ? IrisStyle.subtext : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, solid ? 0.86 : 0.94))
     readonly property color border: Qt.tint(surface, Qt.rgba(text.r, text.g, text.b, 0.14))
     readonly property color faint: Qt.alpha(text, 0.55)        // off, empty, not yet
     readonly property color accent: schemed ? IrisStyle.accent : pale ? deep(WallustTheme.accent, 0.5) : WallustTheme.accent
@@ -125,28 +134,6 @@ Singleton {
     readonly property var easeEmphasized: [0.05, 0.7, 0.1, 1.0, 1, 1]
 
     // wttr.in weather codes -> Material symbol and plain text.
-    function weatherIcon(code: var): string {
-        const c = parseInt(code)
-        if (c === 113) return "sunny"
-        if (c === 116) return "partly_cloudy_day"
-        if (c === 119 || c === 122) return "cloud"
-        if ([143, 248, 260].includes(c)) return "foggy"
-        if ([200, 386, 389, 392, 395].includes(c)) return "thunderstorm"
-        if ([179, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371].includes(c)) return "weather_snowy"
-        if ([182, 185, 281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377].includes(c)) return "weather_mix"
-        if ([263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].includes(c)) return "rainy"
-        return "partly_cloudy_day"
-    }
-    // The weather icon takes the colour of the sky, softened so it still sits in the palette.
-    function weatherColor(code: var): color {
-        const c = parseInt(code)
-        if (c === 113) return "#f2c46d"
-        if (c === 116) return "#e9cf8f"
-        if ([200, 386, 389, 392, 395].includes(c)) return "#f0b45a"
-        if ([179, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371].includes(c)) return "#cfe4f7"
-        if ([263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359, 182, 185, 281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377].includes(c)) return "#7fb6e6"
-        return BarStyle.subtext
-    }
     // Warnings and "critical" stay red whatever the wallpaper is: one place to change it.
     // state colours that stay legible on the Light scheme's pale surfaces
     readonly property bool lightScheme: (schemed && IrisStyle.light) || (!schemed && pale)
@@ -155,17 +142,4 @@ Singleton {
     readonly property color danger: pale && !schemed ? "#b3261e" : c.colError
     readonly property color warm: "#e8a77c"
     readonly property color cool: "#7fb6e6"
-    function weatherText(code: var): string {
-        const c = parseInt(code)
-        if (c === 113) return "Clear"
-        if (c === 116) return "Partly cloudy"
-        if (c === 119) return "Cloudy"
-        if (c === 122) return "Overcast"
-        if ([143, 248, 260].includes(c)) return "Fog"
-        if ([200, 386, 389, 392, 395].includes(c)) return "Thunderstorm"
-        if ([179, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371].includes(c)) return "Snow"
-        if ([182, 185, 281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377].includes(c)) return "Sleet"
-        if ([263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].includes(c)) return "Rain"
-        return "Mixed"
-    }
 }

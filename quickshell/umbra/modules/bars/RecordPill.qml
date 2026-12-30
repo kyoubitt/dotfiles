@@ -6,7 +6,8 @@ import qs.services
 
 // The buttons of a running recording, after iNiR's recordingOsd (snowarch, GPL-3.0): pull them to any edge, upright on the
 // sides, folded they are the dot and the time. They start beside a recorded area, so they are not in the video. When the
-// whole screen is recorded there is no such place: they start folded, or stay away (Settings > Screen capture).
+// whole screen is recorded there is no such place: they start folded. Off unless wanted (Settings > Screen capture): the bar has
+// pause and stop.
 Scope {
     id: root
     readonly property var want: BarTools.recordWant
@@ -15,7 +16,7 @@ Scope {
     readonly property bool nearly: { const s = Quickshell.screens.find(s => s.name === want.output); return !!s && !!want.box && want.box.height > s.height - 180 && want.box.width > s.width - 180 }
     property bool folded: false
     property bool moved: false                  // pulled somewhere during this recording
-    readonly property bool shown: BarTools.recording && !(whole && (BarTools.shots.pillHide ?? false))
+    readonly property bool shown: BarTools.recording && (BarTools.shots.pill ?? false)
     onShownChanged: if (shown) { folded = whole || nearly; moved = false }
 
     LazyLoader {

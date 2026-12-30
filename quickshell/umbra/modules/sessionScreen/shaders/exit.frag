@@ -1,5 +1,5 @@
 #version 440
-// How the desktop goes when a power button has fired. kind 0 log out: two doors slide shut. 1 sleep: eyes fall shut, a
+// How the desktop goes when a power button has fired. kind 0 log out: the dark closes in from both sides. 1 sleep: eyes fall shut, a
 // moon comes up. 2 restart: a hand of light sweeps the dark once round. 3 shut down: an old screen going off.
 // a: the closing, 0..1 (over 1 for the blink). b: what comes after it, 0..1.
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -27,29 +27,26 @@ void main() {
     if (kind < 0.5) {
         float gap = (1.0 - a) * (half_ + 0.02) - 3.0 * px * a, d = abs(p.x) - gap;
         dark = smoothstep(-px, px, d);
-        // light falls through the gap onto the door edges, and stays as a line until it, too, goes out
-        float tall = mix(0.5, 0.0, b), v = smoothstep(tall + 0.02, tall - 0.06, abs(p.y));
-        float edge = smoothstep(0.0, 0.25, a) * v * (1.0 - smoothstep(0.75, 1.0, b));
-        glow += tone.rgb * exp(-max(d, 0.0) / (0.02 + 0.10 * a * (1.0 - b))) * 0.55 * edge * dark;
-        glow += hot * exp(-abs(d) / 0.0022) * edge;
-        // four panels in each door, only just there
-        vec2 q = vec2(fract(max(d, 0.0) / 0.42), fract((p.y + 0.5) / 0.5)), k = abs(q - 0.5);
-        float frame = smoothstep(0.015, 0.0, abs(max(k.x * 0.42, k.y * 0.5) - 0.185));
-        body += tone.rgb * frame * 0.10 * exp(-max(d, 0.0) / 0.5) * edge * dark;
+        // the light that still falls through lies softly on both sides, thins to a line and shortens until the ring takes it over
+        float tall = mix(0.5, 0.0, b * b), v = smoothstep(tall + 0.10, tall - 0.10, abs(p.y));
+        float edge = smoothstep(0.0, 0.3, a) * v * (1.0 - smoothstep(0.7, 1.0, b)), far = max(d, 0.0);
+        glow += tone.rgb * (0.50 * exp(-far / (0.012 + 0.05 * a * (1.0 - b))) + 0.22 * exp(-far / (0.05 + 0.30 * a * (1.0 - b)))) * edge * dark;
+        glow += hot * exp(-d * d / 0.000012) * edge * smoothstep(0.55, 1.0, a);
     } else if (kind < 1.5) {
         float lid = (1.0 - a) * 1.15 * (1.0 - pow(p.x / (half_ * 1.5), 2.0)), d = abs(p.y) - lid;
-        float soft = 0.02 + 0.10 * a;
+        float soft = 0.05 + 0.16 * a;
         dark = smoothstep(-soft, 0.0, d);
         dark = max(dark, 0.55 * a);                                // tired eyes see less
-        glow += tone.rgb * exp(-abs(d) / 0.012) * 0.45 * a * (1.0 - smoothstep(0.9, 1.0, a)) * dark;
+        glow += tone.rgb * exp(-abs(d) / 0.05) * 0.22 * a * (1.0 - smoothstep(0.9, 1.0, a)) * dark;
         if (b > 0.0) {
-            vec2 g = p * 26.0, c = floor(g); vec2 o = vec2(hash(c), hash(c + 7.0)) * 0.8 + 0.1;
-            float pick = step(0.86, hash(c + 3.0)), tw = 0.55 + 0.45 * sin(time * (1.0 + 2.0 * hash(c + 9.0)) + hash(c) * TAU);
-            glow += vec3(0.95) * pick * tw * smoothstep(0.075, 0.0, length(fract(g) - o)) * b * smoothstep(0.12, 0.3, length(p));
-            vec2 m = p - vec2(0.0, 0.16 * (1.0 - b)); float r = 0.085;
-            float disc = smoothstep(px, -px, length(m) - r), bite = smoothstep(-px, px, length(m - vec2(0.038, -0.026)) - r * 0.86);
-            glow += mix(tone.rgb, vec3(1.0), 0.6) * disc * bite * b;
-            glow += tone.rgb * exp(-max(length(m) - r, 0.0) / 0.06) * 0.28 * b * (1.0 - disc);
+            vec2 g = p * 22.0, c = floor(g); vec2 o = vec2(hash(c), hash(c + 7.0)) * 0.8 + 0.1;
+            float pick = step(0.84, hash(c + 3.0)), tw = 0.6 + 0.4 * sin(time * (1.0 + 2.0 * hash(c + 9.0)) + hash(c) * TAU);
+            float turn = smoothstep(0.0, 0.35, b - 0.65 * hash(c + 11.0)), big = 0.035 + 0.05 * hash(c + 5.0);     // one after the other
+            glow += mix(vec3(1.0), tone.rgb, 0.4 * hash(c + 13.0)) * pick * tw * turn * smoothstep(big, 0.0, length(fract(g) - o)) * smoothstep(0.17, 0.34, length(p - vec2(0.0, -0.03)));
+            vec2 m = p - vec2(0.0, -0.03 + 0.20 * (1.0 - b)); float r = 0.115;
+            float disc = smoothstep(1.5 * px, -1.5 * px, length(m) - r), bite = smoothstep(-1.5 * px, 1.5 * px, length(m - vec2(0.052, -0.034)) - r * 0.86);
+            glow += mix(tone.rgb, vec3(1.0), 0.55 + 0.25 * smoothstep(-r, r, -m.y)) * disc * bite * b;
+            glow += tone.rgb * exp(-max(length(m) - r, 0.0) / 0.09) * 0.24 * b * (1.0 - disc);
         }
     } else if (kind < 2.5) {
         float ang = atan(p.x, -p.y); ang = ang < 0.0 ? ang + TAU : ang;
@@ -58,7 +55,7 @@ void main() {
         float on = smoothstep(0.0, 0.04, a) * (1.0 - smoothstep(0.96, 1.0, a));
         float behind = max(-(ang - hand), 0.0);
         glow += tone.rgb * exp(-behind * 5.0) * step(ang, hand) * 0.45 * on * exp(-r * 0.6);
-        glow += hot * exp(-abs(d) / 0.0022) * on;
+        glow += hot * (0.8 * exp(-abs(d) / 0.0026) + 0.25 * exp(-abs(d) / 0.02)) * on * smoothstep(0.0, 0.12, r);
         // the same light keeps running round the ring
         float head = mod(hand + time * 3.4, TAU), tail = mod(head - ang, TAU);
         float ring = exp(-abs(r - 96.0 / 1080.0) / 0.0028);
@@ -75,7 +72,7 @@ void main() {
         float line = exp(-max(dy, 0.0) / (0.004 + 0.05 * a)) * smoothstep(0.02, -0.02, dx);
         glow += tone.rgb * line * 0.7 * a * (1.0 - out_);
         // scan lines while there is still a picture
-        dark = max(dark, 0.35 * a * step(0.5, fract(qt_TexCoord0.y * size.y / 4.0)) * (1.0 - a));
+        dark = max(dark, 0.18 * a * (0.5 + 0.5 * sin(qt_TexCoord0.y * size.y * TAU / 4.0)) * (1.0 - a));
         float flash = smoothstep(0.7, 0.9, b) * (1.0 - smoothstep(0.9, 1.0, b));
         glow += hot * flash * (exp(-length(p) / 0.02) + 0.6 * exp(-abs(p.y) / 0.002) * exp(-abs(p.x) / 0.16));
     }

@@ -82,6 +82,7 @@ Loader {
                 IrisWidgetHost {
                     id: host
                     screenRef: view.screenRef
+                    irisSize: "small"
                     width: 176; height: 176
                     IrisWeatherFace { widget: host; anchors.fill: parent }
                 }
@@ -127,7 +128,7 @@ Loader {
                 IrisWidgetHost {
                     id: host
                     screenRef: view.screenRef
-                    width: 380; height: 232
+                    width: 380; height: 176
                     IrisAgendaFace { widget: host; anchors.fill: parent }
                 }
                 }
@@ -190,6 +191,7 @@ Loader {
                 IrisWidgetHost {
                     id: host
                     screenRef: view.screenRef
+                    irisSize: "large"
                     width: 300; height: 290
                     IrisTodoFace { widget: host; anchors.fill: parent }
                 }
@@ -235,7 +237,16 @@ Loader {
                 }
     Component {
         id: c_visualizer
-        VisualizerWidget {}
+        IrisWidgetHost {
+            id: host
+            screenRef: view.screenRef
+            width: 336; height: 136
+            IrisWidgetFace {
+                widget: host; anchors.fill: parent
+                VisualizerWidget { id: vis; anchors.centerIn: parent; showBackground: false; borderWidth: 0; backgroundOpacity: 0 }
+                BarText { anchors.centerIn: parent; visible: !MprisController.isPlaying; text: "Moves with your music"; color: BarStyle.subtext }
+            }
+        }
     }
     Component {
         id: c_shape
@@ -259,6 +270,7 @@ Loader {
                         wrapMode: TextEdit.Wrap
                         clip: true
                         text: Config.options?.desktopWidgets?.notes?.text ?? ""
+                        BarText { visible: noteEdit.text === "" && !noteEdit.activeFocus; text: "Write something"; color: BarStyle.subtext }
                         onTextChanged: saveTimer.restart()
                         Timer {
                             id: saveTimer

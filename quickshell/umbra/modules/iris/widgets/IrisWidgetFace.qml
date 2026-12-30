@@ -37,8 +37,8 @@ Item {
     // behind windows each tick redraws the whole desktop window for nobody (rules/background.md).
     readonly property bool moving: root.live && root.widget.motionActive
 
-    // The cards are the same glass as the panels: clear, frosted or dark (Settings > Look). A bare one stays bare.
-    readonly property string material: root.widget.irisMaterial === "clear" ? "clear" : BarStyle.frosted ? "glass" : "solid"
+    // The cards are the same glass as the panels: the blurred wallpaper, or dark (Settings > Look > Glass). A bare one stays bare.
+    readonly property string material: root.widget.irisMaterial === "clear" ? "clear" : BarStyle.blur ? "glass" : "solid"
     readonly property bool glass: root.material === "glass"
     readonly property bool clear: root.material === "clear"
     readonly property bool opaque: !root.glass && !root.clear
@@ -54,7 +54,7 @@ Item {
     // A paper scheme's face is the shell's paper with the shell's own ink and accents, as the quick-controls sheet is;
     // the light-backdrop path (white frost, accents deepened to 0.3-0.4 lightness) turned orange brown there.
     readonly property bool paper: IrisStyle.light && !root.clear
-    readonly property real textShadow: root.clear || BarStyle.clear ? 1
+    readonly property real textShadow: root.clear || (BarStyle.clear && !root.glass) ? 1
         : 0
     readonly property real veil: root.opaque ? root.strength
         : root.clear && !root.widget.legibleAlways ? 0
@@ -98,14 +98,7 @@ Item {
     readonly property int figureWeight: root.widget.widgetTitleWeight
     readonly property string fontMain: IrisStyle.fontMain
     readonly property string fontNumbers: IrisStyle.fontNumbers
-    // Outline: Auto follows the shell's outline and leaves Transparent bare; while arranging it always shows.
-    readonly property bool rimShown: GlobalStates.widgetEditMode || root.widget.irisOutline === "always"
-        || (root.widget.irisOutline === "auto" && (!root.clear || root.widget.irisRim))
-    readonly property bool glassEdge: (root.glass || IrisStyle.edgeLit) && !root.lightBackdrop
-        && (IrisStyle.glassEdgeLight > 0 || IrisStyle.glassEdgeLine > 0)
-    readonly property bool flatRim: root.rimShown && !root.glassEdge
-        && !(root.glass && !root.lightBackdrop && root.widget.irisOutline === "auto" && !GlobalStates.widgetEditMode)
-    readonly property color plateColor: root.clear ? "transparent" : Qt.alpha(BarStyle.surface, BarStyle.baseTint)
+    readonly property color plateColor: root.clear ? "transparent" : root.glass ? BarStyle.glass : Qt.alpha(BarStyle.surface, BarStyle.baseTint)
     readonly property color knockout: BarStyle.surface
 
     // In a stack the plate stays and the pages' contents slide over it (DesktopWidgetStacks).
@@ -142,9 +135,12 @@ Item {
             readonly property bool moving: settling.running || GlobalStates.widgetEditMode
                 || Boolean(glassPane.host?.wallpaperLayerAnimating)
             readonly property point at: {
-                void (root.widget.x + root.widget.y + (root.widget.parent?.x ?? 0) + (root.widget.parent?.y ?? 0))
+                let p = root.widget
+                for (let i = 0; i < 4 && p; i++, p = p.parent) void (p.x + p.y + p.scale)
                 return glassPane.desktopLayer ? root.mapToItem(glassPane.desktopLayer, 0, 0) : Qt.point(root.widget.x, root.widget.y)
             }
+            // a card drawn larger or smaller shows as much more or less of the picture
+            readonly property real grown: { void glassPane.at; return glassPane.desktopLayer && root.width > 0 ? (root.mapToItem(glassPane.desktopLayer, root.width, 0).x - glassPane.at.x) / root.width : 1 }
             // Parallax and Afterglow's fade run up to about a second after the bump that announced them.
             Timer { id: settling; interval: 1500 }
             onLayerRevisionChanged: settling.restart()
@@ -178,7 +174,7 @@ Item {
                 height: root.height + glassPane.margin * 2
                 sourceItem: glassPane.desktopLayer ?? wallpaper
                 live: glassPane.moving
-                sourceRect: Qt.rect(glassPane.at.x - glassPane.margin, glassPane.at.y - glassPane.margin, crop.width, crop.height)
+                sourceRect: Qt.rect(glassPane.at.x - glassPane.margin * glassPane.grown, glassPane.at.y - glassPane.margin * glassPane.grown, crop.width * glassPane.grown, crop.height * glassPane.grown)
                 textureSize: Qt.size(Math.max(1, Math.round(crop.width / 2)), Math.max(1, Math.round(crop.height / 2)))
                 smooth: true
                 layer.enabled: true
@@ -198,8 +194,6 @@ Item {
         radius: root.radius
         color: root.plateColor
     }
-    // while arranging, a bare card shows where it ends
-    Rectangle { anchors.fill: parent; visible: root.clear && root.plated && root.rimShown; radius: root.radius; color: "transparent"; border.width: 1; border.color: IrisStyle.clearRim }
 
     Rectangle {
         anchors.fill: parent

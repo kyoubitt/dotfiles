@@ -7,9 +7,9 @@ import Quickshell.Io
 import qs.modules.common
 import qs.services
 
-// Game mode: while a game fills the screen, messages wait and the shell does without animations, blur and moving sound
-// bars. It starts by itself for games (not for films, which want their volume pop-up and glass) or by hand, and ends with
-// the game or by hand. Nothing it changes is saved, so there is nothing to put back after a crash.
+// Game mode: while a game is open, messages wait and the shell does without animations, blur and moving sound bars. It starts
+// by itself with the game's first window, in any size, or by hand, and ends with the game or by hand.
+// Nothing it changes is saved, so there is nothing to put back after a crash.
 Singleton {
     id: root
 
@@ -37,8 +37,9 @@ Singleton {
     function toggle(): void { if (active) deactivate(); else activate() }
     function activate(): void { byHand = true }
     // by hand it also stays off for the game that is running
-    function deactivate(): void { byHand = false; if (playing) { refused = NiriService.activeWindow?.id ?? -1; playing = false } }
-    property int refused: -1
+    function deactivate(): void { byHand = false; if (playing) { refused = games; playing = false } }
+    property var games: []                      // the open ones, by window
+    property var refused: []
 
     IpcHandler {
         target: "gamemode"
@@ -49,13 +50,15 @@ Singleton {
     }
 
     // ---- is it a game?
+    // shops and starters call themselves games too
+    readonly property var starters: /^(steam|steamwebhelper|lutris|net\.lutris|heroic|com\.heroicgameslauncher|com\.usebottles|bottles|org\.prismlauncher|prismlauncher|minecraft-?launcher|itch|io\.itch|gamehub|cartridges|page\.kramo|faugus|protonup|net\.davidotek|goverlay|mangojuice|es-de)/i
     readonly property int _marginThreshold: 4   // a full screen window covers the whole output; a maximised one leaves the bar
     readonly property var named: /^(steam_app_|steam_proton|gamescope|minecraft|net\.minecraft|cs2$|dota2$|hl2_linux|retroarch|org\.libretro|osu!?$|factorio|love$|scummvm|dosbox)|\.exe$|\.x86(_64)?$/i
     function isGame(window: var): bool {
         const id = String(window?.app_id ?? "")
         if (id === "") return false
         const own = (options.apps ?? []).some(a => a !== "" && id.toLowerCase().includes(String(a).toLowerCase()))
-        return own || named.test(id) || [...(DesktopEntries.heuristicLookup(id)?.categories ?? [])].includes("Game")
+        return own || !starters.test(id) && (named.test(id) || [...(DesktopEntries.heuristicLookup(id)?.categories ?? [])].includes("Game"))
     }
     // Check if a window is fullscreen by comparing to output size
     function isWindowFullscreen(window) {
@@ -109,18 +112,16 @@ Singleton {
 
     function look(): void {
         hasAnyFullscreenWindow = (NiriService.windows ?? []).some(w => root.isWindowFullscreen(w))
-        const w = NiriService.activeWindow
-        if (refused >= 0 && !(NiriService.windows ?? []).some(x => x.id === refused)) refused = -1
-        const game = (options.auto ?? true) && !!w && w.id !== refused && root.isWindowFullscreen(w) && root.isGame(w)
-        if (!game) { sure.stop(); playing = false }
-        else if (!playing && !sure.running) sure.restart()
+        const all = NiriService.windows ?? []
+        const now = all.filter(w => root.isGame(w)).map(w => w.id)
+        if (now.join() !== games.join()) games = now
+        refused = refused.length === 0 ? refused : refused.filter(id => now.includes(id))
+        playing = (options.auto ?? true) && now.some(id => !refused.includes(id))
     }
-    Timer { id: soon; interval: 300; onTriggered: root.look() }
-    // a window is full screen for a moment while others come and go: it has to stay so
-    Timer { id: sure; interval: 1500; onTriggered: root.playing = true }
+    // many windows can change at once
+    Timer { id: soon; interval: 40; onTriggered: root.look() }
     Connections {
         target: NiriService
-        function onActiveWindowChanged() { soon.restart() }
         function onWindowsChanged() { if (!soon.running) soon.start() }
     }
     onOptionsChanged: soon.restart()

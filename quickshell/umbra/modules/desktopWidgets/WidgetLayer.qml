@@ -41,9 +41,9 @@ Item {
         }
         active: root.visible && (cfg.enable ?? false)
         x: Math.round(anchorName.endsWith("Right") ? root.width - width * cs - (cfg.mx ?? 0)
-            : anchorName.endsWith("Left") ? (cfg.mx ?? 0) : (root.width - width * cs) / 2)
+            : anchorName.endsWith("Left") ? (cfg.mx ?? 0) : (root.width - width * cs) / 2 + (cfg.mx ?? 0))
         y: Math.round(anchorName.startsWith("bottom") ? root.height - height * cs - (cfg.my ?? 0)
-            : anchorName.startsWith("top") ? (cfg.my ?? 0) : (root.height - height * cs) / 2)
+            : anchorName.startsWith("top") ? (cfg.my ?? 0) : (root.height - height * cs) / 2 + (cfg.my ?? 0))
     }
 
     readonly property var screenRef: QsWindow.window?.screen ?? null

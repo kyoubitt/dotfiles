@@ -1,11 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.common
-import qs.modules.common.widgets
 
-// One expressive shape per typed character. Each grows in with a springy overshoot and settles from the
-// accent colour to the foreground colour. The row follows the newest character when the password outgrows
-// the field.
+// One shape per typed character, as on iNiR's lock screen. Each grows in with a springy overshoot and settles from the accent
+// colour to the foreground colour. The row follows the newest character when the password outgrows the field.
 //
 // `state` (Item.state, set by LockSurface) says what the password check is doing to the shapes:
 //   typing    - nothing
@@ -32,7 +30,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     // clipped sideways only in effect: the field gives this item plenty of height so falling shapes stay visible
     clip: true
-    contentWidth: dotsRow.implicitWidth
+    contentWidth: dotsRow.implicitWidth + 8
     contentX: Math.max(contentWidth - width, 0)
     Behavior on contentX {
         NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
@@ -91,7 +89,7 @@ Flickable {
             verticalCenter: parent.verticalCenter
             leftMargin: 4
         }
-        spacing: 10
+        spacing: 3
 
         Repeater {
             model: root.length
@@ -100,8 +98,8 @@ Flickable {
                 id: charItem
                 required property int index
 
-                implicitWidth: 10
-                implicitHeight: 10
+                implicitWidth: 18
+                implicitHeight: 18
 
                 readonly property var fx: root.effects(charItem.index)
                 property real settle: 0      // accent -> foreground
@@ -123,58 +121,21 @@ Flickable {
                         Translate { x: charItem.fx[0] * 18; y: charItem.fx[1] * 18 }
                     ]
 
-                    MaterialShape {
+                    LetterShape {
                         id: shape
-                        anchors.centerIn: parent
-
-                        readonly property list<var> charShapes: [
-                            MaterialShape.Shape.Clover4Leaf,
-                            MaterialShape.Shape.Arrow,
-                            MaterialShape.Shape.Pill,
-                            MaterialShape.Shape.SoftBurst,
-                            MaterialShape.Shape.Diamond,
-                            MaterialShape.Shape.ClamShell,
-                            MaterialShape.Shape.Pentagon,
-                        ]
-                        shape: charShapes[charItem.index % charShapes.length]
-
+                        number: charItem.index
                         readonly property color base: Qt.tint(ScreenColors.accent, Qt.rgba(ScreenColors.fg.r, ScreenColors.fg.g, ScreenColors.fg.b, charItem.settle))
                         readonly property color withAccent: Qt.tint(base, Qt.rgba(ScreenColors.accent.r, ScreenColors.accent.g, ScreenColors.accent.b, charItem.fx[5]))
                         color: Qt.tint(withAccent, Qt.rgba(root.warnColor.r, root.warnColor.g, root.warnColor.b, charItem.fx[6]))
-                        implicitSize: 0
                         opacity: 0
-                        scale: 0.5
+                        scale: 0
 
                         Component.onCompleted: { appear.start(); settleAnim.start() }
 
                         ParallelAnimation {
                             id: appear
-                            NumberAnimation {
-                                target: shape
-                                property: "opacity"
-                                from: 0
-                                to: 1
-                                duration: 50
-                                easing.type: Easing.OutCubic
-                            }
-                            NumberAnimation {
-                                target: shape
-                                property: "scale"
-                                from: 0.5
-                                to: 1
-                                duration: 200
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-                            }
-                            NumberAnimation {
-                                target: shape
-                                property: "implicitSize"
-                                from: 0
-                                to: 18
-                                duration: 350
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-                            }
+                            NumberAnimation { target: shape; property: "opacity"; from: 0; to: 1; duration: 50; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: shape; property: "scale"; from: 0; to: 1; duration: 240; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial }
                         }
                     }
                 }

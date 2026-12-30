@@ -46,6 +46,10 @@ mkdir -p "$HOME/.cache"
 export MALLOC_CONF=narenas:2,tcache_max:4096,dirty_decay_ms:500,muzzy_decay_ms:0,background_thread:true,thp:never QML_DISABLE_DISK_CACHE=1
 export mesa_glthread=false GALLIUM_THREAD=0
 [[ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json __GLX_VENDOR_LIBRARY_NAME=mesa
+# Live pictures of the windows, when quickshell/plugin/build.sh has built the plugin for them
+if [[ -s "$HOME/.local/lib/umbra/Umbra/Windows/libumbrawindows.so" ]]; then
+  export UMBRA_WINDOWS=1 QML_IMPORT_PATH="$HOME/.local/lib/umbra${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+fi
 setsid bash -c 'ulimit -c unlimited
   qs -c umbra > "$1" 2>&1
   echo "$(date "+%F %T") qs exited with status $? (128+N = signal N)" >> "$HOME/.cache/quickshell-exit.log"' _ "$log" < /dev/null > /dev/null 2>&1 &

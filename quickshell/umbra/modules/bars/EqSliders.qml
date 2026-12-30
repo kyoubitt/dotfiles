@@ -23,7 +23,7 @@ Item {
     function set(i: int, v: real): void {
         const was = Math.round(Equaliser.bands[i] ?? 0); Equaliser.move(i, v)
         const now = Math.round(Equaliser.bands[i] ?? 0)
-        if (now !== was) Ilya.Sounds.tap(now === 0 ? "zero" : "eq-" + Math.max(0, Math.min(12, Math.round(up(now) * 12))))
+        if (now !== was) Ilya.Sounds.tap("step")
     }
     property real on: Equaliser.on ? 1 : 0
     Behavior on on { NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }

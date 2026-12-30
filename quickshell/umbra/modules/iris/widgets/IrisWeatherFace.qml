@@ -11,14 +11,14 @@ IrisWidgetFace {
     id: root
 
     readonly property bool ready: Weather.enabled && !String(Weather.data?.temp ?? "--").startsWith("--")
-    readonly property string glyph: Icons.getWeatherIcon(Weather.data?.wCode, Weather.isNightNow()) ?? "cloud"
+    readonly property string glyph: Weather.icon(Weather.data?.wCode, Weather.isNightNow())
     readonly property color sky: IrisStyle.skyLight(root.glyph)
     readonly property string city: root.widget.showLocation && Weather.showVisibleCity ? Weather.visibleCity : ""
-    readonly property string condition: IrisFaceData.capitalized(String(Weather.data?.description ?? ""))
+    readonly property string condition: String(Weather.kind(Weather.data?.wCode)?.name ?? "")
     readonly property string range: {
-        const high = root.degrees(Weather.data?.tempMax)
-        const low = root.degrees(Weather.data?.tempMin)
-        return high.length > 0 && low.length > 0 ? Translation.tr("H:%1  L:%2").arg(high).arg(low) : ""
+        const high = root.degrees(Weather.data?.high)
+        const low = root.degrees(Weather.data?.low)
+        return high.length > 0 && low.length > 0 ? Translation.tr("%1 to %2").arg(low).arg(high) : ""
     }
     readonly property var hours: Array.from(Weather.data?.hourly ?? []).slice(0, root.large ? 6 : 5)
     readonly property var days: Array.from(Weather.data?.forecast ?? []).slice(0, 5)
@@ -89,7 +89,7 @@ IrisWidgetFace {
                 id: hour
                 required property var modelData
                 required property int index
-                readonly property string glyph: Icons.getWeatherIcon(hour.modelData.code, hour.modelData.isNight) ?? "cloud"
+                readonly property string glyph: Weather.icon(hour.modelData.code, hour.modelData.isNight)
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 Layout.maximumWidth: Number.POSITIVE_INFINITY
@@ -97,7 +97,7 @@ IrisWidgetFace {
                 FaceText {
                     face: root
                     Layout.alignment: Qt.AlignHCenter
-                    text: hour.index === 0 ? Translation.tr("Now") : String(hour.modelData.label).slice(0, 5)
+                    text: hour.index === 0 ? Translation.tr("Now") : Qt.locale().toString(new Date(2000, 0, 1, hour.modelData.hour ?? 0), Qt.locale().timeFormat(Locale.ShortFormat).includes("AP") ? "h AP" : "HH")
                     color: hour.index === 0 ? root.ink : root.inkSecondary
                     size: 11.5
                     weight: hour.index === 0 ? Font.DemiBold : Font.Medium
@@ -199,7 +199,7 @@ IrisWidgetFace {
             RowLayout {
                 id: day
                 required property var modelData
-                readonly property string glyph: Icons.getWeatherIcon(day.modelData.code, false) ?? "cloud"
+                readonly property string glyph: Weather.icon(day.modelData.code, false)
                 readonly property real span: Math.max(1, root.weekHigh - root.weekLow)
                 Layout.fillWidth: true
                 Layout.fillHeight: true

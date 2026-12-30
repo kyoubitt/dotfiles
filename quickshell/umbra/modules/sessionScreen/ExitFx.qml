@@ -1,26 +1,29 @@
 import QtQuick
+import qs
 import qs.modules.bars
 
 // What the power menu plays once a button has fired and before its command goes out. Every button has its own way to go
-// (shaders/exit.frag): two doors for logging out, eyes falling shut and a moon for sleep, a hand of light sweeping round
+// (shaders/exit.frag): light closing to a line for logging out, eyes falling shut and a moon for sleep, a hand of light sweeping round
 // for a restart, an old screen going off for shutting down. All but sleep end with Umbra's ring, because the shutdown
 // screen (plymouth) and the login screen start with the same one in the same place, so the light never leaves the screen.
 // Everything is a function of one clock, `t` in milliseconds, so a frame is the same whether it is played or sought to.
 // fire() is the moment the command should go out, finished() the moment the window can go; between them the last frame is
-// held, in case the command is refused and the desktop has to come back. Lock never uses it.
+// held, in case the command is refused and the desktop has to come back. Lock never uses it. Before sleep everything goes out
+// first: the last picture is what the screen shows again on waking, so it has to be black.
 Item {
     id: root
 
     property string kind: "off"                                      // logout, sleep, restart, off
     property color tone: BarStyle.accent
-    readonly property string words: ({ logout: "See you soon", sleep: "Good night", restart: "Back in a second" })[kind] ?? "Goodbye"
+    readonly property string words: woke ? "Welcome back" : ({ sleep: "Bye for now", restart: "Be right back" })[kind] ?? "Bye"
     readonly property real ring: 96                                  // radius of the ring; plymouth/umbra uses the same
 
     readonly property real closeMs: ({ logout: 560, sleep: 720, restart: 640 })[kind] ?? 360
     readonly property real afterMs: ({ logout: 260, sleep: 520, restart: 260 })[kind] ?? 340
-    readonly property real fireAt: 900
-    property real holdMs: kind === "sleep" ? 1900 : kind === "logout" ? 2600 : 4500
-    readonly property real wakeMs: 320
+    readonly property real fireAt: kind === "sleep" ? 1950 : 900
+    property bool woke: false
+    property real holdMs: kind === "sleep" ? 2200 : kind === "logout" ? 2600 : 4500
+    readonly property real wakeMs: woke ? 1500 : 320
     readonly property real totalMs: fireAt + holdMs + wakeMs
 
     property real t: -1                                              // -1 while idle
@@ -42,11 +45,12 @@ Item {
     readonly property real moon: kind === "restart" ? after : kind !== "sleep" ? smooth(c01((t - closeMs - afterMs + 60) / 420)) : 0      // Umbra's ring
     readonly property real say: c01((t - closeMs - afterMs + 80) / 300)
     readonly property real wake: c01((t - fireAt - holdMs) / wakeMs)
+    readonly property real out: kind === "sleep" ? c01((t - 1560) / 300) : 0      // moon, stars and words, gone before the command
 
     function begin(kind: string, tone: color): void {
         clock.stop()
         root.kind = kind; root.tone = tone
-        root.sent = false; root.done = false
+        root.sent = false; root.done = false; root.woke = false
         clock.from = 0; clock.to = root.totalMs; clock.duration = root.totalMs
         root.t = 0
         clock.start()
@@ -58,19 +62,21 @@ Item {
         const at = root.fireAt + root.holdMs
         if (!root.running || root.t >= at) return
         clock.stop()
+        root.woke = true
         root.t = at
         clock.from = at; clock.to = root.totalMs; clock.duration = root.wakeMs
         clock.start()
     }
-    function complete(): void { if (root.done) return; root.done = true; root.finished() }
+    function complete(): void { if (root.done) return; root.done = true; if (!GlobalStates.screenLocked) GlobalStates.sleeping = false; root.finished() }
     onTChanged: {
-        if (!root.sent && root.t >= root.fireAt) { root.sent = true; root.fire() }
+        if (!root.sent && root.t >= root.fireAt) { root.sent = true; if (root.kind === "sleep") GlobalStates.sleeping = true; root.fire() }
         if (root.t >= root.totalMs) root.complete()
     }
 
     visible: running
     clip: true
-    opacity: 1 - wake
+    // awake again: the eyes open on the desktop
+    opacity: woke ? 1 : 1 - wake
     NumberAnimation { id: clock; target: root; property: "t"; easing.type: Easing.Linear }
     // If frames stop coming (the output is off) the window still has to go.
     Timer { interval: root.totalMs + 600; running: root.t >= 0 && !root.done; onTriggered: root.complete() }
@@ -86,8 +92,8 @@ Item {
     ShaderEffect {
         anchors.fill: parent; visible: root.running; blending: true
         readonly property real kind: Math.max(0, ["logout", "sleep", "restart", "off"].indexOf(root.kind))
-        readonly property real a: root.close
-        readonly property real b: root.after
+        readonly property real a: root.woke ? 1 - root.smooth(root.c01(root.wake * 1.7 - 0.7)) : root.close
+        readonly property real b: root.woke ? 0 : root.after * (1 - root.out)
         readonly property real time: root.t / 1000
         readonly property size size: Qt.size(width, height)
         readonly property color tone: root.tone
@@ -101,6 +107,6 @@ Item {
     }
     BarText {
         x: Math.round((root.width - width) / 2); y: Math.round(root.height / 2 + root.ring + 64 + 8 * (1 - root.say))
-        text: root.words; font.pixelSize: BarStyle.px(17); color: "#ffffff"; opacity: 0.85 * root.say
+        text: root.words; font.pixelSize: BarStyle.px(22); font.weight: Font.DemiBold; color: "#ffffff"; opacity: root.woke ? Math.min(1, root.wake * 5) * (1 - root.c01(root.wake * 4 - 3)) : 0.9 * root.say * (1 - root.out)
     }
 }

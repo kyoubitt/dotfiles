@@ -25,8 +25,9 @@ Singleton {
         if (n.length === 0) return
         const settings = {}
         for (const k of root.keys) { const v = Config.getNestedValue(k, undefined); if (v !== undefined) settings[k] = v }
-        const p = { name: n, wallpaper: Config.options?.background?.wallpaperPath ?? "", settings: settings }
-        root.list = root.list.filter(x => x.name !== n).concat([p])
+        const p = { name: n, wallpaper: Config.options?.background?.wallpaperPath ?? "", settings: settings, colours: [BarStyle.accent, BarStyle.surface, BarStyle.text].map(c => String(c)) }
+        const at = root.list.findIndex(x => x.name === n)
+        root.list = at < 0 ? root.list.concat([p]) : root.list.map((x, i) => i === at ? p : x)
         root.active = n
         root.save()
     }
@@ -38,6 +39,21 @@ Singleton {
         if (p.wallpaper) WallpaperState.apply(p.wallpaper, "", 0.5, 0.5)
         root.active = name
         root.save()
+    }
+    function rename(name: string, to: string): void {
+        const n = to.trim()
+        if (n === "" || n === name || root.list.some(x => x.name === n)) return
+        root.list = root.list.map(x => x.name === name ? Object.assign({}, x, { name: n }) : x)
+        if (root.active === name) root.active = n
+        root.save()
+    }
+    // a name to begin with: the wallpaper's own, or a number behind it when that one is taken
+    function suggest(): string {
+        const file = String(Config.options?.background?.wallpaperPath ?? "").split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim()
+        const base = file === "" ? "My look" : file.charAt(0).toUpperCase() + file.slice(1)
+        let n = base
+        for (let i = 2; root.list.some(x => x.name === n); i++) n = base + " " + i
+        return n
     }
     function remove(name: string): void {
         root.list = root.list.filter(x => x.name !== name)

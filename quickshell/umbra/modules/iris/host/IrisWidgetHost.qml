@@ -42,6 +42,8 @@ Item {
     property real regionBrightnessSpread: 0.1
 
     property real scaleFactor: 1
+    // the card is drawn larger or smaller than it is
+    readonly property bool magnified: { let p = root, k = 1; for (let i = 0; i < 5 && p; i++, p = p.parent) k *= p.scale; return Math.abs(k - 1) > 0.01 }
     property int widgetCardRadius: 23     // the shell's large corner (BarStyle.radiusLarge)
     property int cornerRadiusOverride: -1
     property int widgetTitleWeight: Font.DemiBold

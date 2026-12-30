@@ -52,8 +52,8 @@ void main() {
     float facing = dot(n, normalize(vec2(-0.45, -0.9)));
     float lit = facing > 0.0 ? 0.30 + 0.70 * facing * facing : 0.18 + 0.42 * facing * facing;
     float line = smoothstep(-2.0, -0.9, d);
-    // a pane has no outline, only a little light where its upper edge turns; `lined` brings the line back for a lens
-    float light = rim * (line * mix(0.16 * pow(max(facing, 0.0), 2.0), lit * 0.5, lined) + lens * 0.05 * max(facing, 0.0));
+    // a pane has no outline; `lined` draws a line of light for a lens
+    float light = min(rim, 1.6) * line * lit * 0.5 * lined + rim * (lens * 0.03 * max(facing, 0.0));
     // a faint sheen over the top of the pane
     light += rim * 0.035 * smoothstep(0.55, 0.0, p.y / size.y);
 

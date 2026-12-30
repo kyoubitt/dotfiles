@@ -39,6 +39,8 @@ libnotify                           messages from scripts
 ffmpeg                              video and sound
 imagemagick                         edits pictures
 libvips                             wallpaper previews
+libjpeg-turbo                       reads the wallpaper for its colours
+sqlite                              the most used apps in the launcher
 unzip                               zip files
 bc                                  sums in the colour scripts
 curl                                downloads, weather

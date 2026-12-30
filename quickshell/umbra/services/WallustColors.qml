@@ -31,18 +31,17 @@ Singleton {
         path: Qt.resolvedUrl(`${Directories.genericCache}/wallust/colors.json`)
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: {
-            try {
-                const data = JSON.parse(text())
-                const cols = root.colors.slice()
-                for (let i = 0; i < 16; i++) {
-                    const c = data.colors?.[`color${i}`]
-                    if (c) cols[i] = c
-                }
-                root.colors = cols
-            } catch (e) {}
-        }
+        onLoaded: if (Palettes.waiting === "") { try { root.apply(JSON.parse(text())) } catch (e) {} }
     }
+    function apply(data: var): void {
+        const cols = root.colors.slice()
+        for (let i = 0; i < 16; i++) {
+            const c = data.colors?.[`color${i}`]
+            if (c) cols[i] = c
+        }
+        root.colors = cols
+    }
+    Connections { target: Palettes; function onShown(palette: var): void { root.apply(palette) } function onDone(): void { colorsFile.reload() } }
 
     // wallust writes the file a moment after the wallpaper is applied, and a replaced file can slip past the file
     // watcher: read it again shortly after every wallpaper change so the colours never lag behind.

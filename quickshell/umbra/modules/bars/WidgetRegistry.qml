@@ -10,14 +10,14 @@ Singleton {
         { name: "media", cat: "Media", title: "Now playing", icon: "music_note", w: 380, h: 176 },
         { name: "clock", cat: "Clocks", title: "Clock", icon: "schedule", w: 176, h: 176 },
         { name: "cookieClock", cat: "Clocks", title: "Cookie clock", icon: "cookie", w: 200, h: 200 },
-        { name: "pixelClock", cat: "Clocks", title: "Pixel clock", icon: "view_comfy", w: 240, h: 120 },
+        { name: "pixelClock", cat: "Clocks", title: "Pixel clock", icon: "view_comfy", w: 320, h: 120 },
         { name: "stackedClock", cat: "Clocks", title: "Stacked clock", icon: "view_agenda", w: 200, h: 200 },
         { name: "weather", cat: "Info", title: "Weather", icon: "partly_cloudy_day", w: 176, h: 176 },
         { name: "wind", cat: "Info", title: "Wind", icon: "air", w: 176, h: 176 },
         { name: "rings", cat: "Info", title: "System rings", icon: "monitoring", w: 366, h: 176 },
         { name: "greeting", cat: "Fun", title: "Greeting", icon: "waving_hand", w: 380, h: 176 },
         { name: "calendar", cat: "Info", title: "Calendar", icon: "calendar_month", w: 360, h: 232 },
-        { name: "agenda", cat: "Info", title: "Agenda", icon: "event_note", w: 380, h: 232 },
+        { name: "agenda", cat: "Info", title: "Agenda", icon: "event_note", w: 380, h: 176 },
         { name: "lyrics", cat: "Media", title: "Lyrics", icon: "lyrics", w: 380, h: 226 },
         { name: "controls", cat: "Media", title: "Controls", icon: "tune", w: 380, h: 226 },
         { name: "date", cat: "Clocks", title: "Date", icon: "today", w: 176, h: 176 },
@@ -28,7 +28,7 @@ Singleton {
         { name: "todo", cat: "Tools", title: "To do", icon: "checklist", w: 300, h: 290 },
         { name: "notes", cat: "Tools", title: "Notes", icon: "edit_note", w: 300, h: 220 },
         { name: "timer", cat: "Tools", title: "Timer", icon: "timer", w: 380, h: 176 },
-        { name: "visualizer", cat: "Media", title: "Visualizer", icon: "equalizer", w: 360, h: 120 },
+        { name: "visualizer", cat: "Media", title: "Visualizer", icon: "equalizer", w: 336, h: 136 },
         { name: "shape", cat: "Fun", title: "Shape", icon: "interests", w: 200, h: 200 }
     ]
     // Where each card sits out of the box (the same values as the settings defaults): what Reset puts back.

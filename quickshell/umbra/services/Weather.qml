@@ -46,6 +46,44 @@ Singleton {
         tempFeelsLike: "--°C"
     })
 
+    // Every code the service can send: its name, its sign, and how much cloud, rain, snow, storm and fog the sky gets.
+    // One table for all of it, so the words, the sign and the sky always say the same.
+    readonly property var kinds: {
+        const t = {}, add = (codes, name, icon, cloud, rain, snow, storm, fog) => { for (const c of codes) t[c] = { name: name, icon: icon, cloud: cloud, rain: rain ?? 0, snow: snow ?? 0, storm: storm ?? 0, fog: fog ?? 0 } }
+        add([113], "Clear", "clear_day", 0)
+        add([116], "Partly cloudy", "partly_cloudy_day", 0.45)
+        add([119], "Cloudy", "cloud", 0.75)
+        add([122], "Overcast", "cloud", 1)
+        add([143, 248, 260], "Fog", "foggy", 0.3, 0, 0, 0, 1)
+        // somewhere around, but not here
+        add([176], "Rain nearby", "cloud", 0.75)
+        add([179], "Snow nearby", "cloud", 0.75)
+        add([182, 185], "Sleet nearby", "cloud", 0.75)
+        add([200], "Thunder nearby", "cloud", 0.9)
+        add([263, 266], "Drizzle", "rainy", 0.85, 0.3)
+        add([293, 296, 353], "Light rain", "rainy", 0.85, 0.4)
+        add([299, 302], "Rain", "rainy", 0.85, 0.7)
+        add([305, 308, 356, 359], "Heavy rain", "rainy", 0.95, 1)
+        add([281, 284, 311, 314, 317, 320, 362, 365], "Sleet", "weather_mix", 0.85, 0.5, 0.35)
+        add([350, 374, 377], "Hail", "weather_hail", 0.85, 0.6, 0.35)
+        add([323, 326, 368], "Light snow", "weather_snowy", 0.85, 0, 0.45)
+        add([227, 329, 332, 371], "Snow", "weather_snowy", 0.85, 0, 0.7)
+        add([230, 335, 338], "Heavy snow", "weather_snowy", 0.95, 0, 1)
+        add([386], "Thunderstorm", "thunderstorm", 0.9, 0.4, 0, 1)
+        add([389], "Thunderstorm", "thunderstorm", 0.95, 1, 0, 1)
+        add([392, 395], "Thunder and snow", "thunderstorm", 0.95, 0, 0.7, 1)
+        return t
+    }
+    function kind(code: var): var { return kinds[parseInt(code)] ?? kinds[119] }
+    function icon(code: var, night: bool): string {
+        const i = kind(code).icon
+        return !night ? i : i === "clear_day" ? "clear_night" : i === "partly_cloudy_day" ? "partly_cloudy_night" : i
+    }
+    // "Patchy rain" means: maybe, somewhere. Now it only counts when some has fallen here, later on when it is likely.
+    readonly property var maybe: ({ 176: 296, 263: 266, 293: 296, 299: 302, 305: 308, 182: 317, 185: 281, 179: 326, 200: 386 })
+    function nowCode(code: var, fallen: real): string { const c = parseInt(code); return String(maybe[c] ? (fallen > 0 ? maybe[c] : c < 210 ? c : 176) : c || 119) }
+    function laterCode(code: var, chance: real): string { const c = parseInt(code); return String(maybe[c] ? (chance >= 50 ? maybe[c] : 116) : c || 119) }
+
     function isNightNow(): bool {
         const h = new Date().getHours();
         return h < 6 || h >= 18;
@@ -63,7 +101,7 @@ Singleton {
         result.sunrise = astro?.sunrise ?? "--:--";
         result.sunset = astro?.sunset ?? "--:--";
         result.windDir = current.winddir16Point ?? "N";
-        result.wCode = current.weatherCode ?? "113";
+        result.wCode = root.nowCode(current.weatherCode, Number(current.precipMM ?? 0));
         result.city = root.location.name || "Unknown";
         const today = apiData.today;
         result.high = root.useUSCS ? (today ? root.degrees(today.maxtempF) : "--") + "°" : (today ? root.degrees(today.maxtempC) : "--") + "°";
@@ -92,7 +130,7 @@ Singleton {
         for (const d of days.slice(0, 3)) {
             for (const h of (d.hourly ?? [])) {
                 const hh = Math.floor(parseInt(h.time) / 100);
-                steps.push({ day: d.date, hour: hh, temp: root.degrees(root.useUSCS ? h.tempF : h.tempC), code: h.weatherCode, rain: parseInt(h.chanceofrain ?? 0),
+                steps.push({ day: d.date, hour: hh, temp: root.degrees(root.useUSCS ? h.tempF : h.tempC), code: root.laterCode(h.weatherCode, Math.max(h.chanceofrain ?? 0, h.chanceofsnow ?? 0, h.chanceofthunder ?? 0)), rain: parseInt(h.chanceofrain ?? 0),
                              humidity: parseInt(h.humidity ?? 0), wind: Math.round(root.useUSCS ? h.windspeedMiles ?? 0 : h.windspeedKmph ?? 0), feels: root.useUSCS ? h.FeelsLikeF : h.FeelsLikeC });
             }
         }
@@ -104,7 +142,7 @@ Singleton {
             date: d.date,
             high: root.degrees(root.useUSCS ? d.maxtempF : d.maxtempC),
             low: root.degrees(root.useUSCS ? d.mintempF : d.mintempC),
-            code: d.hourly?.[4]?.weatherCode ?? "113"
+            code: (h => root.laterCode(h?.weatherCode, Math.max(h?.chanceofrain ?? 0, h?.chanceofsnow ?? 0, h?.chanceofthunder ?? 0)))(d.hourly?.[4])
         }));
 
         root.lastUpdated = Date.now();
@@ -152,7 +190,7 @@ Singleton {
         if (!root.location.valid || fetcher.running) return;
         
         const city = encodeURIComponent(root.location.name.split(',')[0].trim());
-        const cmd = `curl -s --max-time 15 'wttr.in/${city}?format=j1' | jq '{current: .current_condition[0], astronomy: .weather[0].astronomy[0], today: .weather[0] | {maxtempC, mintempC, maxtempF, mintempF}, days: [.weather[] | {date, maxtempC, mintempC, maxtempF, mintempF, hourly: [.hourly[] | {time, tempC, tempF, weatherCode, chanceofrain, humidity, windspeedKmph, windspeedMiles, FeelsLikeC, FeelsLikeF}]}]}'`;
+        const cmd = `curl -s --max-time 15 'wttr.in/${city}?format=j1' | jq '{current: .current_condition[0], astronomy: .weather[0].astronomy[0], today: .weather[0] | {maxtempC, mintempC, maxtempF, mintempF}, days: [.weather[] | {date, maxtempC, mintempC, maxtempF, mintempF, hourly: [.hourly[] | {time, tempC, tempF, weatherCode, chanceofrain, chanceofsnow, chanceofthunder, humidity, windspeedKmph, windspeedMiles, FeelsLikeC, FeelsLikeF}]}]}'`;
         fetcher.command = ["/usr/bin/bash", "-c", cmd];
         fetcher.running = true;
     }

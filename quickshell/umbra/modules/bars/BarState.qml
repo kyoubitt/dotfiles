@@ -101,7 +101,6 @@ Singleton {
     // Asked of every full-screen overlay (wallpaper picker, switcher, ...) that holds the keyboard, by whatever
     // is about to take the screen over (the screenshot tool).
     signal closeOverlays()
-    signal overview()                       // Super+Esc: all workspaces as cards
     signal settingsPage(name: string)
     signal settingsRow(id: string)          // "p1g0r2": a row of Settings, as the search names it
     function closeAll(): void {

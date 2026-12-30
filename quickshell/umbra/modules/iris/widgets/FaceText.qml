@@ -9,6 +9,8 @@ StyledText {
     property int weight: Font.Medium
 
     color: face.ink
+    // letters drawn larger or smaller stay crisp this way; at their own size the other one is sharper
+    renderType: face.widget.magnified ? Text.CurveRendering : Text.NativeRendering
     font.family: face.fontMain
     font.pixelSize: face.px(size)
     font.weight: weight

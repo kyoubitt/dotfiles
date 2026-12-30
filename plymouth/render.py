@@ -2,7 +2,7 @@
 """Draws the pictures of the boot screen and of the boot menu: render.py [colour, e.g. ffa620] [folder] [wallpaper]
 Needs python-pillow, python-numpy and Google Sans Flex. umbra-boot calls it with your wallpaper and its colour.
 Everything is drawn for a screen 1080 high; umbra.script fits it to the real one. Light is kept as colour with
-transparency, so it can fade and lie over other light. sddm/umbra-login opens on the same pictures."""
+transparency, so it can fade and lie over other light."""
 import glob, os, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -138,8 +138,8 @@ def word(name, text, size=17, alpha=217, **axis):
     ImageDraw.Draw(im).text((4, 4), text, font=f, fill=(255, 255, 255, alpha))
     if name: store(im, name)
     return im
-word("title", "Umbra", 40, 240, Weight=500); word("off-in", "See you soon", 26, 235, Weight=500); word("again-in", "Back in a second", 26, 235, Weight=500)
-for name, text in {"off": "See you soon", "again": "Back in a second", "wait": "Still waiting on something. Press Esc to see what",
+word("title", "Umbra", 40, 240, Weight=500); word("off-in", "Bye", 26, 235, Weight=500); word("again-in", "Be right back", 26, 235, Weight=500)
+for name, text in {"off": "Bye", "again": "Be right back", "wait": "Still waiting on something. Press Esc to see what",
     "work": "Installing updates. Keep it plugged in"}.items(): word(name, text)
 pill = Image.new("RGBA", (300 * K, 48 * K)); g = ImageDraw.Draw(pill)
 g.rounded_rectangle((K, K, 299 * K, 47 * K), 23 * K, fill=(255, 255, 255, 24), outline=(*map(int, glow), 190), width=int(1.5 * K)); store(pill.resize((300, 48), Image.LANCZOS), "field")

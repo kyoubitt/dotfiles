@@ -1,6 +1,8 @@
 [SddmGreeterTheme]
 Name=umbra-login
-Description=Login screen for the Umbra shell
+Description=The login screen of serpantinum in the colours of your wallpaper
+Author=Darkkal44, changed for Umbra
+License=MIT
 Type=sddm-theme
 Version=1.0
 MainScript=Main.qml

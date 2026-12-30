@@ -26,16 +26,18 @@ SettingsRow {
     readonly property var saved: Config.getNestedValue(spec.path, spec.def)
     // an old name for a choice counts as the usual one
     readonly property var value: spec.t === "choice" && !(spec.opts ?? []).some(o => (typeof o === "object" ? o.v : o) === saved) ? spec.def : saved
-    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime"].includes(spec.t)
+    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "glasspreview", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
-    carded: !["overview", "changed"].includes(spec.t)
+    carded: !["overview", "changed", "glasspreview"].includes(spec.t)
     highlightId: view.highlightId
-    title: ["overview", "user", "fingerprint", "lookpreview", "changed", "browser", "screentime"].includes(spec.t) ? "" : spec.t === "wallpaper" ? pictureName(WallpaperState.current) : spec.label
+    title: ["overview", "user", "glasspreview", "fingerprint", "lookpreview", "changed", "browser", "screentime"].includes(spec.t) ? "" : spec.t === "wallpaper" ? pictureName(WallpaperState.current) : spec.label
     function pictureName(path: string): string { const n = path.replace(/.*\//, "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "); return n.charAt(0).toUpperCase() + n.slice(1) }
     icon: spec.t === "overview" || spec.t === "user" ? "" : (spec.icon ?? "")
     hint: spec.t === "overview" ? "" : (spec.hint ?? "")
-    stacked: block || !!spec.art || !!spec.wrap || (spec.t === "choice" && (spec.opts?.length ?? 0) > 5) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
+    stacked: block || !!spec.art || !!spec.wrap || (spec.t === "choice" && !roomy) || (spec.t === "actions" && (spec.hint?.length ?? 0) > 46)
+    // choices stand beside their label only while both have room
+    readonly property bool roomy: (spec.opts ?? []).reduce((w, o) => w + 26 + BarStyle.px(9) * String(typeof o === "object" ? o.l : o).length, 0) + Math.max(spec.hint ? 170 : 0, BarStyle.px(9.5) * String(spec.label ?? "").length) + 70 <= width
     clickable: spec.t === "toggle"
     onTapped: Config.setNestedValue(spec.path, !value)
     readonly property real inner: width - 32
@@ -54,7 +56,7 @@ SettingsRow {
     }
 
     Loader {
-        sourceComponent: ({ browser: browserC, looktiles: looksC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
+        sourceComponent: ({ browser: browserC, looktiles: looksC, glasspreview: glassC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
             overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC, dayslots: dayC, phone: phoneC, boot: bootC, screentime: timeC, forget: forgetC })[row.spec.t]
     }
@@ -80,6 +82,7 @@ SettingsRow {
         Timer { id: calm; interval: 4000; onTriggered: fb.sure = false }
         BarText { id: fbText; anchors.centerIn: parent; text: fb.sure ? "Press again to delete" : "Delete all"; color: fb.ink; font.weight: Font.DemiBold } } }
     Component { id: phoneC; PhoneSection { width: row.inner; watching: true } }
+    Component { id: glassC; Item { width: row.inner; height: glassIn.height; GlassPreview { id: glassIn; x: -16; width: row.width } } }
     Component { id: looksC; LookTiles { width: row.inner } }
     // every row that is not as it came; a click goes there
     Component { id: changedC; Column {
@@ -157,12 +160,19 @@ SettingsRow {
             spacing: 10
             Repeater {
                 model: row.spec.opts ?? []
-                delegate: ArtTile {
+                delegate: Item {
+                    id: slot
                     required property var modelData
+                    readonly property real fit: Math.min(1, (row.inner - 10 * (row.spec.opts.length - 1)) / (176 * row.spec.opts.length))
+                    width: 176 * fit; height: 138 * fit
+                ArtTile {
+                    readonly property var modelData: slot.modelData
+                    transformOrigin: Item.TopLeft; scale: slot.fit
                     art: row.spec.art; val: String(modelData)
                     label: row.spec.names?.[modelData] ?? String(modelData).charAt(0).toUpperCase() + String(modelData).slice(1)
                     selected: row.value === modelData
                     onTapped: Config.setNestedValue(row.spec.path, modelData)
+                }
                 }
             }
         }
@@ -195,7 +205,7 @@ SettingsRow {
                     required property var modelData
                     tone: "filled"
                     width: abText.implicitWidth + 30; height: 34; radius: BarStyle.radiusSmall
-                    onTapped: Quickshell.execDetached(ab.modelData.cmd)
+                    onTapped: { Quickshell.execDetached(ab.modelData.cmd); if (ab.modelData.cmd[0] === "eclipse-files") app.open = false }
                     BarText { id: abText; anchors.centerIn: parent; text: ab.modelData.text; font.pixelSize: BarStyle.px(14); font.weight: Font.Medium; color: ab.ink }
                 }
             }
@@ -290,65 +300,7 @@ SettingsRow {
         }
     }
 
-    // ---- saved set-ups
-    Component {
-        id: profilesC
-        Column {
-            id: profCol
-            width: row.inner; spacing: 6
-            Repeater {
-                model: Profiles.list
-                delegate: Rectangle {
-                    id: prof
-                    required property var modelData
-                    readonly property bool on: Profiles.active === modelData.name
-                    width: profCol.width; height: 46; radius: BarStyle.radiusSmall
-                    color: on ? BarStyle.accentContainer : BarStyle.card
-                    Image {
-                        x: 8; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32
-                        source: WallpaperState.thumbUrl(prof.modelData.wallpaper)
-                        fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 120
-                    }
-                    BarText { x: 72; anchors.verticalCenter: parent.verticalCenter; text: prof.modelData.name; font.weight: Font.DemiBold }
-                    Row {
-                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        spacing: 6
-                        BarButton {
-                            id: applyBtn
-                            tone: "filled"; width: 64; height: 30; radius: BarStyle.radiusSmall
-                            onTapped: Profiles.apply(prof.modelData.name)
-                            BarText { anchors.centerIn: parent; text: prof.on ? "Active" : "Apply"; font.pixelSize: BarStyle.px(14); color: applyBtn.ink }
-                        }
-                        BarButton {
-                            tone: "plain"; width: 30; height: 30; radius: BarStyle.radiusSmall
-                            onTapped: Profiles.remove(prof.modelData.name)
-                            BarIcon { anchors.centerIn: parent; name: "delete"; size: 17; color: BarStyle.subtext }
-                        }
-                    }
-                }
-            }
-            Row {
-                spacing: 8
-                Rectangle {
-                    width: 240; height: 34; radius: BarStyle.radiusSmall; color: profIn.activeFocus ? BarStyle.cardHigh : BarStyle.card
-                    TextInput {
-                        id: profIn
-                        x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
-                        color: BarStyle.text; font.pixelSize: BarStyle.fontSize; clip: true
-                        font.family: Appearance.font.family.expressive
-                        onAccepted: { Profiles.capture(text); text = "" }
-                    }
-                    BarText { x: 14; anchors.verticalCenter: parent.verticalCenter; visible: profIn.text.length === 0; text: "Name for the current set-up"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(14) }
-                }
-                BarButton {
-                    id: saveBtn
-                    tone: "filled"; width: 70; height: 34; radius: BarStyle.radiusSmall
-                    onTapped: { Profiles.capture(profIn.text); profIn.text = "" }
-                    BarText { anchors.centerIn: parent; text: "Save"; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold; color: saveBtn.ink }
-                }
-            }
-        }
-    }
+    Component { id: profilesC; ProfileCards { width: row.inner } }
 
     // ---- accent colours: the wallpaper's, then a few fixed ones
     Component {
@@ -585,7 +537,7 @@ SettingsRow {
                         tone: "tonal"; width: places.each; height: 92; radius: BarStyle.radiusMedium
                         onTapped: app.page = app.pages.indexOf(pg)
                         BarIcon { x: 16; y: 16; name: sq.pg?.icon ?? "settings"; size: 24; fill: 1; color: BarStyle.accent }
-                        BarText { x: 16; anchors { bottom: parent.bottom; bottomMargin: 14 } width: parent.width - 24; elide: Text.ElideRight; text: sq.modelData; font.weight: Font.DemiBold }
+                        BarText { x: 16; anchors { bottom: parent.bottom; bottomMargin: 14 } width: parent.width - 26; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10; elide: Text.ElideRight; text: sq.modelData; font.weight: Font.DemiBold }
                     }
                 }
             }

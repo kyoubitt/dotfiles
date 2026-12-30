@@ -238,6 +238,9 @@ Item {
             Row {
                 id: clockRow
                 anchors.centerIn: parent; spacing: 12
+                // the panel below says all of it, larger
+                opacity: !root.preview && !BarStyle.strip && GlobalStates.barPopup?.kind === "today" ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: BarStyle.motionFast } }
                 // focusing: a ring that empties
                 Canvas {
                     id: focusRing

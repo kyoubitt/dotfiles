@@ -12,7 +12,6 @@ import qs.modules.music as MusicModule
 import qs.modules.iris.dock as IrisDockModule
 import qs.modules.wallpaper as WallpaperModule
 import qs.modules.launcher as LauncherModule
-import qs.modules.overview
 import qs.modules.polkit
 import qs.modules.sessionScreen
 
@@ -96,7 +95,6 @@ ShellRoot {
     }
 
     // Super+Esc: all workspaces as cards (its window exists only while it is open)
-    LazyLoader { active: Config.ready; component: Overview {} }
 
     // Close confirmation dialog (always loaded, handles IPC)
     LazyLoader { active: Config.ready; component: CloseConfirm {} }

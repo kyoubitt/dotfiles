@@ -1,148 +1,225 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The fingerprint reader, on the lock screen and in Settings. Three looks: a liquid ring, a light in orbit, a scanner.
-// In the middle a print made of fine lines: a light wanders over it while it waits, a band sweeps it when a finger is read,
-// it fills on the right one and tears on a wrong one. The tries that are gone are marks under the ring.
+// The fingerprint reader, on the lock screen and in Settings: serpantinum's six looks with its sizes and times
+// (FingerprintIndicator by ilyamiro). A quiet print that breathes while it waits and fills on the right finger, a shake and
+// a red flash on a wrong one. Below it, if there is a `label`, that and a dot for each try.
 Item {
     id: root
-    property string look: "liquid"          // liquid, orbit, scan
+    property string look: "classic"         // classic, ring, scanner, pulse, orbit, liquid
     property string mood: "ready"           // ready, touch, miss, ok, off
-    property real level: 0                  // 0..1, how much of the ring is closed and of the print saved
-    property int misses: 0                  // marks under it, once there is one
+    property real level: 0                  // 0..1, how much of a finger is saved (Settings)
+    property int misses: 0
     property int allowed: 5
+    property string label: ""
     property bool moving: visible && BarStyle.motion !== "off"
-    property color ink: BarStyle.text
+    property color ink: BarStyle.subtext    // the print at rest, in the looks that fill it
+    width: 73; height: width
+
+    readonly property real mark: width / 1.7
+    readonly property bool shader: look === "orbit" || look === "liquid"
+    readonly property bool tinted: look === "ring" || look === "pulse" || shader
+    readonly property bool halted: mood === "off"
     readonly property bool lively: mood === "ready" || mood === "touch"
+    readonly property bool quick: mood === "touch"
     property color tone: mood === "miss" || mood === "off" ? BarStyle.danger : mood === "ok" ? BarStyle.success : BarStyle.accent
-    Behavior on tone { ColorAnimation { duration: BarStyle.ms(220) } }
+    Behavior on tone { ColorAnimation { duration: 250 } }
     property real fill: mood === "ok" ? 1 : level
-    Behavior on fill { NumberAnimation { duration: BarStyle.ms(300); easing.type: Easing.OutCubic } }
-    property real lively01: lively ? 1 : 0
-    Behavior on lively01 { NumberAnimation { duration: BarStyle.ms(250) } }
+    Behavior on fill { NumberAnimation { duration: root.mood === "ok" ? 300 : 360; easing.type: Easing.OutCubic } }
 
-    width: 120; height: width
-    property real clock: 0
-    NumberAnimation on clock { running: root.moving; loops: Animation.Infinite; from: 0; to: 3600; duration: 3600000 }
-    property real sweep: 0                  // the band on its way down
-    property real held: 0                   // what it lit, fading
-    property real pull: 0                   // the ring drawing in
-    property real good: 0
-    property real torn: 0
-    property real lit: mood === "off" ? 0.35 : 1
-    Behavior on lit { NumberAnimation { duration: BarStyle.ms(400) } }
-    property real tally: misses > 0 && mood !== "ok" ? 1 : 0
-    Behavior on tally { NumberAnimation { duration: BarStyle.ms(250) } }
-
-    function shake(): void { scan(); shaking.restart(); wobble.restart(); tear.restart() }
-    // a finger was read. On the lock screen the answer is there at the same moment, so this only accompanies it.
-    function scan(): void { if (BarStyle.motion !== "off") reading.restart() }
-    onMoodChanged: { filling.stop(); good = 0; if (mood === "miss") shake(); else if (mood === "ok") { scan(); filling.start(); sparks.restart(); pop.restart() } }
-    onLevelChanged: if (level > 0 && mood === "touch") scan()
-    ParallelAnimation {
-        id: reading
-        SequentialAnimation {
-            PropertyAction { target: root; property: "held"; value: 0 }
-            NumberAnimation { target: root; property: "sweep"; from: 0; to: 1; duration: root.mood === "ok" ? BarStyle.ms(200) : BarStyle.ms(340); easing.type: Easing.InOutSine }
-            PropertyAction { target: root; property: "held"; value: 0.85 }
-            NumberAnimation { target: root; property: "held"; to: 0; duration: BarStyle.ms(700); easing.type: Easing.OutCubic }
-        }
-        SequentialAnimation {
-            NumberAnimation { target: root; property: "pull"; to: 1; duration: BarStyle.ms(130); easing.type: Easing.OutCubic }
-            NumberAnimation { target: root; property: "pull"; to: 0; duration: BarStyle.ms(420); easing.type: Easing.OutBack; easing.overshoot: 2 }
-        }
-    }
-    NumberAnimation { id: filling; target: root; property: "good"; from: 0; to: 1; duration: BarStyle.ms(260); easing.type: Easing.OutCubic; onStopped: if (root.mood === "ok") root.good = 1 }
+    property real breath: 0.9
     SequentialAnimation {
-        id: tear
-        NumberAnimation { target: root; property: "torn"; to: 1; duration: BarStyle.ms(90); easing.type: Easing.OutCubic }
-        PauseAnimation { duration: BarStyle.ms(120) }
-        NumberAnimation { target: root; property: "torn"; to: 0; duration: BarStyle.ms(420); easing.type: Easing.InOutCubic }
+        running: root.moving && root.mood === "ready"; loops: Animation.Infinite
+        NumberAnimation { target: root; property: "breath"; to: 0.72; duration: 1100; easing.type: Easing.InOutSine }
+        NumberAnimation { target: root; property: "breath"; to: 0.9; duration: 1100; easing.type: Easing.InOutSine }
     }
 
-    property real nudge: 0
+    function shake(): void { shaking.restart(); flashing.restart(); burst.restart() }
+    onMoodChanged: { if (mood === "miss") shake(); else if (mood === "ok") { popping.restart(); locking.restart(); sparks.restart() } }
+    property real nudge: 0                  // in widths of the print
     SequentialAnimation {
         id: shaking
-        NumberAnimation { target: root; property: "nudge"; to: -0.07; duration: BarStyle.ms(55); easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "nudge"; to: 0.06; duration: BarStyle.ms(90); easing.type: Easing.InOutQuad }
-        NumberAnimation { target: root; property: "nudge"; to: -0.04; duration: BarStyle.ms(80); easing.type: Easing.InOutQuad }
-        NumberAnimation { target: root; property: "nudge"; to: 0.02; duration: BarStyle.ms(70); easing.type: Easing.InOutQuad }
-        NumberAnimation { target: root; property: "nudge"; to: 0; duration: BarStyle.ms(60); easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "nudge"; to: -0.14; duration: 55; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "nudge"; to: 0.12; duration: 90; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "nudge"; to: -0.08; duration: 80; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "nudge"; to: 0.04; duration: 70; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "nudge"; to: 0; duration: 60; easing.type: Easing.InQuad }
     }
-    property real burst: 0
-    NumberAnimation { id: wobble; target: root; property: "burst"; from: 0; to: 1; duration: BarStyle.ms(760); easing.type: Easing.OutCubic }
-    SequentialAnimation {
-        id: pop
-        NumberAnimation { target: core; property: "scale"; to: 1.14; duration: BarStyle.ms(150); easing.type: Easing.OutCubic }
-        NumberAnimation { target: core; property: "scale"; to: 1; duration: BarStyle.ms(250); easing.type: Easing.OutBack; easing.overshoot: 1.6 }
-    }
+    property real wobble: 0
+    NumberAnimation { id: burst; target: root; property: "wobble"; from: 0; to: 1; duration: 760; easing.type: Easing.OutCubic }
 
-    Item {
-        id: core
-        width: parent.width; height: width; x: root.nudge * width
+    component Disc: Rectangle { anchors.centerIn: parent; width: root.mark * 1.28; height: width; radius: width / 2; color: root.tone }
 
-        ShaderEffect {
-            anchors.fill: parent
-            visible: root.look !== "scan"
-            scale: 1 - 0.09 * root.pull
-            property vector2d itemSize: Qt.vector2d(width, height)
-            property color accentColor: root.tone
-            property vector4d params: Qt.vector4d(root.clock, root.fill, root.burst, root.look === "liquid" ? 1 : 0)
-            property vector4d cfg: Qt.vector4d(root.lively01, root.look === "liquid" ? 1 : 2.4, 0, 0)
-            fragmentShader: Qt.resolvedUrl("../lockScreen/shaders/reader.frag.qsb")
-        }
-
-        Item {
-            id: frame
-            visible: root.look === "scan"
-            anchors.centerIn: parent; width: parent.width * 0.78; height: width
-            Shape {
-                anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
-                readonly property real a: width * 0.24
-                readonly property real r: width * 0.13
-                component Corner: ShapePath { fillColor: "transparent"; strokeColor: root.tone; strokeWidth: Math.max(2, frame.width * 0.04); capStyle: ShapePath.RoundCap }
-                id: marks
-                Corner { startX: 0; startY: marks.a; PathLine { x: 0; y: marks.r } PathArc { x: marks.r; y: 0; radiusX: marks.r; radiusY: marks.r } PathLine { x: marks.a; y: 0 } }
-                Corner { startX: marks.width - marks.a; startY: 0; PathLine { x: marks.width - marks.r; y: 0 } PathArc { x: marks.width; y: marks.r; radiusX: marks.r; radiusY: marks.r } PathLine { x: marks.width; y: marks.a } }
-                Corner { startX: marks.width; startY: marks.height - marks.a; PathLine { x: marks.width; y: marks.height - marks.r } PathArc { x: marks.width - marks.r; y: marks.height; radiusX: marks.r; radiusY: marks.r } PathLine { x: marks.width - marks.a; y: marks.height } }
-                Corner { startX: marks.a; startY: marks.height; PathLine { x: marks.r; y: marks.height } PathArc { x: 0; y: marks.height - marks.r; radiusX: marks.r; radiusY: marks.r } PathLine { x: 0; y: marks.height - marks.a } }
+    // ---- classic: a soft disc, and one like it that grows and fades
+    Disc { visible: root.look === "classic"; opacity: root.halted ? 0.04 : 0.07 }
+    Disc {
+        id: ripple
+        visible: root.look === "classic"; opacity: 0
+        SequentialAnimation {
+            running: root.moving && root.lively && root.look === "classic"; loops: Animation.Infinite
+            onRunningChanged: if (!running) ripple.opacity = 0
+            ParallelAnimation {
+                NumberAnimation { target: ripple; property: "scale"; from: 1; to: 1.3; duration: root.quick ? 1100 : 2400; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ripple; property: "opacity"; from: 0.1; to: 0; duration: root.quick ? 1100 : 2400; easing.type: Easing.OutQuad }
             }
-            Rectangle {
-                property real at: 0.5
-                SequentialAnimation on at {
-                    running: root.moving && root.look === "scan" && root.lively; loops: Animation.Infinite
-                    NumberAnimation { to: 1; duration: 1500; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0; duration: 1500; easing.type: Easing.InOutSine }
+            PauseAnimation { duration: root.quick ? 200 : 700 }
+        }
+    }
+    Disc {
+        id: flash
+        color: BarStyle.danger; opacity: 0; visible: root.look !== "scanner"
+        SequentialAnimation {
+            id: flashing
+            NumberAnimation { target: flash; property: "opacity"; to: 0.3; duration: 90; easing.type: Easing.OutQuad }
+            NumberAnimation { target: flash; property: "opacity"; to: 0; duration: 520; easing.type: Easing.OutCubic }
+        }
+    }
+
+    // ---- ring: closes as far as it is filled; a quarter runs round it while it waits
+    component Arc: Shape {
+        id: arc
+        property real sweep: 360
+        property real strong: 1
+        anchors.centerIn: parent; width: root.mark * 1.5; height: width; visible: root.look === "ring"; preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: "transparent"; strokeColor: Qt.alpha(root.tone, arc.strong); strokeWidth: root.mark * 0.07; capStyle: ShapePath.RoundCap
+            PathAngleArc { centerX: arc.width / 2; centerY: centerX; radiusX: (arc.width - root.mark * 0.07) / 2; radiusY: radiusX; startAngle: -90; sweepAngle: arc.sweep }
+        }
+    }
+    Arc { strong: 0.2 }
+    Arc { sweep: 360 * Math.min(1, root.fill); opacity: root.fill > 0.005 ? 1 : 0 }
+    Arc {
+        sweep: 90; opacity: root.lively && root.fill < 0.05 ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        RotationAnimation on rotation { running: root.moving && root.look === "ring" && root.lively; loops: Animation.Infinite; from: 0; to: 360; duration: root.quick ? 900 : 2600 }
+    }
+
+    // ---- pulse: three rings, one after the other
+    Repeater {
+        model: root.look === "pulse" ? 3 : 0
+        Rectangle {
+            id: wave
+            required property int index
+            readonly property int apart: root.quick ? 260 : 700
+            anchors.centerIn: parent; width: root.mark * 1.1; height: width; radius: width / 2; color: "transparent"; opacity: 0
+            border.width: Math.max(1, root.mark * 0.035); border.color: root.tone
+            SequentialAnimation {
+                running: root.moving && root.lively; loops: Animation.Infinite
+                onRunningChanged: if (!running) wave.opacity = 0
+                PauseAnimation { duration: wave.index * wave.apart }
+                ParallelAnimation {
+                    NumberAnimation { target: wave; property: "scale"; from: 1; to: 1.5; duration: root.quick ? 800 : 2100; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: wave; property: "opacity"; from: 0.55; to: 0; duration: root.quick ? 800 : 2100; easing.type: Easing.OutQuad }
                 }
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width * 0.8; height: Math.max(2, parent.width * 0.03); radius: height / 2
-                y: parent.height * 0.1 + at * (parent.height * 0.8 - height)
-                color: root.tone; opacity: root.lively01 * 0.9
+                PauseAnimation { duration: (2 - wave.index) * wave.apart }
             }
         }
     }
 
-    // the print and, once there was a wrong one, the tries: outside the core, so a shake tears it without moving the marks
+    // ---- orbit and liquid
+    property real clock: 0
+    NumberAnimation on clock { running: root.moving && root.shader; loops: Animation.Infinite; from: 0; to: 3600; duration: 3600000 }
+    property real spin: lively ? 1 : 0
+    Behavior on spin { NumberAnimation { duration: 250 } }
     ShaderEffect {
-        anchors.fill: parent
-        property vector2d itemSize: Qt.vector2d(width, height)
-        property color ink: root.ink
-        property color tone: root.tone
-        property color bad: BarStyle.danger
-        property vector4d a: Qt.vector4d(root.clock, root.sweep, root.good, root.torn)
-        property vector4d b: Qt.vector4d(root.mood === "ok" ? 0 : root.level, root.lit, root.look === "scan" ? 0.30 : 0.235, root.lively01)
-        property vector4d c: Qt.vector4d(root.misses, root.allowed, root.tally, root.held)
-        fragmentShader: Qt.resolvedUrl("shaders/print.frag.qsb")
-    }
-
-    ShaderEffect {
-        anchors.centerIn: parent; width: root.width * 2; height: width
-        visible: t > 0 && t < 1
-        property real t: 0
+        anchors.fill: parent; visible: root.shader
+        readonly property bool wet: root.look === "liquid"
         property vector2d itemSize: Qt.vector2d(width, height)
         property color accentColor: root.tone
+        property vector4d params: Qt.vector4d(root.clock, root.fill, root.wobble, wet ? 1 : 0)
+        property vector4d cfg: Qt.vector4d(root.spin, root.quick ? (wet ? 2 : 5) : (wet ? 1 : 2.4), 0, 0)
+        fragmentShader: Qt.resolvedUrl("../lockScreen/shaders/reader.frag.qsb")
+    }
+
+    // ---- scanner: four corners and a line going up and down
+    Item {
+        id: frame
+        visible: root.look === "scanner"
+        anchors.centerIn: parent; anchors.horizontalCenterOffset: root.nudge * root.mark; width: root.mark * 1.45; height: width
+        SequentialAnimation {
+            id: locking
+            NumberAnimation { target: frame; property: "scale"; to: 1.18; duration: 120; easing.type: Easing.OutQuad }
+            NumberAnimation { target: frame; property: "scale"; to: 1; duration: 250; easing.type: Easing.OutBack; easing.overshoot: 2 }
+        }
+        Repeater {
+            model: 4
+            Shape {
+                id: corner
+                required property int index
+                readonly property real o: root.mark * 0.03
+                readonly property real a: width * 0.24
+                anchors.fill: parent; rotation: index * 90; preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "transparent"; strokeColor: root.tone; strokeWidth: root.mark * 0.06; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                    startX: corner.o; startY: corner.o + corner.a
+                    PathLine { x: corner.o; y: corner.o }
+                    PathLine { x: corner.o + corner.a; y: corner.o }
+                }
+            }
+        }
+        Rectangle {
+            property real at: 0
+            SequentialAnimation on at {
+                running: root.moving && root.look === "scanner" && root.lively; loops: Animation.Infinite
+                NumberAnimation { to: 1; duration: root.quick ? 500 : 1300; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 0; duration: root.quick ? 500 : 1300; easing.type: Easing.InOutSine }
+            }
+            x: (parent.width - width) / 2; y: parent.height * 0.12 + at * (parent.height * 0.76 - height)
+            width: parent.width * 0.78; height: Math.max(2, root.mark * 0.045); radius: height / 2; color: root.tone
+            opacity: root.lively ? 0.9 : 0
+            Behavior on opacity { NumberAnimation { duration: 250 } }
+        }
+    }
+
+    // ---- the print
+    Item {
+        id: glyph
+        anchors.centerIn: parent; anchors.horizontalCenterOffset: root.nudge * root.mark; width: root.mark; height: width
+        SequentialAnimation {
+            id: popping
+            NumberAnimation { target: glyph; property: "scale"; to: 1.14; duration: 170; easing.type: Easing.OutCubic }
+            NumberAnimation { target: glyph; property: "scale"; to: 1; duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+        }
+        BarIcon { anchors.centerIn: parent; name: "fingerprint"; size: Math.round(root.mark * 0.94); color: root.tinted ? root.tone : root.ink; opacity: root.halted ? 0.45 : root.mood === "ready" ? root.breath : 0.85 }
+        Item {
+            id: risen
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: root.tinted ? 0 : parent.height * root.fill; clip: true; visible: height > 0
+            BarIcon { x: (glyph.width - width) / 2; y: (glyph.height - height) / 2 - risen.y; name: "fingerprint"; size: Math.round(root.mark * 0.94); color: root.tone }
+        }
+    }
+
+    ShaderEffect {
+        anchors.centerIn: parent; width: root.width * 2; height: width; visible: t > 0 && t < 1
+        property real t: 0
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property color accentColor: BarStyle.success
         property vector4d params: Qt.vector4d(t, 2, 0, 0)
         fragmentShader: Qt.resolvedUrl("shaders/burst.frag.qsb")
-        NumberAnimation on t { id: sparks; running: false; from: 0; to: 1; duration: BarStyle.ms(520) }
+        NumberAnimation on t { id: sparks; running: false; from: 0; to: 1; duration: 500 }
+    }
+
+    // ---- what it says
+    onLabelChanged: { words.text = label; if (label !== "") swap.restart() }
+    NumberAnimation { id: swap; target: words; property: "opacity"; from: 0; to: 1; duration: 250; easing.type: Easing.OutCubic }
+    BarText {
+        id: words
+        visible: root.label !== ""
+        anchors { top: parent.bottom; topMargin: root.mark * 0.04; horizontalCenter: parent.horizontalCenter }
+        font.pixelSize: 12; font.weight: Font.Medium; color: root.mood === "ready" ? BarStyle.subtext : root.tone
+    }
+    Row {
+        visible: root.label !== ""; opacity: root.misses > 0 && root.mood !== "ok" ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        anchors { top: words.bottom; topMargin: root.mark * 0.1; horizontalCenter: parent.horizontalCenter } spacing: root.mark * 0.08
+        Repeater {
+            model: root.allowed
+            Rectangle {
+                required property int index
+                readonly property bool gone: index < root.misses
+                width: root.mark * 0.1; height: width; radius: width / 2; color: gone ? BarStyle.danger : BarStyle.subtext; opacity: gone ? 1 : 0.45; scale: gone ? 1 : 0.8
+                Behavior on color { ColorAnimation { duration: 250 } }
+                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            }
+        }
     }
 }

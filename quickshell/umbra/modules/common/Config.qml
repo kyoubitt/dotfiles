@@ -266,7 +266,7 @@ Singleton {
                     property string font: ""               // empty: the terminal's
                 }
                 property JsonObject extras: JsonObject {   // Settings > Extras: each off costs nothing
-                    property JsonObject tabs: JsonObject { property string look: "flip" }       // Alt+Tab: flip, slices, list or none
+                    property JsonObject tabs: JsonObject { property string look: "flip" }      // Alt+Tab: flip, row, list or none
                     property JsonObject focus: JsonObject {
                         property bool show: true
                         property int minutes: 25
@@ -301,10 +301,9 @@ Singleton {
                     property bool swap: false
                 }
                 property JsonObject lock: JsonObject {
-                    property string clock: "glass"         // glass, plain
                     // how the desktop gives way: one of these by chance, none for no effect
                     property list<string> effects: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"]
-                    property string reader: "liquid"       // liquid, orbit, scan
+                    property string finger: "classic"      // the reader: classic, ring, scanner, pulse, orbit, liquid
                     property bool music: true
                     property bool weather: true
                     property bool system: true             // processor, memory, heat, disk
@@ -328,7 +327,7 @@ Singleton {
                     property real soundLevel: 1            // how loud each is in the video
                     property real micLevel: 1
                     property string micName: ""            // empty: the one in use
-                    property bool pillHide: false          // no buttons on the screen while all of it is recorded
+                    property bool pill: false              // buttons on the screen while it is recorded; the bar has them anyway
                     property string pillEdge: "top"        // where they were left
                     property real pillAt: 0.27
                     property bool countdown: true
@@ -662,7 +661,7 @@ Singleton {
             }
 
             property JsonObject gameMode: JsonObject {
-                property bool auto: true               // starts with a full screen game
+                property bool auto: true               // starts with a game
                 property list<string> apps: []         // also count as a game: part of the app's name
                 property bool quiet: true
                 property bool disableAnimations: true

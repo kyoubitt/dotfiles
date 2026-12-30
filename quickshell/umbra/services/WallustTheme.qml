@@ -84,8 +84,9 @@ Singleton {
         path: `${Quickshell.env("HOME")}/.cache/wallust/colors.json`
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.applyColors(JSON.parse(fv.text()))
+        onLoaded: if (Palettes.waiting === "") root.applyColors(JSON.parse(fv.text()))
     }
+    Connections { target: Palettes; function onShown(palette: var): void { root.applyColors(palette) } function onDone(): void { fv.reload() } }
 
     // wallust writes the file a moment after the wallpaper is applied, and a replaced file can slip past the file
     // watcher: read it again shortly after every wallpaper change so the colours never lag behind.

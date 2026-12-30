@@ -248,7 +248,7 @@ Singleton {
     }
     // What an app is called, in words: never "org.something.app"
     function windowName(appId, title): string {
-        if (root.isShell(appId)) return title === "Orbit" ? "Orbit" : title === "umbra-settings" ? "Settings" : title || "Umbra"
+        if (root.isShell(appId)) return title === "Orbit" ? "Orbit" : title || "Umbra"
         const id = String(appId ?? ""), own = root.lookupDesktopEntry(id)?.name
         if (own) return own
         const last = id.split(".").pop().replace(/[-_]+/g, " ").trim()

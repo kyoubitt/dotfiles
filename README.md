@@ -8,7 +8,7 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 | --- | --- |
 | ![Weather around the clock](docs/today.jpg) | ![Music and equaliser](docs/music.jpg) |
 | ![Left panel](docs/left.jpg) | ![Launcher](docs/launcher.jpg) |
-| ![Every workspace as a card](docs/overview.jpg) | ![Alt+Tab](docs/tabs.jpg) |
+| ![All workspaces](docs/overview.jpg) | ![Alt+Tab](docs/tabs.jpg) |
 | ![Settings](docs/settings.jpg) | ![Eclipse, the file manager](docs/files.jpg) |
 | ![Power menu](docs/power.jpg) | ![Boot menu, boot screen and login](docs/boot.jpg) |
 
@@ -20,13 +20,13 @@ My Arch setup: [niri](https://github.com/YaLTeR/niri) with **Umbra**, a [Quicksh
 - **Glass** in three looks: Clear, Frosted and Dark. The colours come from the wallpaper, in the shell, the terminal and the apps.
 - **Bar and dock**: tabs that grow into panels. Weather hour by hour in a ring around the clock, Wi-Fi, Bluetooth, volume, battery, clipboard, and music with a ten-band equaliser.
 - **Side panels** with quick buttons, computer rings, wallpapers, screenshots, tasks, messages and a timer. Move, fold and hide each part.
-- **Workspaces and windows**: `Mod+Escape` shows every workspace as a card, with windows you can drag between them and a search. Alt+Tab shows the window you are going to large in the middle.
+- **Workspaces and windows**: `Mod+Escape` or `Mod+Tab` opens niri's own overview. Alt+Tab turns the open windows round a circle, with their pictures; a row and a list are there too, in Settings > Extras.
 - **Launcher** for apps, files, settings, sums and emoji.
 - **Lock screen and power menu**: weather, messages, music and computer on one glass panel, seven ways for the desktop to go away, password or finger. The power menu wants a short hold.
 - **Screenshots and recording**: drag, let go, done: saved and copied. Pens for pictures, copy the text in them, QR codes, pick a colour; countdown, sound, pause, cutting and GIFs for videos.
 - **Eclipse**: a file manager of its own, in [its own repo](https://github.com/kyoubitt/eclipse-files). It works without Umbra too.
 - **Extras**, each with its own switch: Focus (messages wait, the clock counts down), game mode (starts with a full screen game: no blur, no animations, messages wait), screen time per app, another wallpaper for morning, day, evening and night, and your phone through KDE Connect.
-- **Boot to login**: boot menu (Limine), boot and shutdown screen (Plymouth) and login screen (SDDM) as one eclipse over your wallpaper.
+- **Boot to login**: boot menu (Limine) and boot and shutdown screen (Plymouth) as one eclipse over your wallpaper, then the login screen of serpantinum (SDDM) in your wallpaper's colours, light or dark.
 - **Touch**: swipe panels in from the edges, hold for the right-click menu.
 - **Orbit**, a Spotify client in QML.
 
@@ -71,7 +71,7 @@ It checks every new boot image before trusting it, puts the old files back when 
 | `Mod+V` | clipboard history |
 | `Mod+W` | wallpapers |
 | `Mod+Escape` | all workspaces |
-| `Alt+Tab` | windows |
+| `Alt+Tab` | turn through the windows |
 | `Mod+E` | files |
 | `Mod+B` | browser |
 | `Print` | screenshot or recording |
@@ -97,6 +97,7 @@ Settings live in `~/.config/umbra-shell/config.json` and in the Settings window.
 
 | Folder | |
 | --- | --- |
+| `quickshell/plugin/` | the parts in C++: window pictures, Alt+Tab, keys, colours, most used apps (`umbra rebuild` builds them) |
 | `quickshell/umbra/` | the shell: `modules/bars` (bar, popups, settings), `modules/lockScreen`, `services` |
 | `umbra-shell/config.json` | the default settings |
 | `niri/` | window manager: keys, window rules, start-up |
@@ -106,6 +107,7 @@ Settings live in `~/.config/umbra-shell/config.json` and in the Settings window.
 | `sddm/umbra-login/` | the login screen |
 | `scripts/umbra` | the `umbra` command |
 | `tests/check.sh` | checks scripts, QML, JSON and the niri config; GitHub runs it on every push |
+| `tests/colours.py`, `tests/apps.py` | check that the C++ parts give the same results as the Python ones |
 
 ## Credits and licences
 
@@ -114,8 +116,10 @@ This repo is MIT ([LICENSE](LICENSE)), except for the parts that came from other
 | Part | From | Licence |
 | --- | --- | --- |
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
-| `quickshell/umbra/modules/lockScreen/` (layout and timing), `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | AGPL-3.0 |
-| `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
+| `quickshell/umbra/modules/lockScreen/` (layout, sizes and timing), `modules/bars/FingerReader.qml`, `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag`, the sounds in `modules/bars/ilya/assets/sounds/` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | AGPL-3.0 |
+| `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
+| `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
+| `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording) the shapes of the password (`LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
 | `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |
 | `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |
 

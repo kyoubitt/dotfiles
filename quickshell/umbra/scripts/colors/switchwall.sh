@@ -11,6 +11,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/umbra-shell/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
+REMEMBERED="$XDG_CACHE_HOME/umbra/palettes"
+
+# One at a time. Every call leaves its number; whoever waited and is no longer the last one has nothing to do, unless it
+# brings another picture. -o: what is started from here doesn't hold the lock.
+if [[ -z "$UMBRA_COLOURS_TURN" ]]; then
+    turn="${XDG_RUNTIME_DIR:-/tmp}/umbra-colours-turn"
+    export UMBRA_COLOURS_TURN="$$ $([[ " $* " == *" --noswitch "* ]] && echo colours || echo picture)"
+    echo "$UMBRA_COLOURS_TURN" > "$turn"
+    exec flock -o "$turn.lock" bash "$0" "$@"
+fi
+last="$(cat "${XDG_RUNTIME_DIR:-/tmp}/umbra-colours-turn" 2> /dev/null)"
+if [[ -n "$last" && "$last" != "$UMBRA_COLOURS_TURN" && ("$UMBRA_COLOURS_TURN" == *colours || "$last" == *picture) ]]; then exit 0; fi
+
+# the quick one (quickshell/plugin/colours), or the same in Python
+palette() {
+    local quick="$HOME/.local/lib/umbra/umbra-colours"
+    if [[ -x "$quick" ]]; then "$quick" "$@"; else python3 "$SCRIPT_DIR/palette.py" "$@"; fi
+}
 
 handle_kde_material_you_colors() {
     # Check if Qt app theming is enabled in config
@@ -264,9 +282,15 @@ switch() {
             exit 0
         fi
 
-        kill_existing_mpvpaper
+        [[ -n "$noswitch_flag" ]] || kill_existing_mpvpaper
 
-        if is_video "$imgpath"; then
+        if [[ -n "$noswitch_flag" ]]; then
+            # only other colours: the wallpaper stays as it is
+            thumbnail=""
+            is_video "$imgpath" && thumbnail="$(jq -r '.background.thumbnailPath // ""' "$SHELL_CONFIG_FILE" 2> /dev/null)"
+            matugen_args=(image "${thumbnail:-$imgpath}" --prefer "$prefer")
+            generate_colors_material_args=(--path "${thumbnail:-$imgpath}")
+        elif is_video "$imgpath"; then
             mkdir -p "$THUMBNAIL_DIR"
 
             missing_deps=()
@@ -332,7 +356,7 @@ switch() {
     [[ "$pick" =~ ^#?[A-Fa-f0-9]{6}$ ]] || pick=""
     [[ -z "$pick" && "$color_flag" == "1" ]] && pick="$color"
     if command -v wallust >/dev/null 2>&1 && [[ -f "$picture" ]]; then
-        accent="$(python3 "$SCRIPT_DIR/palette.py" make --image "$picture" ${theme_file:+--theme "$theme_file"} ${pick:+--accent "$pick"})"
+        accent="$(palette make --image "$picture" ${theme_file:+--theme "$theme_file"} ${pick:+--accent "$pick"})"
     fi
     if [[ "$accent" =~ ^#[A-Fa-f0-9]{6}$ ]]; then
         matugen_args=(color hex "$accent")
@@ -401,7 +425,17 @@ switch() {
     fi
 
     wait "${bg_pids[@]}"
-    [[ -n "$accent" ]] && python3 "$SCRIPT_DIR/palette.py" fill
+    if [[ -n "$accent" ]]; then
+        palette fill
+        # kept for the next time: the shell shows these at once and the rest follows (services/Palettes.qml)
+        local key="$(basename "${theme_file%.json}")"
+        [[ -n "$key" ]] || key="$(printf '%s' "$imgpath" | md5sum | cut -d' ' -f1)"
+        key+="${pick:+-${pick#\#}}"
+        mkdir -p "$REMEMBERED"
+        cp "$XDG_CACHE_HOME/wallust/colors.json" "$REMEMBERED/$key.json"
+        cp "$STATE_DIR/user/generated/colors.json" "$REMEMBERED/$key.m3.json"
+        echo "$key" > "$REMEMBERED/now"
+    fi
 
     # Discord reads what matugen just wrote; it reloads by itself
     enable_vesktop=$(jq -r '.appearance.wallpaperTheming.enableVesktop // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")
@@ -409,7 +443,8 @@ switch() {
 
     # window border, fastfetch's eclipse, Thunar and the login screen
     (
-        "$HOME/.config/niri/scripts/sync-colors.sh"
+        if [[ -x "$HOME/.local/lib/umbra/umbra-colours" ]]; then palette border "$HOME/.config/niri/config.kdl" && niri msg action load-config-file > /dev/null 2>&1
+        else "$HOME/.config/niri/scripts/sync-colors.sh"; fi
         [[ ! -f "$HOME/.config/fastfetch/logo.py" ]] || python3 "$HOME/.config/fastfetch/logo.py" 2>/dev/null
         [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
         if [[ -f "$HOME/.config/scripts/theme-sync.sh" && -f "$picture" ]]; then
@@ -531,6 +566,12 @@ main() {
     if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
         cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
         imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')"
+    fi
+
+    # with a theme or an accent of your own it is always the same kind
+    if [[ "$type_flag" == "auto" ]]; then
+        local own="${theme_flag:-$(jq -r '.bars.theme // "wallpaper"' "$SHELL_CONFIG_FILE" 2> /dev/null)}"
+        [[ "$own" != "wallpaper" || -n "$(jq -r '.colours.accent // ""' "$SHELL_CONFIG_FILE" 2> /dev/null)" ]] && type_flag="scheme-tonal-spot"
     fi
 
     # If type_flag is 'auto', detect scheme type from image (after imgpath is set)

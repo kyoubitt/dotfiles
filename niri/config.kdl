@@ -118,7 +118,8 @@ binds {
     Mod+End { focus-column-last; }
 
     // Workspace Management
-    Mod+Escape hotkey-overlay-title="All workspaces" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/switcher-key.sh overview"; }
+    Mod+Escape hotkey-overlay-title="All workspaces" repeat=false { toggle-overview; }
+    Mod+Tab hotkey-overlay-title=null repeat=false { toggle-overview; }
     Mod+WheelScrollDown cooldown-ms=100 { focus-workspace-down; }
     Mod+WheelScrollUp cooldown-ms=100 { focus-workspace-up; }
     Mod+Shift+WheelScrollDown cooldown-ms=100 { move-column-to-workspace-down; }
@@ -147,8 +148,8 @@ binds {
     Mod+Shift+7 { move-column-to-workspace 7; }
     Mod+Shift+8 { move-column-to-workspace 8; }
     Mod+Shift+9 { move-column-to-workspace 9; }
-    Alt+Tab hotkey-overlay-title="Window Switcher" { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/switcher-key.sh next"; }
-    Alt+Shift+Tab hotkey-overlay-title="Window Switcher (back)" { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/switcher-key.sh prev"; }
+    Alt+Tab hotkey-overlay-title="Window Switcher" { spawn "~/.local/lib/umbra/umbra-key" "switcher" "next"; }
+    Alt+Shift+Tab hotkey-overlay-title="Window Switcher (back)" { spawn "~/.local/lib/umbra/umbra-key" "switcher" "prev"; }
 
     // Layout Controls
     Mod+C { center-column; }
@@ -169,12 +170,12 @@ binds {
     Mod+Shift+M hotkey-overlay-title="Orbit (music)" { spawn-sh "~/.config/scripts/umbra ipc music launch"; }
 
     // Utils
-    Mod+S hotkey-overlay-title="Screenshot" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh region"; }
-    Print hotkey-overlay-title="Screenshot" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh region"; }
-    Shift+Print hotkey-overlay-title="Screenshot: whole screen" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh screen"; }
-    Alt+Print hotkey-overlay-title="Screenshot: a window" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh window"; }
+    Mod+S hotkey-overlay-title="Screenshot" repeat=false { spawn "~/.local/lib/umbra/umbra-key" "screenshot" "region"; }
+    Print hotkey-overlay-title="Screenshot" repeat=false { spawn "~/.local/lib/umbra/umbra-key" "screenshot" "region"; }
+    Shift+Print hotkey-overlay-title="Screenshot: whole screen" repeat=false { spawn "~/.local/lib/umbra/umbra-key" "screenshot" "screen"; }
+    Alt+Print hotkey-overlay-title="Screenshot: a window" repeat=false { spawn "~/.local/lib/umbra/umbra-key" "screenshot" "window"; }
     Mod+Alt+S hotkey-overlay-title="Screenshot (niri)" { screenshot; }
-    Mod+Shift+S hotkey-overlay-title="Draw on the last screenshot" repeat=false { spawn "sh" "-c" "$HOME/.config/quickshell/umbra/scripts/screenshot-key.sh last"; }
+    Mod+Shift+S hotkey-overlay-title="Draw on the last screenshot" repeat=false { spawn "~/.local/lib/umbra/umbra-key" "screenshot" "last"; }
     Mod+Ctrl+S { screenshot-window write-to-disk=true; }
     Mod+P hotkey-overlay-title="Pick Color" { spawn-sh "hyprpicker -a -n"; }
 }
@@ -190,10 +191,9 @@ layout {
         proportion 0.66667
 }
 
+    // no line round windows: the one you are in is solid, the others are a little see-through
     focus-ring {
-        width 2
-        active-color "#FFB466bb"
-        inactive-color "#00000000"
+        off
     }
 
 
@@ -341,33 +341,25 @@ window-rule {
     open-floating true
 }
 
-// Umbra's own settings: a window of its own size, not a full-height column
-window-rule {
-    match title=r#"^umbra-settings$"#
-    open-floating true
-}
-
 // Global window appearance
 window-rule {
     geometry-corner-radius 0
     clip-to-geometry true
 }
 
-// Frosted-glass look on (almost) every window - ported from hakuspace's
-// niri rules.kdl. This is also what makes the overview itself read as
-// "blurred": niri has no separate overview-blur knob, the overview just
-// shows live/scaled window content, so blurring windows here is what
-// blurs the overview too. Placed before the app-specific background-effect
-// rules below so xray/blur there still apply (last-match-wins per field);
-// noise/saturation only need setting once, here.
+// See-through windows show the wallpaper behind them, softly and in its own colours, not the windows below.
 window-rule {
     match app-id=r#".*"#
     background-effect {
         xray true
         blur true
-        noise 0.05
-        saturation 2
     }
+}
+// The same for the shell's panels, which ask for it themselves. Set here, not on the shell's layers: there niri would lay
+// it over the whole screen.
+blur {
+    noise 0
+    saturation 1.3
 }
 
 // Inactive window transparency
@@ -392,16 +384,10 @@ environment {
     XCURSOR_SIZE "24"
 }
 
-// Umbra's panels are clear glass: show the windows behind them, not only the wallpaper.
+// The wallpaper program lies underneath everything; the shell draws its own copy over it, and that is what the glass shows.
 layer-rule {
-    match namespace="^quickshell:umbra-"
-    match namespace="^qs-applauncher$"
-    match namespace="^quickshell:toast-manager$"
-    background-effect {
-        xray false
-        noise 0.02
-        saturation 1.3
-    }
+    match namespace="^awww-daemon$"
+    place-within-backdrop true
 }
 
 layer-rule {
@@ -455,15 +441,6 @@ window-rule {
     match app-id="cursor"
     match app-id="code"
     opacity 0.75
-}
-
-window-rule {
-    // The shell's settings window (modules/bars/SettingsWindow.qml).
-    match title="^umbra-settings$"
-    open-floating true
-    // It asks for its own size: at most nine tenths of the screen.
-    default-column-width {}
-    default-window-height {}
 }
 
 window-rule {

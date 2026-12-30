@@ -7,7 +7,7 @@ Item {
     property Item open: null
     // the item owns the whole tab (the clock): the glass itself lights up, not a pill in it
     readonly property bool whole: at?.whole ?? false
-    property color light: !whole ? "transparent" : Qt.alpha(BarStyle.text, at === open ? 0.17 : 0.13)
+    property color light: !whole || at === open ? "transparent" : Qt.alpha(BarStyle.text, 0.13)    // open: one sheet, one colour
     Behavior on light { ColorAnimation { duration: BarStyle.motionFast } }
     readonly property Item at: hot ?? open
     // where an item sits in here, following every move on the way up

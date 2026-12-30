@@ -66,7 +66,7 @@ Item {
             NumberAnimation { target: pane; property: "sway"; to: 0; duration: 130; easing.type: Easing.OutCubic }
         }
         // solid in every glass style: what is behind it must never mix with what you are asked
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: Qt.alpha(BarStyle.surface, 0.97) }
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: BarStyle.glass }
         MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
 
         Column {

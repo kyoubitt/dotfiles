@@ -1,93 +1,45 @@
-import qs.services
-import qs.modules.common
 import QtQuick
 import QtQuick.Effects
+import qs.services
+import qs.modules.bars
 
-// `clear` 1 shows the wallpaper as it is (the lock screen's clock), 0 blurs it (typing the password, the power menu).
-// Both follow Wallpapers.effectiveWallpaperUrl, so a wallpaper changed while locked shows up at once.
-//
-// Fullscreen blurred-wallpaper backdrop shared by LockScreen and
-// SessionScreen. Not GlassBackground: that component crops the wallpaper
-// to a small floating panel's screen position and masks rounded corners,
-// neither of which a fullscreen surface needs.
+// What is behind the lock screen, the values of serpantinum's LockBackdrop (ilyamiro): the wallpaper soft and a little
+// richer in colour, dark while only the clock shows, lighter but softer once the panel is `open`. The power menu takes the
+// wallpaper as it is (`sharp`). A wallpaper changed while locked shows up at once.
 Item {
     id: root
+    property bool sharp: false
+    property bool open: false
+    property bool still: false          // no movement: while it opens or goes
 
-    property real clear: 0
-
-    Image {
-        id: bgSource
-        // a little larger than the screen: the blur fades out at its own edge
-        anchors { fill: parent; margins: -48 }
-        // not before the size is known: without one the whole file is read
-        source: root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
-        visible: !sharp.covers
-        fillMode: Image.PreserveAspectCrop
-        // Decoded at a quarter of the screen size: the blur hides the detail
-        // anyway, and upscaling the small image gives a smooth gradient
-        // instead of the blocky banding a heavy blur of the full image shows.
-        sourceSize.width: Math.max(1, Math.round(width / 4))
-        sourceSize.height: Math.max(1, Math.round(height / 4))
-        smooth: true
-        mipmap: true
-        asynchronous: true
-        cache: true
-
-        layer.enabled: Appearance.effectsEnabled
-        layer.smooth: true
-        layer.effect: MultiEffect {
-            source: bgSource
-            anchors.fill: bgSource
-            blurEnabled: true
-            blur: 0.85
-            blurMax: 40
-            brightness: -0.04
-        }
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.alpha("#000000", 0.3)
-    }
+    Rectangle { anchors.fill: parent; color: "#08080a" }
 
     Image {
-        id: sharp
-        readonly property bool covers: status === Image.Ready && root.clear >= 1
-        anchors.fill: parent
-        visible: opacity > 0
-        opacity: status === Image.Ready ? root.clear : 0
-        source: root.clear > 0 && root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
-        fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(root.width, root.height)
-        asynchronous: true
-        smooth: true
+        anchors.fill: parent; visible: root.sharp
+        source: root.sharp && root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
+        sourceSize: Qt.size(root.width, root.height); fillMode: Image.PreserveAspectCrop; asynchronous: true
     }
 
-    // soft vignette: the corners settle, the middle stays clear (same as the login screen)
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.2) }
-            GradientStop { position: 0.3; color: Qt.rgba(0, 0, 0, 0.0) }
-            GradientStop { position: 0.7; color: Qt.rgba(0, 0, 0, 0.0) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.26) }
+    // Blurred at half the size and drawn twice as large: nobody can tell, and it is a quarter of the work.
+    // The picture itself is read at a quarter: the blur hides that too.
+    Item {
+        id: half
+        width: Math.ceil(root.width / 2); height: Math.ceil(root.height / 2); visible: false
+        Image {
+            anchors.fill: parent
+            source: !root.sharp && root.width > 0 ? Wallpapers.effectiveWallpaperUrl : ""
+            sourceSize: Qt.size(Math.round(root.width / 4), Math.round(root.height / 4)); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
     }
-
-    // night light: from 19:00 to 07:00 a warm, slightly dimmed tint, fading in and out by itself
-    property int hourNow: new Date().getHours()
-    Timer { interval: 30000; repeat: true; running: true; onTriggered: root.hourNow = new Date().getHours() }
-    readonly property bool night: root.hourNow >= 19 || root.hourNow < 7
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(1.0, 0.52, 0.1, 1)
-        opacity: root.night ? 0.14 : 0
-        Behavior on opacity { NumberAnimation { duration: 600 } }
+    MultiEffect {
+        width: half.width; height: half.height; transformOrigin: Item.TopLeft; scale: 2
+        visible: !root.sharp; source: half; autoPaddingEnabled: false
+        blurEnabled: true; blurMax: 32; saturation: 0.25; contrast: 0.06; brightness: 0.02
+        blur: root.open ? 1 : 0.72
+        Behavior on blur { enabled: !root.still; NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
     }
     Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0.05, 0.02, 0, 1)
-        opacity: root.night ? 0.12 : 0
-        Behavior on opacity { NumberAnimation { duration: 600 } }
+        anchors.fill: parent; visible: !root.sharp; color: "#08080a"; opacity: root.open ? 0.14 + 0.46 * BarStyle.glare : 0.38 + 0.22 * BarStyle.glare      // white digits need more of it over a pale picture
+        Behavior on opacity { enabled: !root.still; NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
     }
 }

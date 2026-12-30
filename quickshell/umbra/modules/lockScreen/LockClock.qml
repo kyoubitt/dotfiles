@@ -3,38 +3,31 @@ import qs.services
 import qs.modules.common
 import qs.modules.bars
 
-// The date over a big glass clock: the lock screen's and the power menu's.
+// The clock of the lock screen and the power menu, laid out like serpantinum's (ClockFaceLockscreen by ilyamiro): the hours
+// in the accent colour, the date below, everything scaled into its box of 420 by 200.
 Item {
     id: root
-    required property ShaderEffectSource backdrop
-    implicitWidth: Math.max(date.implicitWidth, time.implicitWidth)
-    implicitHeight: time.y + time.implicitHeight
+    width: 420; height: 200
+    readonly property var parts: DateTime.time.split(" ")          // "14:05", "14:05:09" or "2:05 PM"
+    readonly property var digits: parts[0].split(":")
 
-    LockText {
-        id: date
-        x: Math.round((root.width - width) / 2)
-        text: Qt.locale().toString(DateTime.clock.date, "dddd d MMMM")
-        color: "#ffffff"
-        font.pixelSize: 20
-        font.weight: Font.DemiBold
+    // placed by their baselines, so a font with tall lines sits the same as any other
+    component Cast: Text {
+        id: cast
+        font.family: BarStyle.displayFont; font.weight: Font.Bold; renderType: Text.CurveRendering
+        Text { z: -1; y: 3; text: cast.text; font: cast.font; color: Qt.rgba(0, 0, 0, 0.32); renderType: cast.renderType }
     }
-    readonly property bool plain: (Config.options?.bars?.lock?.clock ?? "glass") === "plain"
-    LockText {
-        visible: root.plain
-        x: Math.round((root.width - width) / 2); y: time.y
-        text: time.text; font: time.font; color: "#ffffff"
+    Item {
+        id: line
+        width: hours.width + 30 + minutes.width + (half.visible ? half.width + 10 : 0); height: parent.height
+        anchors.horizontalCenter: parent.horizontalCenter; scale: Math.min(1, root.width / width)
+        Cast { id: hours; y: 130 - baselineOffset; text: root.digits[0]; color: BarStyle.accent; font.pixelSize: 128 }
+        Cast { id: minutes; x: hours.width + 30; y: 130 - baselineOffset; text: root.digits[1] ?? ""; color: BarStyle.text; font.pixelSize: 128 }
+        Cast { id: half; visible: text !== ""; x: minutes.x + minutes.width + 10; y: 130 - baselineOffset; text: root.parts[1] ?? ""; color: BarStyle.subtext; font.pixelSize: 30 }
     }
-    GlassText {
-        id: time
-        opacity: root.plain ? 0 : 1
-        x: Math.round((root.width - width) / 2)
-        y: 8
-        text: Qt.locale().toString(DateTime.clock.date, "hh:mm")
-        font.family: BarStyle.displayFont
-        font.pixelSize: 210
-        font.weight: Font.DemiBold
-        font.letterSpacing: -10
-        backdrop: root.backdrop
-        origin: Qt.point(root.x + x, root.y + y)
-    }
+    // the date; a greeting can stand there for a while
+    property string greeting: ""
+    property real hello: 0
+    Cast { anchors.horizontalCenter: parent.horizontalCenter; y: 188 - baselineOffset; opacity: 1 - Math.min(1, root.hello * 2); text: Qt.locale().toString(DateTime.clock.date, "dddd, d MMMM"); color: BarStyle.text; font.pixelSize: 22; font.weight: Font.Medium }
+    Cast { anchors.horizontalCenter: parent.horizontalCenter; y: 188 - baselineOffset + 6 * (1 - root.hello); visible: opacity > 0; opacity: Math.max(0, root.hello * 2 - 1); text: root.greeting; textFormat: Text.PlainText; color: BarStyle.text; font.pixelSize: 24 }
 }

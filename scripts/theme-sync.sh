@@ -601,8 +601,6 @@ update_niri_config() {
 
   log_info "Updating niri config with background color: $background_color"
 
-  # Only change active-color within the focus-ring block
-  sed -i "/focus-ring {/,/}/ s/active-color \".*\"/active-color \"$background_color\"/" "$niri_config_file"
   # Only change color within the insert-hint block
   sed -i "/insert-hint {/,/}/ s/color \".*\"/color \"$background_color\"/" "$niri_config_file"
 

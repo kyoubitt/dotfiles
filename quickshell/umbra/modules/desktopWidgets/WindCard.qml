@@ -21,22 +21,22 @@ IrisWidgetFace {
         height: root.dp(20)
         glyph: "air"
         text: "Wind"
-        tint: IrisStyle.identity.sky
+        tint: root.accent
     }
 
     Item {
         id: dial
         width: root.dp(64); height: width
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.width: 2; border.color: root.hairline }
+        Rectangle { anchors.fill: parent; radius: width / 2; color: root.fillQuiet }
         Item {
             anchors.fill: parent
             rotation: root.angle + 180
             Rectangle {
-                width: root.dp(4); height: parent.height * 0.42; radius: width / 2
+                width: root.dp(4); height: parent.height * 0.2; radius: width / 2
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.08
-                color: IrisStyle.identity.sky
+                y: parent.height * 0.06
+                color: root.accent
             }
         }
         FaceText { face: root; anchors.centerIn: parent; text: root.dir; size: 12; weight: Font.DemiBold; color: root.ink }

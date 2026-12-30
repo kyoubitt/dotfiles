@@ -21,9 +21,9 @@ Singleton {
     property string osdMediaAction: "play" // "play", "pause", "next", "previous"
     property bool oskOpen: false
     property bool overlayOpen: false
-    property bool overviewOpen: false
     property bool altSwitcherOpen: false
     property bool screenLocked: false
+    property bool sleeping: false          // the power menu has put the computer to sleep and it has not woken up yet
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
     property bool sessionOpen: false

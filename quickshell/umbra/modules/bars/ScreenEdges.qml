@@ -23,46 +23,43 @@ Item {
     }
     Timer { id: cool; interval: 600; onTriggered: root.cooling = false }
 
-    // With a window open the pointer lives at the left edge, so that one only listens on an empty workspace.
-    function free(side: string): bool {
-        if (side === "right") return true
-        const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === root.screen?.name && w.is_active)
-        return !(NiriService.windows ?? []).some(w => w.workspace_id === ws?.id && !w.is_floating)
-    }
+    readonly property var here: { const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === root.screen?.name && w.is_active); return (NiriService.windows ?? []).filter(w => w.workspace_id === ws?.id && !w.is_floating) }
 
-    // Windows wider than the screen together hang over its edge and cover the zone in the gap. Only then does the right
-    // edge get a window of its own.
+    // Windows wider than the screen together hang over its edge and cover the zone in the gap. Only then do the edges
+    // get windows of their own.
     readonly property bool crowded: {
-        const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === root.screen?.name && w.is_active)
         const cols = {}
-        for (const w of NiriService.windows ?? []) {
-            if (w.workspace_id !== ws?.id || w.is_floating) continue
+        for (const w of root.here) {
             const size = w.layout?.window_size ?? [0, 0], col = w.layout?.pos_in_scrolling_layout?.[0] ?? 0
             if (w.is_focused && size[0] >= root.width - 2 && size[1] >= root.height - 2) return false      // a game, a film
             cols[col] = Math.max(cols[col] ?? 0, size[0])
         }
         return Object.values(cols).reduce((sum, w) => sum + w + 8, 8) > root.width
     }
-    LazyLoader {
-        active: root.crowded && root.usable && (root.options.edgeHover ?? true) && (root.options.edgeSide ?? "both") !== "left"
+    component Own: LazyLoader {
+        id: own
+        required property string side
+        active: root.crowded && root.usable && (root.options.edgeHover ?? true) && ["both", own.side].includes(root.options.edgeSide ?? "both")
         PanelWindow {
             screen: root.screen
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             implicitWidth: 2; implicitHeight: Math.round(root.height * 0.6)
-            anchors.right: true
+            anchors { left: own.side === "left"; right: own.side === "right" }
             WlrLayershell.namespace: "quickshell:umbra-sidebar-edge"
             WlrLayershell.layer: WlrLayer.Top
-            Rest { side: "right"; x: 0; y: 0; height: parent.height }
+            Rest { side: own.side; x: 0; y: 0; height: parent.height }
         }
     }
+    Own { side: "left" }
+    Own { side: "right" }
 
     // An invisible zone on the middle of a side: the panel growing out of the edge is the feedback.
     component Rest: MouseArea {
         id: rest
         required property string side
         readonly property string chosen: root.options.edgeSide ?? "both"
-        enabled: root.usable && !root.cooling && (root.options.edgeHover ?? true) && (chosen === "both" || chosen === side) && root.free(side)
+        enabled: root.usable && !root.cooling && (root.options.edgeHover ?? true) && (chosen === "both" || chosen === side)
         x: side === "right" ? root.width - width : 0
         y: Math.round(root.height * 0.2); width: 2; height: Math.round(root.height * 0.6)
         hoverEnabled: enabled; acceptedButtons: Qt.NoButton
@@ -70,7 +67,8 @@ Item {
         property bool moved: false
         onPositionChanged: moved = true
         onExited: moved = false
-        Timer { interval: 90; running: rest.containsMouse && rest.moved; onTriggered: BarState.peek(rest.side) }
+        // beside a window the pointer comes past the left edge on its way to the text, so there it has to stay a little longer
+        Timer { interval: rest.side === "left" && root.here.length > 0 ? 180 : 90; running: rest.containsMouse && rest.moved; onTriggered: BarState.peek(rest.side) }
     }
     // A finger cannot rest on an edge, so it swipes in.
     component Swipe: Item {

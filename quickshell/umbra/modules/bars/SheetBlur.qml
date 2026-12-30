@@ -9,7 +9,7 @@ Region {
     property point at: Qt.point(sheet.x, sheet.y)
     readonly property bool live: BarStyle.blur && on && sheet.width >= 1 && sheet.height >= 1
     readonly property string e: sheet.edge
-    readonly property int r: sheet.after > 0 ? 0 : Math.round(sheet.r)
+    readonly property int r: sheet.after > 0 || sheet.r < 1 ? 0 : Math.round(sheet.r) + 2        // a little inside the drawn corner, whose edge is smooth and this one is not
     readonly property int f: sheet.before > 0 ? 0 : Math.round(sheet.f)
     x: Math.round(at.x); y: Math.round(at.y)
     width: live ? Math.round(sheet.width) : 0; height: live ? Math.round(sheet.height) + (sheet.still === 1 || sheet.still === 3 ? 1 : 0) : 0        // said again once it rests, see GlassSheet

@@ -16,7 +16,7 @@ Item {
     }
     property var barLevels: emptyLevels
     property int activeConsumers: 0
-    property bool isPlaying: MprisController.isPlaying || Audio.hasActiveStream
+    property bool isPlaying: MprisController.isPlaying || (Audio.hasActiveStream ?? false)
     property bool isDecaying: false
     property bool hasActiveAudio: false
     property bool isRestarting: false

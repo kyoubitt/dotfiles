@@ -8,7 +8,7 @@ import Quickshell
 // The two panels (WifiPanel, BluetoothPanel) say what the pills are and what happens.
 Item {
     id: root
-    readonly property real contentWidth: 580
+    readonly property real contentWidth: 620
     readonly property real contentHeight: 452
 
     property string title
@@ -24,6 +24,7 @@ Item {
     property string asking: ""             // key of the network that wants a password
     property string askNote: ""
     property string picked: ""             // key of a known pill opened with a right click or a long press
+    readonly property bool searching: present && on && !joined && asking === "" && picked === ""
     signal power()
     signal press(string key)
     signal secret(string key, string text)
@@ -63,10 +64,22 @@ Item {
             property real gone: 0
             onWheel: e => { gone += e.angleDelta.y; if (Math.abs(gone) >= 120) { root.page = (root.page + (gone < 0 ? 1 : root.pages - 1)) % root.pages; gone = 0 } }
         }
-        // the path they are on
-        Rectangle {
-            anchors.centerIn: ball; width: 2 * 206; height: 2 * 142; radius: height / 2
-            color: "transparent"; border.width: 1; border.color: Qt.alpha(BarStyle.text, 0.05); visible: root.on && root.seen.length > 0 && root.asking === ""
+        ShaderEffect {
+            id: radar
+            // the light's way round; a device shows itself when it comes past
+            readonly property bool on: root.searching && BarStyle.pace > 0
+            readonly property bool seenOn: on || opacity > 0.01
+            anchors.centerIn: ball; width: parent.width; height: 2 * Math.min(parent.cy + 52, parent.height - parent.cy + 8)
+            visible: seenOn; opacity: on ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: BarStyle.motionSlow } }
+            property color tone: BarStyle.accent
+            property vector2d size: Qt.vector2d(width, height)
+            property real ball: 86
+            property real sweep: 0
+            property real wave: 0
+            NumberAnimation on sweep { running: radar.on; from: -Math.PI / 2; to: 1.5 * Math.PI; duration: 3000; loops: Animation.Infinite }
+            NumberAnimation on wave { running: radar.on; from: 0; to: 1; duration: 5400; loops: Animation.Infinite }
+            fragmentShader: Qt.resolvedUrl("shaders/radar.frag.qsb")
         }
 
         Repeater {
@@ -77,11 +90,18 @@ Item {
                 required property int index
                 readonly property real angle: -Math.PI / 2 + Math.PI / Math.max(2, root.seen.length) + index / Math.max(1, root.seen.length) * 2 * Math.PI + root.sway
                 property real spread: 0
-                Component.onCompleted: spread = 1
+                // how long ago the radar's light was on it, in radians
+                readonly property real passed: radar.on ? (((radar.sweep - angle) % 6.2832) + 6.2832) % 6.2832 : 0
+                property bool met: false
+                onPassedChanged: if (!met && (!radar.on || passed < 0.4)) met = true
+                Component.onCompleted: if (!radar.on || passed < 0.4) met = true
+                Connections { target: radar; function onOnChanged(): void { if (!radar.on) pill.met = true } }
+                onMetChanged: if (met) spread = 1
+                readonly property real wide: { const c = Math.cos(angle); return Math.sign(c) * Math.pow(Math.abs(c), 0.75) }        // the upper and lower ones move apart
                 Behavior on spread { NumberAnimation { duration: BarStyle.ms(420); easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
                 readonly property bool dim: root.asking !== "" && root.asking !== modelData.key || root.picked !== "" && root.picked !== modelData.key
-                width: 152; height: 46
-                x: Math.max(8, Math.min(stage.width - width - 8, stage.cx + Math.cos(angle) * 206 * spread - width / 2))
+                width: 180; height: 48
+                x: Math.max(8, Math.min(stage.width - width - 8, stage.cx + wide * 214 * spread - width / 2))
                 y: Math.max(2, Math.min(stage.height - height - 2, stage.cy + Math.sin(angle) * 148 * spread - height / 2))
                 opacity: Math.min(1, spread) * (dim ? 0.35 : 1)
                 Behavior on opacity { NumberAnimation { duration: BarStyle.motionNormal } }
@@ -92,9 +112,9 @@ Item {
                     color: pill.modelData.failed ? Qt.alpha(BarStyle.danger, 0.22) : pill.modelData.busy ? BarStyle.accentContainer : hv.hovered ? BarStyle.cardHigh : BarStyle.card
                     Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
                 }
-                GlassPane { anchors.fill: parent; radius: height / 2; bevel: 12; rim: 0.8; color: "transparent" }
+                Rectangle { anchors.fill: parent; radius: height / 2; visible: radar.on; color: BarStyle.accent; opacity: 0.5 * Math.pow(Math.max(0, 1 - pill.passed / 1.6), 2) }
                 Rectangle {
-                    x: 6; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 17
+                    x: 7; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 17
                     color: pill.modelData.known ? BarStyle.accentContainer : BarStyle.card
                     BarIcon { anchors.centerIn: parent; name: pill.modelData.icon; size: 18; color: pill.modelData.known ? BarStyle.accent : BarStyle.text }
                 }
@@ -110,7 +130,7 @@ Item {
                     onClicked: m => { if (m.button === Qt.RightButton) root.pick(pill.modelData); else { root.picked = ""; root.press(pill.modelData.key) } }
                     onPressAndHold: root.pick(pill.modelData)
                 }
-                BarTip { text: pill.modelData.name; external: hv.hovered && pill.modelData.name.length > 14 }
+                BarTip { text: pill.modelData.name; external: hv.hovered && pill.modelData.name.length > 15 }
             }
         }
 
@@ -122,19 +142,12 @@ Item {
             Behavior on width { NumberAnimation { duration: BarStyle.ms(260); easing.type: BarStyle.settle; easing.overshoot: 0.8 } }
             x: stage.cx - width / 2; y: stage.cy - height / 2
             readonly property bool lit: root.on && !!root.joined && !wide
-            // one soft light behind it, only while something is connected
-            Rectangle {
-                anchors.centerIn: parent; width: parent.width + 26; height: width; radius: width / 2
-                color: BarStyle.accent; opacity: ball.lit ? 0.12 : 0
-                Behavior on opacity { NumberAnimation { duration: BarStyle.motionSlow } }
-            }
             Rectangle {
                 anchors.fill: parent; radius: width / 2
-                color: ball.lit ? Qt.tint(BarStyle.cardHigh, Qt.alpha(BarStyle.accent, 0.4)) : BarStyle.cardHigh
+                color: ball.lit ? Qt.alpha(BarStyle.accent, 0.36) : BarStyle.cardHigh
                 Behavior on color { ColorAnimation { duration: BarStyle.motionSlow } }
             }
             Tank { anchors.fill: parent; level: hold.level; moving: hold.level > 0; tone: BarStyle.danger; visible: hold.level > 0.001 }
-            GlassPane { anchors.fill: parent; radius: width / 2; bevel: width * 0.3; color: "transparent" }
 
             // hold to disconnect; a press while it is off turns it on
             Item {
@@ -160,9 +173,9 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter; size: 44; fill: 1
                     name: !root.on ? root.iconOff : root.joined ? root.joined.icon : root.icon
                     color: root.on ? BarStyle.text : BarStyle.faint
-                    // breathes while it is looking or joining
+                    // breathes while it is joining
                     SequentialAnimation on opacity {
-                        running: root.on && (!root.joined || root.busy !== "") && BarStyle.motion !== "off"; loops: Animation.Infinite
+                        running: root.on && root.busy !== "" && BarStyle.pace > 0; loops: Animation.Infinite
                         onRunningChanged: if (!running) parent.opacity = 1
                         NumberAnimation { to: 0.45; duration: 1100; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine }

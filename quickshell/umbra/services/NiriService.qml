@@ -31,6 +31,7 @@ Singleton {
 
     property var outputs: ({})
     property var windows: []
+    property var activeIn: ({})             // workspace id -> its active window, kept apart so a change of focus does not rebuild the workspaces
     property var displayScales: ({})
     property var mruWindowIds: []
     property var activeWindow: null  // Currently focused window object
@@ -225,6 +226,7 @@ Singleton {
 
     function handleWorkspacesChanged(data) {
         const newWorkspaces = {}
+        activeIn = data.workspaces.reduce((all, w) => { all[w.id] = w.active_window_id ?? -1; return all }, {})
 
         for (const ws of data.workspaces) {
             const oldWs = root.workspaces[ws.id]
@@ -366,6 +368,7 @@ Singleton {
     }
 
     function handleWorkspaceActiveWindowChanged(data) {
+        activeIn = Object.assign({}, activeIn, { [data.workspace_id]: data.active_window_id ?? -1 })
         const ws = root.workspaces[data.workspace_id]
         if (ws) {
             const updatedWs = {}

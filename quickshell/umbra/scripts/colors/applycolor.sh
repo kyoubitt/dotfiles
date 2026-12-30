@@ -28,7 +28,8 @@ tune_terminal() {
     tall=$(niri msg --json focused-output 2>/dev/null | jq -r '.logical.height // 0' 2>/dev/null)
     args=(--tall "${tall:-0}")
   fi
-  new=$(python3 "$SCRIPT_DIR/palette.py" terminal --image "$picture" "${args[@]}") && [ -n "$new" ] || return
+  local quick=(python3 "$SCRIPT_DIR/palette.py"); [ -x "$HOME/.local/lib/umbra/umbra-colours" ] && quick=("$HOME/.local/lib/umbra/umbra-colours")
+  new=$("${quick[@]}" terminal --image "$picture" "${args[@]}") && [ -n "$new" ] || return
   mkdir -p "${out%/*}" && printf '%s\n' "$new" > "$out.new" && mv -f "$out.new" "$out"
 }
 [ "$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$XDG_CONFIG_HOME/umbra-shell/config.json" 2>/dev/null)" = "false" ] || tune_terminal
@@ -171,8 +172,4 @@ if [ -f "$CONFIG_FILE" ]; then
   fi
 fi
 
-# Wait for the bar/ghostty/launcher/gtk color application to actually finish
-# before announcing it's done - otherwise this fires before those background
-# jobs above have written anything, which is misleading.
 wait "${apply_pids[@]}" 2>/dev/null
-notify-send "Colours changed" "From your wallpaper" -a "Umbra colours" -t 1500 2>/dev/null &

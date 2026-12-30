@@ -43,7 +43,7 @@ Item {
     ClippingRectangle {
         id: tile
         x: 6
-        width: 44; height: 44; radius: root.avatar ? 22 : BarStyle.radiusMedium
+        width: 44; height: 44; radius: BarStyle.radiusMedium
         anchors.verticalCenter: parent.verticalCenter
         color: root.avatar ? BarStyle.cardHigh : BarStyle.accent
         Image {

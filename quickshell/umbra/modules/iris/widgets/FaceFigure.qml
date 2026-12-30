@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 StyledText {
     id: root
     required property var face
+    renderType: face.widget.magnified ? Text.CurveRendering : Text.NativeRendering
     property real size: 40
 
     color: face.ink

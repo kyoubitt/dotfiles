@@ -125,7 +125,7 @@ IrisWidgetFace {
                 spacing: root.dp(6)
                 MaterialSymbol {
                     visible: root.widget.showWeather && Weather.enabled
-                    text: Icons.getWeatherIcon(Weather.data?.wCode, Weather.isNightNow()) ?? "cloud"
+                    text: Weather.icon(Weather.data?.wCode, Weather.isNightNow())
                     fill: 1
                     iconSize: root.px(16)
                     color: IrisStyle.skyLight(text)

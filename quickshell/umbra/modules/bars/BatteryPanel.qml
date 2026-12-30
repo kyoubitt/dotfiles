@@ -48,7 +48,6 @@ Item {
                 width: 148; height: 148
                 Rectangle { anchors.fill: parent; radius: width / 2; color: BarStyle.card }
                 Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; moving: root.plugged && !root.full }
-                GlassPane { anchors.fill: parent; radius: width / 2; bevel: 40; color: "transparent" }
                 // the number twice: light over the glass, dark where the liquid is
                 component Figure: Column {
                     property color ink
@@ -65,7 +64,7 @@ Item {
             }
             Column {
                 x: 168; anchors.verticalCenter: tank.verticalCenter; width: parent.width - x; spacing: 2
-                BarText { width: parent.width; wrapMode: Text.Wrap; text: root.headline; font.pixelSize: BarStyle.px(23); font.weight: Font.Bold }
+                BarText { width: parent.width; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15; text: root.headline; font.pixelSize: BarStyle.px(23); font.weight: Font.Bold }
                 BarText { visible: root.watts >= 0.05; text: (root.plugged ? "Filling at " : "Using ") + root.watts.toFixed(1) + " W"; color: BarStyle.subtext }
                 BarText { visible: root.health > 0; text: "Health " + root.health + "%"; color: BarStyle.subtext }
                 BarText { visible: root.wattHours && root.was > 0; text: root.amount(root.now) + " of " + root.amount(root.was) + " Wh"; color: BarStyle.subtext }
@@ -81,11 +80,19 @@ Item {
             Process { id: setter }
             Connections { target: PowerProfiles; function onProfileChanged(): void { asked = "" } }
         }
-        Row {
-            visible: PowerProfiles.degradationReason !== PerformanceDegradationReason.None
-            spacing: 8; leftPadding: 4
-            BarIcon { anchors.verticalCenter: parent.verticalCenter; name: "warning"; size: 18; fill: 1; color: BarStyle.warning }
-            BarText { text: PowerProfiles.degradationReason === PerformanceDegradationReason.HighTemperature ? "Slowed down: it is hot" : "Slowed down"; color: BarStyle.warning }
+        // the laptop holds Fast back by itself: say why, and what helps. The lap is no fault, so it is no warning either.
+        Item {
+            id: held
+            readonly property bool lap: PowerProfiles.degradationReason === PerformanceDegradationReason.LapDetected
+            readonly property bool hot: PowerProfiles.degradationReason === PerformanceDegradationReason.HighTemperature
+            visible: (lap || hot) && PowerProfiles.profile === PowerProfile.Performance
+            width: parent.width; height: 40
+            BarIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: held.hot ? "device_thermostat" : "laptop_chromebook"; size: 20; fill: 1; color: held.hot ? BarStyle.warning : BarStyle.subtext }
+            Column {
+                x: 46; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
+                BarText { width: parent.width; elide: Text.ElideRight; text: held.hot ? "It is hot, so Fast is limited" : "On your lap, so Fast is limited"; font.weight: Font.DemiBold }
+                BarText { width: parent.width; elide: Text.ElideRight; text: held.hot ? "Full speed is back when it cools down" : "Put it on a table for full speed"; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext }
+            }
         }
         PanelRow {
             icon: "monitoring"; title: "What is using it"

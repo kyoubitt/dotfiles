@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Widgets
 import qs
 import qs.modules.common
@@ -45,7 +46,7 @@ Scope {
         if (e.modifiers & Qt.ShiftModifier) m.push("Shift")
         return m.concat([k]).join("+")
     }
-    onOpenChanged: { GlobalStates.settingsOpen = root.open; if (root.open) { root.rebinding = ""; NiriBinds.reload(); tzProc.running = true } }
+    onOpenChanged: { GlobalStates.settingsOpen = root.open; if (root.open) { BarState.closeAll(); root.rebinding = ""; NiriBinds.reload(); tzProc.running = true; goBack.stop() } else if (root.beside) goBack.restart() }
     Connections { target: GlobalStates; function onSettingsOpenChanged() { root.open = GlobalStates.settingsOpen } }
 
     function show(name: string): void { const i = book.find(name); if (i >= 0) { root.page = i; root.heading = book.list[i].head; root.open = true } }
@@ -72,36 +73,93 @@ Scope {
         stdout: StdioCollector { onStreamFinished: root.tzInfo = text.trim() }
     }
 
+    // It closes for whatever wants the screen: another panel, the overview, the lock screen.
+    readonly property bool taken: BarState.sidebar !== "" || GlobalStates.barPopup !== null || GlobalStates.searchOpen || GlobalStates.sessionOpen || NiriService.inOverview || GlobalStates.screenLocked
+    onTakenChanged: if (taken) root.open = false
+    property real p: 0                     // how far the panel is out of its edge
+    // On a wide screen the panel stands beside your windows: this takes the room, so they move over and stay in sight.
+    readonly property int wide: Math.round(Math.min(880, room * 0.62))
+    readonly property int room: screen?.width ?? 1920
+    readonly property var screen: Quickshell.screens.find(s => s.name === NiriService.currentOutput) ?? Quickshell.screens[0]
+    readonly property bool beside: room >= 1500
+    // niri gives the windows their width back when the room is free again, but leaves the first one where it was pushed to. Full
+    // width and back again, without a frame in between, takes it to the edge and keeps every width as it was.
+    readonly property var front: (NiriService.windows ?? []).find(w => w.is_focused) ?? null
+    Timer {
+        id: goBack
+        interval: 90
+        onTriggered: {
+            const at = root.front?.layout
+            if (root.front?.is_floating || at?.pos_in_scrolling_layout?.[0] !== 1 || at.tile_size[0] > root.room - 40) return
+            NiriService.send({ Action: { MaximizeColumn: {} } }); NiriService.send({ Action: { MaximizeColumn: {} } })
+        }
+    }
     LazyLoader {
-        active: root.open
-        component: FloatingWindow {
+        active: root.open && root.beside
+        component: PanelWindow {
+            screen: root.screen
+            color: "transparent"
+            anchors { left: true; top: true; bottom: true }
+            implicitWidth: 1; exclusiveZone: root.wide
+            WlrLayershell.namespace: "quickshell:umbra-settings-room"
+            WlrLayershell.layer: WlrLayer.Bottom          // after the bar, which keeps its full width
+            mask: Region {}
+        }
+    }
+    LazyLoader {
+        active: root.open || root.p > 0.001
+        component: PanelWindow {
             id: win
-            title: "umbra-settings"
-            // at most nine tenths of the screen; niri leaves the size to us
-            implicitWidth: Math.min(1240, Math.round((screen?.width ?? 1920) * 0.9))
-            implicitHeight: Math.min(820, Math.round((screen?.height ?? 1080) * 0.9))
-            minimumSize: Qt.size(720, 480)
-            color: Qt.alpha(BarStyle.surface, Math.max(0.84, BarStyle.glassTint))
+            screen: root.screen
             visible: true
-            onVisibleChanged: if (!visible) root.open = false
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            anchors { left: true; right: true; top: true; bottom: true }
+            WlrLayershell.namespace: "quickshell:umbra-settings"
+            WlrLayershell.layer: WlrLayer.Overlay
+            // the password window needs the keys while it asks
+            WlrLayershell.keyboardFocus: !root.open || PolkitService.active ? WlrKeyboardFocus.None : typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            // Beside your windows the keys are the panel's until the pointer leaves it for them or you click there, and again when it
+            // comes back. A pointer that was never on the panel changes nothing, so you can open it by a shortcut and type.
+            property bool typing: true
+            property bool visited: false
+            mask: Region { item: root.open && typing ? outside : sheet }
 
-            Keys.onEscapePressed: root.open = false
+            // Slides once the first frames are there, so nothing jumps.
+            property bool ready: false
+            FrameAnimation { property int seen: 0; running: !win.ready; onTriggered: if (++seen > 1) win.ready = true }
+            readonly property bool out: ready && root.open
+            onOutChanged: {
+                slide.stop()
+                slide.to = out ? 1 : 0; slide.duration = out ? BarStyle.motionSlow : BarStyle.motionNormal; slide.easing.type = out ? Easing.OutExpo : Easing.InCubic
+                slide.start()
+            }
+            NumberAnimation { id: slide; target: root; property: "p" }
 
+            // the bar stays within reach
+            MouseArea { id: outside; y: BarStyle.barHeight; width: parent.width; height: parent.height - y; hoverEnabled: root.beside; onPositionChanged: if (root.beside && win.visited) win.typing = false; onClicked: if (root.beside) win.typing = false; else root.open = false }
+            GlassSheet { id: sheet; edge: "left"; visible: width > 0; y: BarStyle.barHeight + BarStyle.flare + 8; width: Math.round(view.width * root.p); height: win.height - y - BarStyle.flare - 8 }
+            BackgroundEffect.blurRegion: SheetBlur { sheet: sheet }
+
+            Item {
+                x: 0; y: sheet.y; width: sheet.width; height: sheet.height; clip: true
+                MouseArea { anchors.fill: parent }
+                HoverHandler { onHoveredChanged: if (hovered) win.typing = win.visited = true }
+                TouchSense {}
+                // push it back into its edge
+                DragHandler {
+                    target: null; acceptedDevices: PointerDevice.TouchScreen; yAxis.enabled: false; dragThreshold: 24
+                    onActiveChanged: if (!active && persistentTranslation.x < -60) root.open = false; else if (active) persistentTranslation = Qt.vector2d(0, 0)
+                }
+
+            // the page keeps its full size and moves out together with the edge
             Item {
                 id: view
                 objectName: "settingsView"
-                anchors.fill: parent
+                width: root.wide; height: parent.height
+                x: parent.width - width
                 focus: true
-
-                // niri grows the window from the middle; in it the sidebar comes first, then the page
-                property real first: 0
-                property real second: 0
-                Component.onCompleted: { cameIn.start(); if (root.wanted !== "") goWanted() }
-                SequentialAnimation {
-                    id: cameIn
-                    NumberAnimation { target: view; property: "first"; to: 1; duration: BarStyle.ms(110); easing.type: Easing.OutCubic }
-                    NumberAnimation { target: view; property: "second"; to: 1; duration: BarStyle.ms(120); easing.type: Easing.OutCubic }
-                }
+                Component.onCompleted: if (root.wanted !== "") goWanted()
 
                 property string query: ""
                 property string highlightId: ""
@@ -196,8 +254,8 @@ Scope {
                 // ---- Sidebar
                 Rectangle {
                     id: nav
-                    x: 12 - 18 * (1 - view.first); y: 8; opacity: view.first
-                    width: Math.min(272, Math.round(view.width * 0.27)); height: parent.height - 16
+                    x: 4; y: 8
+                    width: Math.min(248, Math.round(view.width * 0.29)); height: parent.height - 16
                     color: "transparent"
                     // every icon stands on the first line, every word starts on the second
                     readonly property int iconLine: 35
@@ -212,6 +270,7 @@ Scope {
                             BarText { text: Config.options?.account?.name || SystemInfo.displayName; font.pixelSize: BarStyle.px(16); font.weight: Font.DemiBold }
                             BarText { text: Profiles.active !== "" ? Profiles.active : "Settings"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext }
                         }
+                        PanelButton { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } tone: "plain"; size: 34; radius: 17; iconSize: 19; icon: "close"; tip: "Close"; onTapped: root.open = false }
                     }
                     Rectangle {
                         id: searchBox
@@ -338,7 +397,7 @@ Scope {
                 // ---- Pages: each is built the first time it is shown and then kept, so switching is instant
                 Item {
                     id: host
-                    x: nav.x + nav.width; y: head.height; width: parent.width - x; height: parent.height - y; opacity: view.second
+                    x: nav.x + nav.width; y: head.height; width: parent.width - x; height: parent.height - y; visible: !view.searching && !view.picking
                     clip: true
                     // a page comes in from the side you moved towards
                     property int was: root.page
@@ -353,7 +412,7 @@ Scope {
                             property bool seen: root.page === index
                             onSeenChanged: if (seen) active = true
                             width: host.width; height: host.height
-                            y: host.slide + 14 * (1 - view.second); opacity: 1 - Math.min(1, Math.abs(host.slide) / 34)
+                            y: host.slide; opacity: 1 - Math.min(1, Math.abs(host.slide) / 34)
                             active: false
                             visible: root.page === index
                             Component.onCompleted: if (seen) active = true
@@ -375,7 +434,7 @@ Scope {
 
                             Column {
                                 id: body
-                                x: Math.round((flick.width - width) / 2); y: 14; width: Math.min(head.most, flick.width - 48); spacing: 26
+                                x: Math.round((flick.width - width) / 2); y: 14; width: Math.min(head.most, flick.width - 40); spacing: 26
                                 Repeater {
                                     model: flick.pg.groups.map((g, i) => ({ g: g, i: i }))
                                     delegate: SettingsCard {
@@ -404,11 +463,11 @@ Scope {
                     property bool confirm: false
                     readonly property bool canReset: view.resettable.length > 0
                     x: nav.x + nav.width; width: parent.width - x; height: named ? 92 : 0
-                    visible: named; opacity: view.second
+                    visible: named && !view.searching && !view.picking
                     Connections { target: root; function onPageChanged() { head.confirm = false } }
                     Timer { interval: 4000; running: head.confirm; onTriggered: head.confirm = false }
                     Item {
-                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom } width: Math.min(head.most, parent.width - 48)
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom } width: Math.min(head.most, parent.width - 40)
                         Column {
                             x: 4; y: 18; width: parent.width - buttons.width - 20
                             BarText { width: parent.width; elide: Text.ElideRight; text: head.pg.name; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.px(32); font.weight: Font.Bold }
@@ -438,11 +497,6 @@ Scope {
                         }
                     }
                 }
-                Rectangle {
-                    visible: head.named; x: head.x; y: head.height; width: head.width; height: 26; opacity: Math.max(0, Math.min(1, head.gone / 26)) * view.second
-                    gradient: Gradient { GradientStop { position: 0; color: BarStyle.surface } GradientStop { position: 1; color: Qt.alpha(BarStyle.surface, 0) } }
-                }
-
                 Loader {
                     z: 5; x: nav.x + nav.width; width: parent.width - x; height: parent.height
                     active: view.picking
@@ -453,14 +507,13 @@ Scope {
                 // ---- Search results, over the page
                 Rectangle {
                     x: nav.x + nav.width; width: parent.width - x; height: parent.height
-                    visible: view.searching; radius: BarStyle.radiusLarge
-                    color: BarStyle.surface
+                    visible: view.searching; color: "transparent"
                     BarText {
                         visible: view.results.length === 0
                         x: 32; y: 40; text: "Nothing matches \"" + view.query.trim() + "\""; color: BarStyle.subtext
                     }
                     Flickable {
-                        anchors { top: parent.top; bottom: parent.bottom; margins: 20; horizontalCenter: parent.horizontalCenter } width: Math.min(head.most, parent.width - 48)
+                        anchors { top: parent.top; bottom: parent.bottom; margins: 20; horizontalCenter: parent.horizontalCenter } width: Math.min(head.most, parent.width - 40)
                         contentHeight: resCol.height
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -494,6 +547,7 @@ Scope {
                         }
                     }
                 }
+            }
             }
         }
     }

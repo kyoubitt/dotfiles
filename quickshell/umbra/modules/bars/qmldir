@@ -21,6 +21,8 @@ TasksSection 1.0 TasksSection.qml
 NotesSection 1.0 NotesSection.qml
 TimerSection 1.0 TimerSection.qml
 FocusDim 1.0 FocusDim.qml
+FlipCards 1.0 FlipCards.qml
+FlipCardsPlain 1.0 FlipCardsPlain.qml
 PhoneSection 1.0 PhoneSection.qml
 WidgetBoard 1.0 WidgetBoard.qml
 BarEditor 1.0 BarEditor.qml
@@ -50,7 +52,9 @@ SettingsWindow 1.0 SettingsWindow.qml
 singleton Profiles 1.0 Profiles.qml
 singleton NiriBinds 1.0 NiriBinds.qml
 NotifRuleSweep 1.0 NotifRuleSweep.qml
-EditorPlate 1.0 EditorPlate.qml
+EditorBack 1.0 EditorBack.qml
+KeyListener 1.0 KeyListener.qml
+EditorTools 1.0 EditorTools.qml
 EditorChip 1.0 EditorChip.qml
 PanelHeader 1.0 PanelHeader.qml
 PanelButton 1.0 PanelButton.qml
@@ -60,7 +64,6 @@ RollingNumber 1.0 RollingNumber.qml
 GlassPane 1.0 GlassPane.qml
 GlassSheet 1.0 GlassSheet.qml
 SheetBlur 1.0 SheetBlur.qml
-GlassText 1.0 GlassText.qml
 BarItem 1.0 BarItem.qml
 TodayPopup 1.0 TodayPopup.qml
 FingerprintPage 1.0 FingerprintPage.qml
@@ -86,6 +89,7 @@ Tank 1.0 Tank.qml
 Eclipse 1.0 Eclipse.qml
 Dial 1.0 Dial.qml
 LockTiles 1.0 LockTiles.qml
+ProfileCards 1.0 ProfileCards.qml
 SoundPanel 1.0 SoundPanel.qml
 BatteryPanel 1.0 BatteryPanel.qml
 SystemMonitor 1.0 SystemMonitor.qml

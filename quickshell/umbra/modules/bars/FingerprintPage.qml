@@ -31,7 +31,7 @@ Item {
             FingerReader {
                 id: lens
                 width: 184
-                look: Config.options?.bars?.lock?.reader ?? "liquid"
+                look: Config.options?.bars?.lock?.finger ?? "classic"
                 readonly property bool saving: root.fp.phase === "touch" || root.fp.phase === "saved"
                 level: saving ? root.fp.passed / root.fp.stages : 0
                 mood: !root.ready && root.fp.reader !== "" ? "off" : root.fp.phase === "failed" ? "miss" : root.fp.phase === "done" ? "ok" : root.fp.busy ? "touch" : "ready"

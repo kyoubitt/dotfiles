@@ -52,9 +52,8 @@ Flow {
                 }
                 Loader {
                     anchors.centerIn: parent; active: root.readers
-                    sourceComponent: FingerReader { width: Math.round(frame.height * 0.86); look: tile.modelData.v; ink: "#ffffff"; moving: hov.hovered || tile.on }
+                    sourceComponent: FingerReader { width: Math.round(frame.height * 0.8); look: tile.modelData.v; ink: "#ffffff"; moving: hov.hovered || tile.on }
                 }
-                Rectangle { anchors.fill: parent; radius: frame.radius; color: "transparent"; border.width: tile.on ? 2 : 0; border.color: BarStyle.accent }
                 Rectangle {
                     visible: tile.on; anchors { right: parent.right; top: parent.top; margins: 8 } width: 22; height: 22; radius: 11; color: BarStyle.accent
                     BarIcon { anchors.centerIn: parent; name: "check"; size: 16; color: BarStyle.inkOnAccent }

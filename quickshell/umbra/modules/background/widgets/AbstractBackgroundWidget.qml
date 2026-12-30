@@ -32,8 +32,8 @@ Item {
     property int cornerRadiusOverride: -1
     property int widgetCardRadius: 28
     readonly property real cardRadius: Math.round(widgetCardRadius * scaleFactor)
-    readonly property real backgroundOpacity: Number(root._readConfigKey("backgroundOpacity") ?? 0.12)
-    readonly property real borderWidth: Number(root._readConfigKey("borderWidth") ?? 1)
+    property real backgroundOpacity: Number(root._readConfigKey("backgroundOpacity") ?? 0.12)
+    property real borderWidth: Number(root._readConfigKey("borderWidth") ?? 1)
     readonly property real borderOpacity: Number(root._readConfigKey("borderOpacity") ?? 0.2)
     readonly property string colorMode: String(root._readConfigKey("colorMode") ?? "auto")
     readonly property bool effectiveBlur: false
@@ -41,7 +41,7 @@ Item {
     property real scaledScreenWidth: 1920
     property real scaledScreenHeight: 1080
     property real regionBrightnessSpread: 0
-    readonly property bool showBackground: Boolean(root._readConfigKey("showBackground") ?? true)
+    property bool showBackground: Boolean(root._readConfigKey("showBackground") ?? true)
     property bool powerActive: true
     property bool motionActive: root.visible
     property bool widgetIris: true

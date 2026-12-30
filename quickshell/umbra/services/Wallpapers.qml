@@ -68,7 +68,7 @@ Singleton {
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
 
-    readonly property bool applying: applyProc.running
+    readonly property bool applying: applyProc.running || Palettes.waiting !== ""
 
     signal changed()
     signal folderChanged()
@@ -95,8 +95,9 @@ Singleton {
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return
-        applyProc.command = ["bash", "-c", 'exec "$1" --image "$2" --mode "$3" > /tmp/switchwall-debug.log 2>&1', "_", Directories.wallpaperSwitchScriptPath, path, darkMode ? "dark" : "light"]
-        applyProc.running = true
+        // colours seen before are shown at once, the script brings the rest. It keeps the order itself when several are picked in a row
+        Palettes.show(Palettes.keyOf(Config.options?.bars?.theme ?? "", path, Config.options?.colours?.accent ?? ""), null)
+        Quickshell.execDetached(["bash", "-c", 'exec "$1" --image "$2" --mode "$3" > "${XDG_RUNTIME_DIR:-/tmp}/umbra-colours.log" 2>&1', "_", Directories.wallpaperSwitchScriptPath, path, darkMode ? "dark" : "light"])
         root.changed()
     }
 

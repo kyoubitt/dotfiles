@@ -49,8 +49,8 @@ Scope {
         today: { src: Qt.resolvedUrl("TodayPopup.qml"), w: 808, h: 0, at: "middle" },
         media: { src: Qt.resolvedUrl("MusicPanel.qml"), w: 480, h: 0, at: "left" },
         volume: { src: Qt.resolvedUrl("SoundPanel.qml"), w: 380, h: 0, at: "right" },
-        wifi: { src: Qt.resolvedUrl("WifiPanel.qml"), w: 580, h: 0, at: "right" },
-        bt: { src: Qt.resolvedUrl("BluetoothPanel.qml"), w: 580, h: 0, at: "right" },
+        wifi: { src: Qt.resolvedUrl("WifiPanel.qml"), w: 620, h: 0, at: "right" },
+        bt: { src: Qt.resolvedUrl("BluetoothPanel.qml"), w: 620, h: 0, at: "right" },
         battery: { src: Qt.resolvedUrl("BatteryPanel.qml"), w: 380, h: 0, at: "right" },
         notifications: { src: Qt.resolvedUrl("NotificationCentre.qml"), w: 420, h: 0, at: "right" },
         clipboard: { src: Qt.resolvedUrl("ClipboardPanel.qml"), w: 420, h: 0, at: "right" },
@@ -134,7 +134,8 @@ Scope {
                 id: stage
                 readonly property var sheet: BarState.sheet(root.lastSide)
                 clip: true
-                y: root.top; width: sheet.width; height: sheet.drop
+                // the bar's part belongs to it as well: today's sky begins at the very top
+                y: 0; width: sheet.width; height: root.top + sheet.drop
                 x: root.place(root.lastSide, width, win.width)
                 visible: pl.active
                 readonly property real enter: Math.max(0, Math.min(1, sheet.p * 4))
@@ -155,7 +156,7 @@ Scope {
                     width: item?.contentWidth ?? root.lastSpec?.w ?? 0
                     height: root.lastSpec ? (root.lastSpec.h > 0 ? root.lastSpec.h : Math.min(win.height - root.top - 24, item?.contentHeight ?? 420)) : 0
                     x: root.lastSide === "left" ? 0 : root.lastSide === "right" ? parent.width - width : Math.round((parent.width - width) / 2)
-                    y: Math.round((1 - stage.enter) * 14)
+                    y: root.top + Math.round((1 - stage.enter) * 14)
                     onLoaded: { item.visible = true; if (root.popup?.tab && item.gotoTab) item.gotoTab(root.popup.tab) }
                 }
                 Binding { target: stage.sheet; property: "w"; value: pl.width; when: pl.active && root.spec !== null }

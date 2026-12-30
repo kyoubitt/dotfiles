@@ -307,6 +307,13 @@ file_manager() {
   fi
 }
 
+window_pictures() {
+  try "The parts written in C++ could not be built. The shell works without them, a little slower" bash "$REPO/quickshell/plugin/build.sh" --if-needed
+  # Alt+Tab and the screenshot keys go through this one
+  local key="$HOME/.local/lib/umbra/umbra-key"
+  [[ -x "$key" ]] || { mkdir -p "${key%/*}"; ln -sfn "$REPO/quickshell/umbra/scripts/key.sh" "$key"; }
+}
+
 # theme <name> <folder it makes> <git url> <folder with its install.sh> <arguments>...
 theme() {
   [[ ! -d "$HOME/$2" ]] || return 0
@@ -355,7 +362,7 @@ finish() {
   cat << EOF
 
   Super+A       launcher      Super+W        wallpapers
-  Super+Escape  overview      Super+Shift+E  power
+  Super+Tab     overview      Super+Shift+E  power
   Super+E       files         Super+Shift+Q  lock
 
   umbra help          all commands
@@ -405,6 +412,7 @@ EOF
   step "Login screen" login_screen
   step "Colours from the wallpaper" colours
   step "File manager" file_manager
+  step "Window pictures" window_pictures
   ! $WANT_THEMES || step "Themes and icons" themes
   step "Services" services
   step "Last checks" start_shell

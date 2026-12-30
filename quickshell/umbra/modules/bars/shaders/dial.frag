@@ -22,9 +22,8 @@ void main() {
     float side = abs(t - k) * wide, half_ = mix(0.45, 1.0, near) * mix(1.0, 1.5, big), len = mix(2.0, 7.0, near) * mix(1.0, 1.7, big);
     float s = smoothstep(half_ + 0.6, half_ - 0.4, side) * smoothstep(len + 0.7, len - 0.7, abs(off));
     float gap = 6.2831853 / max(hours, 1.0), at = abs(fract((ang - 1.5707963 - turned) / gap + 0.5) - 0.5) * gap * length(p);
-    s *= smoothstep(0.0, 7.0, at - mix(17.0, 33.0, near * near));
+    s *= smoothstep(0.0, 7.0, at - mix(17.0, 33.0, near * near) - 24.0 * abs(cos(ang)));
     float front = pow(near, 10.0);
     vec4 c = mix(color, lit, front) * s * mix(0.16, 0.95, near * near);
-    c += lit * exp(-abs(off) / 13.0) * front * 0.22;                    // the light under the hour in front
     fragColor = c * qt_Opacity;
 }

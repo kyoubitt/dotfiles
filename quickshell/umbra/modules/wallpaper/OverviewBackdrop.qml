@@ -35,7 +35,9 @@ Variants {
         WlrLayershell.namespace: "quickshell:wOverviewBackdrop"
         anchors { top: true; bottom: true; left: true; right: true }
 
-        visible: (wBackdrop.enable ?? true) && NiriService.inOverview
+        // Always there: it is also what niri softens behind see-through windows and panels, so the glass shows the shell's
+        // own wallpaper and never one another program still holds.
+        visible: wBackdrop.enable ?? true
         color: "transparent"
 
         // Static blur of the wallpaper image itself (GPU layer effect, computed
@@ -49,7 +51,7 @@ Variants {
             cache: true
             asynchronous: true
             sourceSize.height: 270           // it is blurred anyway
-            visible: panelRoot.visible; smooth: true
+            visible: panelRoot.visible; smooth: true; retainWhileLoading: true
 
             layer.enabled: Appearance.effectsEnabled
             layer.effect: MultiEffect {
@@ -58,12 +60,14 @@ Variants {
                 blurEnabled: Appearance.effectsEnabled
                 blur: panelRoot.overviewBlur
                 blurMax: panelRoot.overviewBlurMax
+                autoPaddingEnabled: false        // or its edges would be see-through
             }
         }
 
         Rectangle {
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, panelRoot.overviewDim)
+            visible: NiriService.inOverview
         }
     }
 }

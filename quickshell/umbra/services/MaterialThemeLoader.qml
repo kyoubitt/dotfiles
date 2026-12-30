@@ -32,7 +32,12 @@ Singleton {
             return;
         }
 
-        const json = JSON.parse(fileContent)
+        if (Palettes.waiting !== "") return
+        root.apply(JSON.parse(fileContent))
+    }
+    Connections { target: Palettes; function onShades(palette: var): void { if (root.isAutoTheme) root.apply(palette) } function onDone(): void { root.reapplyTheme(); delayedFileRead.start() } }
+
+    function apply(json) {
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase

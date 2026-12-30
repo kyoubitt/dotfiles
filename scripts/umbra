@@ -11,13 +11,14 @@ umbra <command>
   left | right         side panels
   notifications        what came in
   menu                 app launcher
-  settings             settings window
+  settings             settings, from the side
   fingerprint          set up the fingerprint reader
   popup <name>         today, notifications, media, volume, network, battery, sysmon, system
   wallpaper [file]     pick a wallpaper, or set this one (colours follow everywhere)
   random               a random wallpaper
   browser [which|name] open your browser, say which one it is, or change it (umbra browser librewolf)
   restart              restart the shell
+  rebuild              build the plugin for live window pictures again (after a Qt update)
   log                  the shell's log
   doctor               check that everything the shell needs is there
   ipc <target> <fn>    anything else (umbra ipc show lists it all)
@@ -62,6 +63,9 @@ doctor() {
     else no "can't find your apps (XDG_DATA_DIRS lacks /usr/share)" "umbra restart"; fi
   fi
   if jq -e . "$conf/umbra-shell/config.json" > /dev/null 2>&1; then ok "settings file"; else no "settings file missing or broken" "run install.sh --update"; fi
+  if ! [[ -s "$HOME/.local/lib/umbra/Umbra/Windows/libumbrawindows.so" ]]; then no "live window pictures are not built, screenshots are used" "umbra rebuild"
+  elif grep -qs 'the plugin does not load\|niri sends no pictures' "$HOME/.cache/quickshell-umbra.log"; then no "live window pictures don't work, screenshots are used" "umbra rebuild"
+  else ok "live window pictures"; fi
 
   echo "Programs"
   for item in niri awww wallust matugen jq swayidle wlsunset cliphist wl-copy cava playerctl brightnessctl notify-send; do
@@ -142,6 +146,7 @@ case "${1:-help}" in
     fi
     call wallpaper toggle ;;
   random) call wallpaper random ;;
+  rebuild) "$(realpath "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/umbra")/../plugin/build.sh" && exec "$0" restart ;;
   restart) exec "${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/shell.sh" restart ;;
   log) exec "${PAGER:-less}" "$HOME/.cache/quickshell-umbra.log" ;;
   doctor) doctor ;;

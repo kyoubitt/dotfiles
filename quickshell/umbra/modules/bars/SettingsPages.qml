@@ -33,13 +33,14 @@ QtObject {
         // ---- Look
         { head: "Look", name: "Glass", icon: "blur_on", blurb: "What panels, bar and windows are made of", groups: [
             { title: "", rows: [
-                { t: "looktiles", icon: "blur_on", label: "Glass", hint: "Clear is for the bar and the dock. Panels stay easy to read with all three", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
+                { t: "looktiles", icon: "blur_on", label: "Glass", hint: "Clear: bar and dock see-through. Frosted: softer. Dark: solid. The file manager follows", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
             { title: "Fine-tune", rows: [
+                { t: "glasspreview", label: "" },
                 { t: "step", icon: "opacity", hint: "Raise it if text is hard to read", label: "Darkness", path: "bars.glassTint", min: 0, max: 100, by: 5, def: 65, unit: "%" },
-                { t: "choice", icon: "water_drop", hint: "White is milk glass with dark text", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
-                { t: "toggle", icon: "blur_on", hint: "Frosted only", label: "Blur", path: "bars.glass.blur", def: true },
-                { t: "step", icon: "flare", label: "Light on the edge", path: "bars.glass.rim", min: 0, max: 200, by: 10, def: 100, unit: "%" },
-                { t: "step", icon: "lens_blur", hint: "On the lock screen and power menu", label: "Bend", path: "bars.glass.bend", min: 0, max: 200, by: 10, def: 100, unit: "%" } ] } ] },
+                { t: "step", icon: "flare", hint: "From above, as if a lamp hung over it", label: "Light on the glass", path: "bars.glass.rim", min: 0, max: 200, by: 10, def: 100, unit: "%" },
+                { t: "step", icon: "lens_blur", hint: "The round buttons of the power menu", label: "Bend", path: "bars.glass.bend", min: 0, max: 200, by: 10, def: 100, unit: "%" },
+                { t: "choice", icon: "water_drop", hint: "White is milk glass", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
+                { t: "toggle", icon: "blur_on", hint: "Softens the wallpaper behind the glass", label: "Blur", path: "bars.glass.blur", def: true } ] } ] },
         { head: "Look", name: "Theme and colours", icon: "format_paint", blurb: "Everything takes its colours from here", groups: [
             { title: "", rows: [
                 { t: "themes", icon: "format_paint", hint: "From wallpaper takes the colours of the picture", label: "Theme", keep: true },
@@ -106,11 +107,7 @@ QtObject {
         { head: "Panels", name: "Desktop widgets", icon: "widgets", blurb: "", groups: [
             { title: "", rows: [
                 { t: "cards", icon: "widgets", label: "Desktop widgets" },
-                { t: "actions", icon: "open_with", label: "Arrange", acts: [ { text: "Arrange on screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "toggle"] }, { text: "Show all", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgets", "toggleAll"] } ] } ] },
-            { title: "Grid", rows: [
-                { t: "toggle", icon: "align_horizontal_left", label: "Widgets snap to a grid", path: "bars.board.snap", def: true },
-                { t: "toggle", icon: "grid_on", label: "Draw the grid", path: "bars.board.showGrid", def: true },
-                { t: "choice", icon: "grid_4x4", hint: "In pixels, 0 is off", label: "Grid size", path: "bars.board.grid", opts: [0, 8, 16, 32, 64], def: 32 } ] } ] },
+                { t: "actions", icon: "open_with", label: "Arrange", acts: [ { text: "Arrange on screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "toggle"] }, { text: "Show all", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgets", "toggleAll"] } ] } ] } ] },
         // ---- Apps
         { head: "Apps", name: "Launcher and browser", icon: "search", blurb: "", groups: [
             { title: "Launcher", rows: [
@@ -132,7 +129,7 @@ QtObject {
                 { t: "toggle", icon: "timer_3_alt_1", label: "Count down before it starts", path: "bars.shots.countdown", def: true },
                 { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "very", l: "Very good" }, { v: "best", l: "Best" }] },
                 { t: "choice", icon: "speed", label: "Frames per second", hint: BarTools.fastest < 100 ? "Your screen shows " + BarTools.fastest : "Higher is smoother", path: "bars.shots.fps", def: 30, opts: [24, 30, 60, 120].filter(n => n <= Math.max(30, BarTools.fastest)).map(n => ({ v: n, l: String(n) })) },
-                { t: "toggle", icon: "visibility_off", label: "Hide the buttons when recording the whole screen", hint: "They would be in the video. Pause and stop are in the bar", path: "bars.shots.pillHide", def: false },
+                { t: "toggle", icon: "picture_in_picture", label: "Floating buttons while recording", hint: "Pause and stop are always in the bar", path: "bars.shots.pill", def: false },
                 { t: "text", icon: "folder", label: "Video folder", path: "bars.shots.videoFolder", def: "", ghost: "Videos/Recordings" } ]) } ] },
         { head: "Apps", name: "Terminal and files", icon: "terminal", blurb: "", groups: [
             { title: "Terminal", rows: [
@@ -150,7 +147,7 @@ QtObject {
                 { t: "actions", icon: "tune", label: "Shape the sound", acts: [{ text: "Open", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "barpopup", "open", "media"] }] } ] } ] },
         { head: "Apps", name: "Game mode", icon: "sports_esports", blurb: "Quiet and fast while you play", groups: [
             { title: "", rows: [
-                { t: "toggle", icon: "fullscreen", label: "Start with a full screen game", hint: "Films don't count. The quick panel has a switch for by hand", path: "gameMode.auto", def: true },
+                { t: "toggle", icon: "play_circle", label: "Start when a game opens", hint: "And ends when it closes. The quick panel has a switch for by hand", path: "gameMode.auto", def: true },
                 { t: "toggle", icon: "notifications_paused", label: "Messages wait", hint: "Urgent ones still come through. Afterwards one message says who wrote", path: "gameMode.quiet", def: true },
                 { t: "toggle", icon: "animation", label: "No animations", path: "gameMode.disableAnimations", def: true },
                 { t: "toggle", icon: "blur_off", label: "No blur, no moving sound bars", path: "gameMode.disableEffects", def: true },
@@ -166,22 +163,21 @@ QtObject {
             { title: "Sounds", rows: [
                 { t: "toggle", icon: "music_note", label: "Clicks and chimes", path: "bars.sounds.enable", def: true },
                 { t: "slider", icon: "volume_up", label: "How loud", path: "bars.sounds.volume", def: 0.5 },
-                { t: "toggle", icon: "power_settings_new", label: "Power menu and lock screen", hint: "Rises while you hold a button. Lock, unlock, wrong password", path: "bars.sounds.power", def: true },
-                { t: "toggle", icon: "touch_app", label: "Buttons and sliders", hint: "Quiet taps, also in the equaliser. None in game mode or while recording", path: "bars.sounds.taps", def: true },
+                { t: "toggle", icon: "power_settings_new", label: "Power menu and lock screen", hint: "Holding a button, lock, unlock, wrong password", path: "bars.sounds.power", def: true },
+                { t: "toggle", icon: "touch_app", label: "Buttons and sliders", hint: "Also in the equaliser. None in game mode or while recording", path: "bars.sounds.taps", def: true },
                 { t: "toggle", icon: "photo_camera", label: "Screenshots and recordings", hint: "None of them is in the video", path: "bars.sounds.capture", def: true } ] } ] },
         // ---- Lock and power
         { head: "Lock and power", name: "Fingerprint", icon: "fingerprint", blurb: "", groups: [
             { title: "", rows: [
                 { t: "fingerprint", label: "Fingerprint reader" } ] },
             { title: "On the lock screen", rows: [
-                { t: "readertiles", icon: "fingerprint", label: "How it looks", path: "bars.lock.reader", def: "liquid", opts: [{ v: "liquid", l: "Liquid" }, { v: "orbit", l: "Orbit" }, { v: "scan", l: "Scanner" }] } ] } ] },
+                { t: "readertiles", icon: "fingerprint", label: "How it looks", path: "bars.lock.finger", def: "classic", opts: [{ v: "classic", l: "Calm" }, { v: "ring", l: "Ring" }, { v: "scanner", l: "Scanner" }, { v: "pulse", l: "Waves" }, { v: "orbit", l: "Orbit" }, { v: "liquid", l: "Liquid" }] } ] } ] },
         { head: "Lock and power", name: "Lock screen", icon: "lock", blurb: "", groups: [
             { title: "", rows: [
                 { t: "locktiles", icon: "animation", label: "How the desktop goes away", hint: "One of the ticked ones, by chance. None ticked: it just locks", path: "bars.lock.effects", def: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"],
                     opts: [{ v: "wave", l: "Wave" }, { v: "shatter", l: "Glass" }, { v: "curl", l: "Page" }, { v: "burn", l: "Fire" }, { v: "drop", l: "Water" }, { v: "flip", l: "Tiles" }, { v: "glitch", l: "Glitch" }] },
                 { t: "actions", icon: "visibility", label: "See it", hint: "The real thing, without needing your password: Enter closes it", acts: [{ text: "Show the lock screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "pseudoLock"] }] } ] },
             { title: "On it", rows: [
-                { t: "choice", icon: "schedule", label: "Clock", path: "bars.lock.clock", def: "glass", opts: [{ v: "glass", l: "Glass" }, { v: "plain", l: "Plain" }] },
                 { t: "toggle", icon: "partly_cloudy_day", label: "Show the weather", path: "bars.lock.weather", def: true },
                 { t: "toggle", icon: "memory", hint: "Processor, memory, heat and disk", label: "Show the computer", path: "bars.lock.system", def: true },
                 { t: "toggle", icon: "notifications", hint: "Who and how many, never what they say", label: "Show messages", path: "lock.showNotifications", def: true },
@@ -197,7 +193,7 @@ QtObject {
         // ---- Extras: a group for each, its switch first
         { head: "Extras", name: "Extras", icon: "extension", blurb: "Bigger things, each with its own switch", groups: [
             { title: "Alt+Tab", rows: [
-                { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "flip", opts: [{ v: "flip", l: "Flip" }, { v: "slices", l: "Slices" }, { v: "list", l: "List" }, { v: "none", l: "Nothing" }] } ] },
+                { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "flip", opts: [{ v: "flip", l: "Circle" }, { v: "row", l: "Side by side" }, { v: "list", l: "Names" }, { v: "none", l: "Nothing" }] } ] },
             { title: "Focus", rows: [
                 { t: "toggle", icon: "self_improvement", label: "Focus", hint: "Quiet minutes, from the quick panel, the tools or the launcher. The clock shows how long is left", path: "bars.extras.focus.show", def: true },
                 { t: "step", icon: "timer", label: "Usual length", path: "bars.extras.focus.minutes", min: 5, max: 180, by: 5, def: 25, unit: " min" },
@@ -216,7 +212,7 @@ QtObject {
             { title: "", rows: [
                 { t: "user", label: "You" } ] },
             { title: "Saved set-ups", rows: [
-                { t: "profiles", icon: "badge", hint: "Your wallpaper, look, bar and dock under one name", label: "Profiles" } ] } ] },
+                { t: "profiles", icon: "badge", hint: "Wallpaper, colours, bar and dock together, one click to switch", label: "Profiles" } ] } ] },
         { head: "You", name: "Screen time", icon: "hourglass_bottom", blurb: "How long each app was in front", groups: [
             { title: "", rows: [
                 { t: "screentime", label: "Screen time" } ] },

@@ -10,13 +10,11 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// The window switcher, most recently used first: the windows stand behind each other like cards in a box, the chosen one
-// in front; moving along flips it away and brings the next one forward.
+// The window switcher, most recently used first: turned cards one behind the other, the chosen one in front (Flip).
 //  - Alt+Tab (niri bind -> `ipc call switcher next`): each press moves along, releasing Alt switches.
 //  - `ipc call switcher toggle` (the "Windows" buttons): stays open for the mouse. Click
 //    switches, wheel moves, middle click closes a window, click outside leaves.
-// Thumbnails are taken when the switcher opens (windows with a stale one only); until one arrives
-// there is the app icon.
+// Until a picture arrives there is the app icon.
 Scope {
     id: root
 
@@ -24,11 +22,14 @@ Scope {
     property bool sticky: false
     property int index: 0
     property var entries: []
+
     property int turn: 0                    // like index, but it counts on past the ends, so the stack turns the way it was asked to
 
-    // Settings > Extras: "flip" and "slices" show pictures, "list" only names, "none" nothing at all, it just switches
-    readonly property string look: Config.options?.bars?.extras?.tabs?.look ?? "flip"
-    readonly property bool previews: look === "slices" || look === "flip"
+    // Settings > Extras: the flip, the windows side by side ("row"), only names ("list"), or nothing at all, it just switches ("none")
+    readonly property string look: { const l = Config.options?.bars?.extras?.tabs?.look ?? "flip"; return ["row", "list", "none"].includes(l) ? l : "flip" }
+    readonly property bool previews: look === "flip" || look === "row"
+    // the window pictures are made ready before the first press
+    Component.onCompleted: WindowPreviewService.initialize()
     readonly property int staleMs: 45000
 
     function iconFor(w: var): string { return AppSearch.windowIcon(w?.app_id ?? "", w?.title ?? "") }
@@ -111,32 +112,23 @@ Scope {
         Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(w.id)])
         const next = root.entries.filter((_, k) => k !== i)
         if (next.length === 0) { root.cancel(); return }
-        root.entries = next
-        root.index = Math.min(root.index, next.length - 1)
+        // a closed one before the chosen one: that stays in front
+        root.index = Math.min(i < root.index ? root.index - 1 : root.index, next.length - 1)
         root.turn = root.index
+        root.entries = next
     }
 
     // If the release of Alt is never seen (a very quick tap), an untouched list still lands somewhere.
     Timer { id: idle; interval: 1800; onTriggered: root.commit() }
 
-    // The Alt+Tab keys arrive through a FIFO (scripts/switcher-key.sh): a few milliseconds, where a
-    // `qs ipc` call takes close to a tenth of a second. `cat` ends when a writer closes, then listens again; it goes when the shell goes.
-    Process {
-        id: keyPipe
-        running: true
-        command: ["sh", "-c", "f=\"$XDG_RUNTIME_DIR/umbra-switcher\"; pkill -f \"^cat $f\\$\" 2>/dev/null; [ -p \"$f\" ] || { rm -f \"$f\"; mkfifo -m 600 \"$f\"; }; exec setpriv --pdeathsig TERM cat \"$f\""]
-        stdout: SplitParser {
-            onRead: line => {
-                const c = line.trim()
-                if (c === "next") root.show(1)
-                else if (c === "prev") root.show(-1)
-                else if (c === "overview") BarState.overview()
-                else if (c === "toggle") { if (root.open) root.cancel(); else root.begin(true, 1) }
-            }
+    KeyListener {
+        name: "switcher"
+        onPressed: word => {
+            if (word === "next") root.show(1)
+            else if (word === "prev") root.show(-1)
+            else if (word === "toggle") { if (root.open) root.cancel(); else root.begin(true, 1) }
         }
-        onExited: reopen.start()
     }
-    Timer { id: reopen; interval: 2; onTriggered: keyPipe.running = true }
 
     IpcHandler {
         target: "switcher"
@@ -165,9 +157,10 @@ Scope {
             WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Rectangle {
+                id: veil
                 anchors.fill: parent
                 color: "black"
-                opacity: root.revealed ? ({ list: 0.22, none: 0, flip: 0.7 })[root.look] ?? 0.58 : 0
+                opacity: root.revealed ? ({ list: 0.22, none: 0, row: 0.45 })[root.look] ?? (BarStyle.blur ? 0.55 : 0.72) : 0
                 Behavior on opacity { NumberAnimation { duration: BarStyle.ms(160) } }
             }
             MouseArea { anchors.fill: parent; enabled: root.revealed; onClicked: root.cancel(); onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1) }
@@ -189,184 +182,117 @@ Scope {
             }
             onVisibleChanged: if (visible) keys.forceActiveFocus()
 
-            Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: root.look === "list" ? listLook : root.look === "slices" ? sliceLook : flipLook }
+            property Item glass: null
+            BackgroundEffect.blurRegion: Region { item: !BarStyle.blur || !root.revealed ? null : root.look === "flip" ? veil : win.glass; radius: root.look === "flip" ? 0 : BarStyle.radiusPane }
+            Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: ({ list: listLook, row: rowLook })[root.look] ?? flipLook }
 
-            // ---- Flip: turned cards one behind the other, the chosen one in front
+            // ---- Circle: all windows round a circle, the chosen one in front
             Component {
                 id: flipLook
                 Item {
                     id: box
-                    readonly property int n: root.entries.length
-                    readonly property real k: Math.min(1, win.width / 1920, win.height / 1080)
-                    readonly property real tall: Math.round(590 * k)
-                    // where the front is; every card is so many steps behind it
-                    property real at: root.turn
-                    Behavior on at { enabled: root.revealed; NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutCubic } }
-                    property real rise: root.revealed ? 1 : 0
-                    Behavior on rise { NumberAnimation { duration: BarStyle.ms(240); easing.type: Easing.OutCubic } }
-
-                    Repeater {
-                        model: ScriptModel { values: root.entries; objectProp: "id" }
-                        delegate: Item {
-                            id: leaf
-                            required property var modelData
-                            required property int index
-                            // -1 to 0: flipping away past the viewer. 0: in front. 1, 2, ...: behind it
-                            readonly property real d: { const m = ((index - box.at) % box.n + box.n) % box.n; return m > box.n - 1 + 0.001 ? m - box.n : m }
-                            readonly property bool leaving: d < -0.001
-                            readonly property real deep: Math.max(0, d) * box.rise
-                            readonly property bool picked: root.index === index
-                            readonly property real aspect: { const s = modelData.layout?.window_size ?? [16, 9]; return Math.max(0.62, Math.min(1.72, s[0] / Math.max(1, s[1]))) }
-                            readonly property real size: leaving ? 1 - d * 0.5 : Math.pow(0.86, deep)
-                            property real back: 1                         // one that comes round to the end fades in there
-                            NumberAnimation { id: arrive; target: leaf; property: "back"; from: 0; to: 1; duration: BarStyle.ms(160) }
-                            onLeavingChanged: if (!leaving && d > 0.5) arrive.restart()
-
-                            height: box.tall; width: Math.round(height * aspect)
-                            x: Math.round(box.width * 0.5 - width / 2 - Math.min(3, box.n - 1) * 62 * box.k * box.rise)
-                            y: Math.round(box.height * 0.5 - height / 2 + 6 * box.k)
-                            z: leaving ? 100 : 50 - d
-                            visible: opacity > 0.01
-                            opacity: leaving ? Math.max(0, 1 + d * 1.5) : back * Math.max(0, Math.min(1, 6.5 - d)) * (picked ? 1 : box.rise)
-                            transform: [
-                                Rotation { origin.x: leaf.width * 0.5; origin.y: leaf.height / 2; axis { x: 0; y: 1; z: 0 } angle: leaf.leaving ? leaf.d * 70 : -34 * Math.min(1, leaf.deep) },
-                                Scale { origin.x: leaf.width / 2; origin.y: leaf.height / 2; xScale: leaf.size; yScale: leaf.size },
-                                Translate {
-                                    x: box.k * (leaf.leaving ? leaf.d * 620 : 470 * (1 - Math.pow(0.7, leaf.deep)) / 0.7 + 60 * Math.min(1, leaf.deep))
-                                    y: box.k * (leaf.leaving ? -leaf.d * 40 : -62 * (1 - Math.pow(0.8, leaf.deep)) / 0.8)
-                                }
-                            ]
-                            // drawn flat first, with a clear edge around it: a turned card keeps smooth sides
-                            layer.enabled: deep > 0.001 || leaving
-                            layer.smooth: true
-                            layer.sourceRect: Qt.rect(-3, -3, width + 6, height + 6)
-
-                            ClippingRectangle {
-                                anchors.fill: parent
-                                radius: BarStyle.radiusPane; color: BarStyle.surface
-                                SmartAppIcon { anchors.centerIn: parent; visible: shot.status !== Image.Ready; icon: root.iconFor(leaf.modelData); iconSize: 128 }
-                                Image {
-                                    id: shot
-                                    anchors.fill: parent
-                                    source: leaf.d < 7 ? (WindowPreviewService.getPreviewUrl(leaf.modelData.id) ?? "") : ""; sourceSize.width: 960
-                                    fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop; asynchronous: true; cache: false; retainWhileLoading: true
-                                }
-                                // further back is darker, and light falls on the near side of a turned card
-                                Rectangle { anchors.fill: parent; color: "black"; opacity: Math.min(0.55, 0.12 * leaf.deep) - (hover.hovered && !leaf.picked ? 0.1 : 0) }
-                                Rectangle {
-                                    anchors.fill: parent; opacity: Math.min(1, leaf.deep) + (leaf.leaving ? -leaf.d : 0)
-                                    gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.1) } GradientStop { position: 0.35; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.35) } }
-                                }
-                                SmartAppIcon { visible: opacity > 0; opacity: Math.min(1, leaf.deep); anchors { right: parent.right; bottom: parent.bottom; margins: 22 } icon: root.iconFor(leaf.modelData); iconSize: 56 }
-                            }
-                            Rectangle { anchors.fill: parent; radius: BarStyle.radiusPane; color: "transparent"; border.width: leaf.picked ? 2 : 1; border.color: leaf.picked ? BarStyle.accent : Qt.rgba(1, 1, 1, 0.16) }
-                            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: { root.index = leaf.index; root.commit() } }
-                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.closeWindow(leaf.index) }
-                        }
+                    readonly property real k: Math.min(1.6, win.width / 1920, win.height / 1080)
+                    readonly property var w: root.entries[root.index] ?? null
+                    Loader {
+                        id: stack
+                        anchors.fill: parent
+                        property bool plain: WindowPreviewService.plug === null
+                        source: plain ? "FlipCardsPlain.qml" : "FlipCards.qml"
+                        onStatusChanged: if (status === Loader.Error) plain = true       // an older plugin without the cards
+                        onLoaded: { item.owner = root; item.tall = Qt.binding(() => Math.round(460 * box.k)) }
                     }
-                    // what it is
+                    Connections {
+                        target: stack.item
+                        function onChosen(i: int): void { if (i < 0) root.cancel(); else { root.index = i; root.commit() } }
+                        function onClosed(i: int): void { root.closeWindow(i) }
+                        function onRolled(by: int): void { root.step(by) }
+                    }
+                    // what it is, under the front one
                     Row {
-                        id: what
-                        readonly property var w: root.entries[root.index] ?? null
-                        x: Math.round((box.width - width) / 2 - Math.min(3, box.n - 1) * 62 * box.k)      // under the front one
-                        y: Math.round(box.height / 2 + box.tall / 2 + 36 * box.k); spacing: 14; opacity: box.rise
-                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(what.w); iconSize: 38 }
+                        x: Math.round((box.width - width) / 2); y: Math.round(box.height / 2 + (stack.item?.drop ?? 0) + 230 * box.k + 30 * box.k); spacing: 14
+                        opacity: root.revealed ? 1 : 0; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
+                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(box.w); iconSize: 38 }
                         BarText {
                             anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 760 * box.k); elide: Text.ElideRight; textFormat: Text.PlainText
-                            text: root.nameOf(what.w); font.pixelSize: BarStyle.px(23); font.weight: Font.Bold; color: "#ffffff"
+                            text: root.nameOf(box.w); font.pixelSize: BarStyle.px(23); font.weight: Font.Bold; color: "#ffffff"
                         }
                     }
                 }
             }
 
-            // ---- Slices: the chosen window large in the middle, the others lean away beside it as slim slices
+            // ---- Row: the windows side by side in their own shapes, as large as they fit
             Component {
-                id: sliceLook
+                id: rowLook
                 Item {
-                    id: stage
+                    id: box
                     readonly property int n: root.entries.length
-                    readonly property real k: Math.min(1, win.width / 1920, win.height / 1000)
-                    readonly property real big: Math.round(540 * k)
-                    readonly property real slim: Math.round(112 * k)
-                    function wide(w: var): real { const s = w?.layout?.window_size ?? [16, 9]; return Math.round(Math.max(big * 0.72, Math.min(big * 1.72, big * s[0] / Math.max(1, s[1])))) }
-                    readonly property real mid: wide(root.entries[root.index])
-                    opacity: root.revealed ? 1 : 0
-                    scale: root.revealed ? 1 : 0.95
-                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(130) } }
-                    Behavior on scale { NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
-
-                    Repeater {
-                        model: ScriptModel { values: root.entries; objectProp: "id" }
-                        delegate: Item {
-                            id: card
-                            required property var modelData
-                            required property int index
-                            // how far from the middle, the short way round
-                            readonly property int off: { const h = Math.floor(stage.n / 2); return ((index - root.index + stage.n + h) % stage.n) - h }
-                            readonly property int far: Math.abs(off)
-                            readonly property bool picked: off === 0
-                            readonly property string preview: root.previews && far < 6 ? (WindowPreviewService.getPreviewUrl(modelData.id) ?? "") : ""
-                            readonly property bool moving: root.revealed     // the first picture is simply there
-                            property real lean: picked ? 0 : off < 0 ? 0.13 : -0.13
-                            z: 20 - far
-                            width: picked ? stage.mid : stage.slim
-                            height: picked ? stage.big : Math.round(stage.big * (0.86 - 0.05 * far))
-                            x: Math.round(stage.width / 2 - width / 2 + (picked ? 0 : Math.sign(off) * (stage.mid / 2 + 40 * stage.k + stage.slim / 2 + (far - 1) * (stage.slim + 16 * stage.k))))
-                            y: Math.round(stage.height / 2 - 30 * stage.k - height / 2)
-                            opacity: far > 4 ? 0 : 1
-                            visible: opacity > 0
-                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, card.lean, 0, -card.lean * card.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
-                            component Glide: NumberAnimation { duration: BarStyle.ms(230); easing.type: Easing.OutCubic }
-                            Behavior on x { enabled: card.moving; Glide {} }
-                            Behavior on y { enabled: card.moving; Glide {} }
-                            Behavior on width { enabled: card.moving; Glide {} }
-                            Behavior on height { enabled: card.moving; Glide {} }
-                            Behavior on lean { enabled: card.moving; Glide {} }
-                            Behavior on opacity { enabled: card.moving; Glide {} }
-
-                            ClippingRectangle {
-                                anchors.fill: parent
-                                radius: card.picked ? BarStyle.radiusPane : BarStyle.radiusMedium
-                                color: BarStyle.surface
-                                SmartAppIcon {
-                                    anchors.centerIn: parent
-                                    visible: shot.status !== Image.Ready
-                                    icon: root.iconFor(card.modelData); iconSize: card.picked ? 112 : 48
-                                }
-                                Image {
-                                    id: shot
-                                    // as large as in the middle all the time, so a slice is a cut through the window and not a small copy
-                                    anchors.centerIn: parent
-                                    width: Math.max(parent.width, Math.round(parent.height * (stage.wide(card.modelData) / stage.big))); height: parent.height
-                                    source: card.preview; sourceSize.width: 900
-                                    fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop
-                                    asynchronous: true; cache: false
-                                    opacity: status === Image.Ready ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(150) } }
-                                }
-                                Rectangle { anchors.fill: parent; color: "black"; opacity: card.picked ? 0 : hover.hovered ? 0.05 : 0.12 + 0.1 * card.far; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(160) } } }
-                                SmartAppIcon {
-                                    visible: !card.picked && shot.status === Image.Ready
-                                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-                                    icon: root.iconFor(card.modelData); iconSize: Math.round(40 * stage.k)
-                                }
-                            }
-                            Rectangle { anchors.fill: parent; radius: card.picked ? BarStyle.radiusPane : BarStyle.radiusMedium; color: "transparent"; border.width: card.picked ? 2 : 1; border.color: card.picked ? BarStyle.accent : Qt.rgba(1, 1, 1, 0.12) }
-                            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: { root.index = card.index; root.commit() } }
-                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.closeWindow(card.index) }
+                    readonly property real k: Math.min(1, win.width / 1920, win.height / 1080)
+                    readonly property int pad: 14                       // the plate round a window
+                    readonly property int foot: 46                      // its name
+                    readonly property real room: win.width - 160 * k
+                    function shape(w: var): real { const s = w?.layout?.window_size ?? [16, 9]; return Math.max(0.6, Math.min(1.9, s[0] / Math.max(1, s[1]))) }
+                    // one line as long as they stay large in it, then two, three. Worked out once, when a window comes or goes
+                    readonly property var plan: {
+                        const all = root.entries.map(w => shape(w)), n = all.length
+                        let best = null
+                        for (let rows = 1; rows <= Math.min(4, n); rows++) {
+                            const per = Math.ceil(n / rows), lines = []
+                            for (let i = 0; i < n; i += per) lines.push(all.slice(i, i + per))
+                            let h = Math.min(430 * k, (win.height - 150 * k) / lines.length - 2 * pad - foot)
+                            for (const l of lines) h = Math.min(h, (room - l.length * 2 * pad) / l.reduce((a, x) => a + x, 0))
+                            if (!best || h > best.h * 1.45) best = { h: Math.floor(h), lines: lines }
                         }
+                        if (!best) return { w: 0, h: 0, at: [] }
+                        const H = best.h, line = H + 2 * pad + foot, wide = l => l.reduce((a, x) => a + Math.round(x * H) + 2 * pad, 0), W = Math.max(...best.lines.map(wide)), at = []
+                        best.lines.forEach((l, r) => { let x = Math.round((W - wide(l)) / 2); for (const a of l) { const w = Math.round(a * H); at.push({ x: x, y: r * line, w: w + 2 * pad, h: line }); x += w + 2 * pad } })
+                        return { w: W, h: best.lines.length * line, at: at }
                     }
-                    // what it is, under the middle one
-                    Row {
-                        readonly property var w: root.entries[root.index] ?? null
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: Math.round(stage.height / 2 + stage.big / 2 + 2); spacing: 12
-                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(parent.w); iconSize: 30 }
-                        BarText {
-                            anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 640 * stage.k); elide: Text.ElideRight; textFormat: Text.PlainText
-                            text: root.nameOf(parent.w); font.pixelSize: BarStyle.px(18); font.weight: Font.DemiBold; color: "#ffffff"
+                    Item {
+                        id: panel
+                        Component.onCompleted: win.glass = panel
+                        anchors.centerIn: parent; width: box.plan.w + 32; height: box.plan.h + 32
+                        opacity: root.revealed ? 1 : 0; scale: root.revealed ? 1 : 0.97
+                        Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
+                        Behavior on scale { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
+                        GlassPane { anchors.fill: parent }
+                        // the plate slides to the chosen one
+                        Rectangle {
+                            readonly property var to: box.plan.at[root.index] ?? { x: 0, y: 0, w: 0, h: 0 }
+                            x: 16 + to.x; y: 16 + to.y; width: to.w; height: to.h; radius: BarStyle.radiusMedium + 4; color: BarStyle.accent
+                            component Glide: NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic }
+                            Behavior on x { enabled: root.revealed; Glide {} }
+                            Behavior on y { enabled: root.revealed; Glide {} }
+                            Behavior on width { enabled: root.revealed; Glide {} }
+                        }
+                        Repeater {
+                            model: ScriptModel { values: root.entries; objectProp: "id" }
+                            delegate: Item {
+                                id: one
+                                required property var modelData
+                                required property int index
+                                readonly property bool picked: root.index === index
+                                readonly property var at: box.plan.at[index] ?? { x: 0, y: 0, w: 0, h: 0 }
+                                readonly property color ink: picked ? BarStyle.inkOnAccent : BarStyle.text
+                                x: 16 + at.x; y: 16 + at.y; width: at.w; height: at.h
+                                Rectangle { anchors { fill: parent; margins: 4 } radius: BarStyle.radiusMedium; color: BarStyle.card; visible: hover.hovered && !one.picked }
+                                Item {
+                                    x: box.pad; y: box.pad; width: parent.width - 2 * box.pad; height: parent.height - 2 * box.pad - box.foot + 8
+                                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.cardHighSolid; visible: !shot.ready; SmartAppIcon { anchors.centerIn: parent; icon: root.iconFor(one.modelData); iconSize: Math.min(96, parent.height * 0.4) } }
+                                    WindowShot { id: shot; anchors.fill: parent; win: one.modelData.id; live: one.picked && root.revealed; radius: BarStyle.radiusMedium }
+                                }
+                                Row {
+                                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 11 } spacing: 9
+                                    SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(one.modelData); iconSize: 26 }
+                                    BarText {
+                                        anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, one.width - 2 * box.pad - 36); elide: Text.ElideRight; textFormat: Text.PlainText
+                                        text: root.nameOf(one.modelData); font.pixelSize: BarStyle.px(15); font.weight: one.picked ? Font.Bold : Font.Medium; color: one.ink
+                                    }
+                                }
+                                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: { root.index = one.index; root.commit() } }
+                                TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.closeWindow(one.index) }
+                                PanelButton { visible: hover.hovered && root.sticky; anchors { right: parent.right; top: parent.top; margins: box.pad + 6 } size: 30; iconSize: 18; icon: "close"; onTapped: root.closeWindow(one.index) }
+                            }
                         }
                     }
                 }
@@ -378,6 +304,7 @@ Scope {
                 Item {
                     Rectangle {
                         id: panel
+                        Component.onCompleted: win.glass = panel
                         readonly property int line: 48
                         anchors.centerIn: parent
                         width: Math.min(win.width - 80, 620); height: Math.min(win.height - 160, root.entries.length * line + 20)

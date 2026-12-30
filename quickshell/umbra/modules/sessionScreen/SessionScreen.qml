@@ -86,7 +86,7 @@ Scope {
         }
         HoldLogic {
             id: hold
-            onHoldingChanged: if (holding && !fired) Ilya.Sounds.charge(fillSeconds); else Ilya.Sounds.chargeEnd()
+            onHoldingChanged: if (holding && !fired) Ilya.Sounds.charge(); else Ilya.Sounds.chargeEnd()
             onFiredChanged: if (fired) { Ilya.Sounds.chargeEnd(); Ilya.Sounds.power("full") }
             width: 128; height: 128
             weight: sb.weight
@@ -125,7 +125,7 @@ Scope {
                 LockBackdrop {
                     id: wall
                     anchors.fill: parent
-                    clear: 1
+                    sharp: true
                     visible: !fx.covered
                 }
                 ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
@@ -134,7 +134,6 @@ Scope {
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round(parent.height * 0.11 - 24 * (1 - Math.min(1, content.enter * 1.6)))
                     opacity: fx.covered ? 0 : (content.fadeBackdrop ? 1 - content.leave : 1)
-                    backdrop: behind
                 }
 
                 MouseArea { anchors.fill: parent; onClicked: if (content.chosen < 0) GlobalStates.sessionOpen = false }
@@ -154,11 +153,11 @@ Scope {
                     // fx is how the screen goes once the capsule has fired (ExitFx): fade to black, dim under a moon, or CRT off
                     readonly property var hidden: [...(Config.options?.bars?.power?.hidden ?? [])]
                     readonly property var actions: [
-                        { id: "logout", icon: "logout", label: "Log out", weight: 0.9, cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
-                        { id: "lock", icon: "lock", label: "Lock", weight: 0.6, lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
-                        { id: "sleep", icon: "bedtime", label: "Sleep", weight: 0.8, cmd: ["sh", "-c", "sleep 1; systemctl suspend"] },
-                        { id: "restart", icon: "restart_alt", label: "Restart", weight: 1.3, cmd: ["systemctl", "reboot"] },
-                        { id: "off", icon: "power_settings_new", label: "Shut down", weight: 1.6, danger: true, cmd: ["systemctl", "poweroff"] }
+                        { id: "logout", icon: "logout", label: "Log out", tells: "Closes your windows and goes to the login screen", weight: 0.9, cmd: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
+                        { id: "lock", icon: "lock", label: "Lock", tells: "Your windows stay open", weight: 0.6, lock: true, cmd: ["/usr/bin/qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"] },
+                        { id: "sleep", icon: "bedtime", label: "Sleep", tells: "Your windows stay open, and it uses almost no battery", weight: 0.8, cmd: ["systemctl", "suspend"] },
+                        { id: "restart", icon: "restart_alt", label: "Restart", tells: "Closes everything and starts again", weight: 1.3, cmd: ["systemctl", "reboot"] },
+                        { id: "off", icon: "power_settings_new", label: "Shut down", tells: "Closes everything and turns off", weight: 1.6, danger: true, cmd: ["systemctl", "poweroff"] }
                     ].filter(a => !content.hidden.includes(a.id))
                     property string hintText: ""
                     readonly property int near: { for (let i = 0; i < caps.count; i++) if (caps.itemAt(i)?.hovered) return i; return sel }
@@ -197,7 +196,7 @@ Scope {
                     NumberAnimation on enter { id: enterAnim; from: 0; to: 1; duration: BarStyle.motionNormal; running: true }
                     NumberAnimation { id: leaveAnim; target: content; property: "leave"; from: 0; to: 1; duration: 340; easing.type: Easing.InOutCubic }
                     // If the effect never gets to send the command (no frames are being drawn), send it and close anyway
-                    Timer { id: exitGuard; interval: 1600; onTriggered: if (!content.sent) content.finish() }
+                    Timer { id: exitGuard; interval: fx.fireAt + 700; onTriggered: if (!content.sent) content.finish() }
                     // Lock: close once the lock screen covers us, or after a moment if it never does
                     Timer { id: lockWait; interval: 1500; onTriggered: content.finish() }
                     Connections {
@@ -249,7 +248,7 @@ Scope {
                     }
                     BarText {
                         anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 34
-                        text: content.warn || content.hintText || "Hold to confirm"
+                        text: content.warn || content.hintText || content.at?.tells || "Hold a button to use it"
                         opacity: content.enter * (1 - content.leave)
                         font.pixelSize: BarStyle.px(15); font.weight: content.warn !== "" ? Font.DemiBold : Font.Medium; color: content.warn !== "" ? BarStyle.warning : "#ffffff"; style: Text.Raised; styleColor: "#80000000"
                     }

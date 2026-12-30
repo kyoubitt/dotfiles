@@ -17,7 +17,7 @@ Rectangle {
     property string chosen: ""
     property bool failed: false
     readonly property bool atHome: folder === home
-    color: BarStyle.surface
+    color: "transparent"
     function up(): void { if (!atHome) { const p = folder.replace(/\/[^/]*$/, ""); folder = p.startsWith(home) ? p : home } }
     // a path as an address: spaces, # and % in names stay readable
     function url(p: string): string { return "file://" + p.split("/").map(encodeURIComponent).join("/") }

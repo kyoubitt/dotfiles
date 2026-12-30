@@ -122,6 +122,14 @@ Scope {
     // Record what is chosen: the area, the window or the screen. The overlay has to be gone first.
     readonly property var shots: Config.options?.bars?.shots ?? ({})
     function flip(key: string): void { Config.setNestedValue("bars.shots." + key, !root.shots[key]) }
+    // the pointer in the picture or not: a photo is frozen already, so it is taken once more
+    function flipPointer(): void {
+        if (root.video) { root.flip("pointer"); return }
+        root.flip("shotPointer")
+        if (!root.open || root.busy) return
+        again.sel = root.sel; root.open = false; again.restart()
+    }
+    Timer { id: again; property rect sel; interval: 140; onTriggered: { root.begin(root.mode); root.sel = sel } }
     function setVideo(on: bool): void {
         if (on && BarTools.recordPhase !== "idle") return
         root.video = on
@@ -212,22 +220,10 @@ Scope {
         }
     }
 
-    // The screenshot keys arrive through a FIFO (scripts/screenshot-key.sh): a few milliseconds, where a
-    // `qs ipc` call takes close to a tenth of a second. `exec cat` ends when a writer closes, then listens again.
-    Process {
-        id: keyPipe
-        running: true
-        command: ["sh", "-c", "f=\"$XDG_RUNTIME_DIR/umbra-screenshot\"; pkill -f \"^cat $f\\$\" 2>/dev/null; [ -p \"$f\" ] || { rm -f \"$f\"; mkfifo -m 600 \"$f\"; }; exec cat \"$f\""]
-        stdout: SplitParser {
-            onRead: line => {
-                const c = line.trim()
-                if (c === "last") root.editLast()
-                else if (c === "region" || c === "screen" || c === "window") root.start(c)
-            }
-        }
-        onExited: reopen.start()
+    KeyListener {
+        name: "screenshot"
+        onPressed: word => { if (word === "last") root.editLast(); else if (["region", "screen", "window"].includes(word)) root.start(word) }
     }
-    Timer { id: reopen; interval: 2; onTriggered: keyPipe.running = true }
 
     ScreenshotEditor { id: editor }
     ShotCard { id: corner; onEdit: path => editor.edit(path) }
@@ -476,10 +472,10 @@ Scope {
                             width: winList.cell; height: Math.round(width * 0.6) + 34
                             scale: picked ? 1.02 : 1
                             Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } }
-                            ClippingRectangle {
+                            Rectangle {
                                 width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: BarStyle.surface
-                                Image { id: pic; anchors.fill: parent; source: { WindowPreviewService.previewCache; return WindowPreviewService.getPreviewUrl(one.modelData.id) } fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop; asynchronous: true; sourceSize.width: 960 }
-                                SmartAppIcon { visible: pic.status !== Image.Ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
+                                SmartAppIcon { visible: !pic.ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
+                                WindowShot { id: pic; anchors.fill: parent; win: one.modelData.id; radius: parent.radius }
                             }
                             Rectangle { width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: "transparent"; border.width: one.picked ? 3 : 0; border.color: BarStyle.accent }
                             BarText { y: parent.height - 26; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: one.picked ? "white" : "#ccffffff"; text: one.modelData.title || one.modelData.app_id || "Window" }
@@ -525,7 +521,7 @@ Scope {
                     else if (event.key === Qt.Key_2) root.setMode("window")
                     else if (event.key === Qt.Key_3) root.setMode("screen")
                     else if (event.key === Qt.Key_V) root.setVideo(!root.video)
-                    else if (root.video && event.key === Qt.Key_P) root.flip("pointer")
+                    else if (event.key === Qt.Key_P) root.flipPointer()
                     else if (root.video && event.key === Qt.Key_A) root.flip("sound")
                     else if (root.video && event.key === Qt.Key_M) root.flip("mic")
                     else if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
@@ -659,7 +655,7 @@ Scope {
                         ShotButton { height: 40; width: 40; visible: !root.video; icon: "colorize"; tip: win.direct ? "Pick a colour  (C)" : "Pick a colour"; onTapped: root.pickColour() }
                         Named { id: sndBtn; visible: root.video; icon: root.shots.sound ? "volume_up" : "volume_off"; label: "Sound"; toggled: root.shots.sound ?? true; onTapped: root.flip("sound"); BarTip { text: "What the speakers play  (A)"; external: sndBtn.hovered } }
                         Named { id: micBtn; visible: root.video; icon: root.shots.mic ? "mic" : "mic_off"; label: "Mic"; toggled: root.shots.mic ?? false; onTapped: root.flip("mic"); BarTip { text: "Your microphone  (M)"; external: micBtn.hovered } }
-                        Named { id: ptrBtn; visible: root.video; icon: "arrow_selector_tool"; label: "Pointer"; toggled: root.shots.pointer ?? true; onTapped: root.flip("pointer"); BarTip { text: "Show the pointer in the video  (P)"; external: ptrBtn.hovered } }
+                        Named { id: ptrBtn; visible: root.video || win.direct; icon: "arrow_selector_tool"; label: root.video ? "Pointer" : ""; toggled: root.video ? root.shots.pointer ?? true : root.shots.shotPointer ?? false; onTapped: root.flipPointer(); BarTip { text: "Show the pointer  (P)"; external: ptrBtn.hovered } }
                         Gap { visible: !win.direct }
                         ShotButton { height: 40; width: 40; visible: !win.direct && win.whole && !root.video; icon: "edit"; tip: "Draw on it"; on: win.annotating; onTapped: marks.tool = win.annotating ? "select" : "arrow" }
                         ShotButton { height: 40; width: 40; visible: !win.direct && root.mode === "window" && !root.video; icon: "edit"; tip: "Draw on it"; onTapped: root.run("edit") }

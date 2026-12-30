@@ -46,7 +46,7 @@ IrisWidgetFace {
                 width: Math.min(parent.width, parent.height)
                 height: width
                 progress: root.fraction
-                tint: root.warm
+                tint: root.accent
                 stroke: Math.max(4, root.dp(9))
             }
             ColumnLayout {
@@ -97,7 +97,7 @@ IrisWidgetFace {
             Layout.fillWidth: true
             glyph: root.widget.isDaytime ? "light_mode" : "bedtime"
             text: IrisFaceData.capitalized(Translation.locale.toString(DateTime.clock.date, "dddd d"))
-            tint: root.warm
+            tint: root.accent
         }
         RowLayout {
             Layout.fillWidth: true
@@ -123,7 +123,9 @@ IrisWidgetFace {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignBottom
                 Layout.bottomMargin: root.dp(8)
-                text: root.remaining
+                text: root.contentWidth > root.dp(190) || root.minutesLeft < 60 ? root.remaining : Translation.tr("%1 left").arg(Translation.tr("%1 h").arg(Math.round(root.minutesLeft / 60)))
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 color: root.inkSecondary
                 size: 12.5
             }
@@ -144,7 +146,7 @@ IrisWidgetFace {
                     width: parent.width * root.fraction
                     height: parent.height
                     radius: height / 2
-                    color: root.warm
+                    color: root.accent
                 }
             }
             Repeater {
@@ -156,7 +158,7 @@ IrisWidgetFace {
                     text: modelData.glyph
                     fill: 1
                     iconSize: root.px(13)
-                    color: root.warm
+                    color: root.accent
                 }
             }
             Rectangle {
@@ -168,17 +170,17 @@ IrisWidgetFace {
                 color: root.ink
             }
         }
-        RowLayout {
+        // each number under its own hour
+        Item {
+            id: hours
             Layout.fillWidth: true
-            spacing: 0
+            Layout.preferredHeight: root.dp(14)
             Repeater {
                 model: [0, 6, 12, 18, 24]
                 FaceText {
                     required property int modelData
-                    required property int index
                     face: root
-                    Layout.fillWidth: true
-                    horizontalAlignment: index === 0 ? Text.AlignLeft : index === 4 ? Text.AlignRight : Text.AlignHCenter
+                    x: Math.max(0, Math.min(hours.width - width, hours.width * modelData / 24 - width / 2))
                     text: modelData
                     color: root.inkTertiary
                     size: 10.5

@@ -87,7 +87,7 @@ IrisWidgetFace {
                 glyph: Network.ethernet ? "lan" : Network.wifiEnabled ? "wifi" : "wifi_off"
                 label: Network.ethernet ? Translation.tr("Ethernet") : (Network.networkName || Translation.tr("Wi-Fi"))
                 on: Network.ethernet || Network.wifiEnabled
-                tint: IrisStyle.identity.blue
+                tint: root.accent
                 onToggled: Network.toggleWifi()
             }
             Toggle {
@@ -95,21 +95,21 @@ IrisWidgetFace {
                 label: BluetoothStatus.activeDeviceSummary() || Translation.tr("Bluetooth")
                 on: BluetoothStatus.enabled
                 available: BluetoothStatus.available
-                tint: IrisStyle.identity.blue
+                tint: root.accent
                 onToggled: { if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled }
             }
             Toggle {
                 glyph: Notifications.manualDndActive ? "do_not_disturb_on" : "do_not_disturb_off"
                 label: Translation.tr("Focus")
                 on: Notifications.manualDndActive
-                tint: IrisStyle.identity.indigo
+                tint: root.accent
                 onToggled: Notifications.toggleSilent()
             }
             Toggle {
                 glyph: "nightlight"
                 label: Translation.tr("Night light")
                 on: Hyprsunset.active
-                tint: IrisStyle.identity.orange
+                tint: root.accent
                 onToggled: Hyprsunset.toggle()
             }
             Toggle {
@@ -117,7 +117,7 @@ IrisWidgetFace {
                 glyph: "coffee"
                 label: Translation.tr("Keep awake")
                 on: Idle.inhibit
-                tint: IrisStyle.identity.yellow
+                tint: root.accent
                 onToggled: Idle.toggleInhibit()
             }
             Toggle {
@@ -125,7 +125,7 @@ IrisWidgetFace {
                 glyph: "sports_esports"
                 label: Translation.tr("Game mode")
                 on: GameMode.active
-                tint: IrisStyle.identity.green
+                tint: root.accent
                 onToggled: GameMode.toggle()
             }
             Toggle {
@@ -134,7 +134,7 @@ IrisWidgetFace {
                 label: Translation.tr("Microphone")
                 on: Audio.source !== null && !Audio.micMuted
                 available: Audio.source !== null
-                tint: IrisStyle.identity.orange
+                tint: root.accent
                 onToggled: Audio.toggleMicMute()
             }
             Toggle {
@@ -142,7 +142,7 @@ IrisWidgetFace {
                 glyph: Appearance.m3colors.darkmode ? "dark_mode" : "light_mode"
                 label: Translation.tr("Dark mode")
                 on: Appearance.m3colors.darkmode
-                tint: IrisStyle.identity.indigo
+                tint: root.accent
                 onToggled: Appearance.toggleDarkMode()
             }
         }

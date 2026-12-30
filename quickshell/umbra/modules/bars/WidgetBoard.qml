@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -9,9 +10,8 @@ import qs.services
 import qs.modules.common
 import qs.modules.desktopWidgets
 
-// Full-screen board for arranging the desktop cards: every enabled card shows as a frame at its real
-// place and size, drag it anywhere, and the position is written back to the card's settings (a corner
-// anchor plus margins), so the real card follows. Cards you have not added wait in the tray at the bottom.
+// The widget editor: your desktop without its windows, and the real cards on it. Drag one anywhere; it holds on to the edges
+// and the other cards when they line up. Its place is saved as a corner and two margins. New cards wait behind Add.
 Scope {
     id: root
 
@@ -33,8 +33,8 @@ Scope {
     function posOf(name: string, W: real, H: real): point {
         const c = root.cfg(name), card = WidgetRegistry.sizeOf(name)
         const a = c?.anchor ?? "topLeft"
-        const x = a.endsWith("Right") ? W - card.w - (c?.mx ?? 0) : a.endsWith("Left") ? (c?.mx ?? 0) : (W - card.w) / 2
-        const y = a.startsWith("bottom") ? H - card.h - (c?.my ?? 0) : a.startsWith("top") ? (c?.my ?? 0) : (H - card.h) / 2
+        const x = a.endsWith("Right") ? W - card.w - (c?.mx ?? 0) : a.endsWith("Left") ? (c?.mx ?? 0) : (W - card.w) / 2 + (c?.mx ?? 0)
+        const y = a.startsWith("bottom") ? H - card.h - (c?.my ?? 0) : a.startsWith("top") ? (c?.my ?? 0) : (H - card.h) / 2 + (c?.my ?? 0)
         return Qt.point(Math.round(x), Math.round(y))
     }
     // ---- Undo / redo / reset: a snapshot of every card's switch and place is kept before each change.
@@ -85,14 +85,6 @@ Scope {
     }
     function setCardScale(name: string, v: real): void { root.pushUndo(); WidgetRegistry.setScale(name, v) }
     function removeCard(name: string): void { root.pushUndo(); DesktopWidgets.set(name, false) }
-    // Lines a card up with the screen: left / centre / right, top / middle / bottom.
-    function alignTo(name: string, mode: string, W: real, H: real): void {
-        const p = root.posOf(name, W, H), sz = WidgetRegistry.sizeOf(name), m = 40
-        let x = p.x, y = p.y
-        if (mode === "left") x = m; else if (mode === "centre") x = (W - sz.w) / 2; else if (mode === "right") x = W - sz.w - m
-        else if (mode === "top") y = m; else if (mode === "middle") y = (H - sz.h) / 2; else if (mode === "bottom") y = H - sz.h - m
-        root.place(name, x, y, W, H)
-    }
     Timer { id: nudgeTimer; interval: 700 }
 
     function place(name: string, x: real, y: real, W: real, H: real): void { root.pushUndo(); root.placeRaw(name, x, y, W, H) }
@@ -106,22 +98,18 @@ Scope {
         const h = cx < W / 3 ? "Left" : cx > 2 * W / 3 ? "Right" : "Center"
         const v = cy < H / 3 ? "top" : cy > 2 * H / 3 ? "bottom" : "center"
         c.anchor = v + h
-        c.mx = h === "Left" ? x : h === "Right" ? Math.round(W - x - card.w) : 0
-        c.my = v === "top" ? y : v === "bottom" ? Math.round(H - y - card.h) : 0
+        c.mx = h === "Left" ? x : h === "Right" ? Math.round(W - x - card.w) : Math.round(x - (W - card.w) / 2)
+        c.my = v === "top" ? y : v === "bottom" ? Math.round(H - y - card.h) : Math.round(y - (H - card.h) / 2)
     }
-    readonly property var board: Config.options?.bars?.board ?? ({})
-    readonly property int grid: board.grid ?? 32
-    readonly property bool lock: board.snap ?? true
-    readonly property bool showGrid: board.showGrid ?? true
-    function setBoard(key: string, value: var): void { if (Config.options?.bars?.board) Config.options.bars.board[key] = value }
     function add(name: string): void {
         const c = root.cfg(name)
         if (!c) return
         const s = Quickshell.screens[0], card = WidgetRegistry.sizeOf(name)
-        const at = WidgetRegistry.snap((s.width - card.w) / 2, (s.height - card.h) / 2, card.w, card.h, s.width, s.height, [], root.grid, root.lock, false)
+        const at = WidgetRegistry.snap((s.width - card.w) / 2, (s.height - card.h) / 2, card.w, card.h, s.width, s.height, root.rects(name, s.width, s.height), 0, false, false)
         root.pushUndo()
         DesktopWidgets.set(name, true)
-        root.placeRaw(name, at.x, at.y, s.width, s.height)
+        const f = root.freeSpot(at.x, at.y, card.w, card.h, root.rects(name, s.width, s.height), s.width, s.height)
+        root.placeRaw(name, f.x, f.y, s.width, s.height)
     }
     function nudge(name: string, dx: int, dy: int): void {
         const s = Quickshell.screens[0], p = root.posOf(name, s.width, s.height)
@@ -159,7 +147,7 @@ Scope {
     // Packs the enabled cards left to right, top to bottom.
     function tidy(): void {
         const s = Quickshell.screens[0]
-        const g = Math.max(8, root.grid)
+        const g = 8
         root.pushUndo()
         let x = Math.ceil(60 / g) * g, y = Math.ceil(110 / g) * g, rowH = 0
         for (const card of WidgetRegistry.cards) {
@@ -181,8 +169,8 @@ Scope {
             property bool pickerOpen: false
             property real guideX: -1
             property real guideY: -1
-            property var ghost: null      // { x, y, w, h } where the dragged card will land
-            property bool altDown: false
+            // the picture behind the cards, for their glass
+            readonly property Item wallpaperLayer: back.picture
 
             screen: modelData
             visible: BarState.board && !NiriService.inOverview
@@ -192,20 +180,27 @@ Scope {
             WlrLayershell.namespace: "quickshell:umbra-widget-board"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            onVisibleChanged: if (!visible) { selected = ""; pickerOpen = false; ghost = null }
+            onVisibleChanged: if (!visible) { selected = ""; pickerOpen = false }
 
+            // the strip with the bar stays open: the real bar shows through
+            EditorBack {
+                id: back
+                from: BarStyle.barHeight
+                GlassSheet { edge: "bottom"; x: tools.x; y: tools.y; width: tools.width; height: tools.height; color: "#ffffff" }
+                GlassSheet { edge: "right"; x: picker.x; y: picker.y; width: picker.width; height: picker.height; color: "#ffffff" }
+            }
             Item {
                 id: keys
                 anchors.fill: parent
                 focus: true
-                Keys.onEscapePressed: { if (win.pickerOpen) win.pickerOpen = false; else BarState.board = false }
+                Keys.onEscapePressed: { if (win.pickerOpen) win.pickerOpen = false; else if (win.selected !== "") win.selected = ""; else BarState.board = false }
                 Keys.onPressed: event => {
                     if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
                         if (event.modifiers & Qt.ShiftModifier) root.redo(); else root.undo()
                         event.accepted = true; return
                     }
                     if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) { root.redo(); event.accepted = true; return }
-                    const step = (event.modifiers & Qt.ShiftModifier) ? Math.max(1, root.grid) : 1
+                    const step = (event.modifiers & Qt.ShiftModifier) ? 1 : 8
                     if (win.selected === "") return
                     if (event.key === Qt.Key_Left) root.nudge(win.selected, -step, 0)
                     else if (event.key === Qt.Key_Right) root.nudge(win.selected, step, 0)
@@ -217,104 +212,41 @@ Scope {
                 }
                 MouseArea { anchors.fill: parent; onClicked: { win.selected = ""; win.pickerOpen = false } }
             }
-            // Dark enough that the windows behind never compete with the cards being arranged.
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0.02, 0.01, 0.015, 0.40)
-                opacity: BarState.board ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(120) } }
-                enabled: false
-            }
-            // The grid: lines at the chosen size, drawn once per size.
-            Canvas {
-                id: gridCanvas
-                anchors.fill: parent
-                visible: root.showGrid && root.grid > 0
-                readonly property int step: root.grid
-                onStepChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onPaint: {
-                    const c = getContext("2d"); c.reset()
-                    if (step <= 0) return
-                    // Small steps get a quieter line, with every fourth one stronger, so 8 px does not read as a mesh.
-                    const quiet = step < 16
-                    c.lineWidth = 1
-                    for (let pass = 0; pass < (quiet ? 2 : 1); pass++) {
-                        c.strokeStyle = pass === 0 ? (quiet ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.07)") : "rgba(255,255,255,0.09)"
-                        c.beginPath()
-                        const every = pass === 0 ? 1 : 4
-                        for (let x = 0, n = 0; x <= width; x += step, n++) if (n % every === 0) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, height) }
-                        for (let y = 0, n = 0; y <= height; y += step, n++) if (n % every === 0) { c.moveTo(0, y + 0.5); c.lineTo(width, y + 0.5) }
-                        c.stroke()
-                    }
-                }
-            }
-            // Snap guides: the four edges the dropped card will sit on, as faint lines through the whole screen, so
-            // you can read which grid lines it locks to (and, in the stronger line below, what it lines up with).
-            Rectangle { visible: win.ghost !== null && root.lock; x: (win.ghost?.x ?? 0); y: 0; width: 1; height: parent.height; color: BarStyle.accent; opacity: 0.3 }
-            Rectangle { visible: win.ghost !== null && root.lock; x: (win.ghost?.x ?? 0) + (win.ghost?.w ?? 0) - 1; y: 0; width: 1; height: parent.height; color: BarStyle.accent; opacity: 0.3 }
-            Rectangle { visible: win.ghost !== null && root.lock; y: (win.ghost?.y ?? 0); x: 0; height: 1; width: parent.width; color: BarStyle.accent; opacity: 0.3 }
-            Rectangle { visible: win.ghost !== null && root.lock; y: (win.ghost?.y ?? 0) + (win.ghost?.h ?? 0) - 1; x: 0; height: 1; width: parent.width; color: BarStyle.accent; opacity: 0.3 }
-            // Alignment guides while dragging: the screen's edges and middle, and the edges of the other cards.
-            Rectangle { visible: win.guideX >= 0; x: win.guideX; y: 0; width: 1; height: parent.height; color: BarStyle.accent; opacity: 0.85 }
-            Rectangle { visible: win.guideY >= 0; y: win.guideY; x: 0; height: 1; width: parent.width; color: BarStyle.accent; opacity: 0.85 }
-            // Where the dragged card will land.
-            Rectangle {
-                visible: win.ghost !== null
-                x: win.ghost?.x ?? 0; y: win.ghost?.y ?? 0; width: win.ghost?.w ?? 0; height: win.ghost?.h ?? 0
-                radius: BarStyle.radiusLarge; color: Qt.rgba(BarStyle.accent.r, BarStyle.accent.g, BarStyle.accent.b, 0.12)
-                border.width: 2; border.color: BarStyle.accent
-            }
-            // Its place on the screen, over the corner of the ghost (under it when the card is at the top edge).
-            Rectangle {
-                visible: win.ghost !== null
-                x: Math.max(8, Math.min(win.width - width - 8, win.ghost?.x ?? 0))
-                y: (win.ghost?.y ?? 0) > 40 ? (win.ghost?.y ?? 0) - height - 8 : (win.ghost?.y ?? 0) + (win.ghost?.h ?? 0) + 8
-                width: ghostText.implicitWidth + 20; height: 24; radius: 12
-                color: BarStyle.surface
-                BarText { id: ghostText; anchors.centerIn: parent; text: Math.round(win.ghost?.x ?? 0) + ", " + Math.round(win.ghost?.y ?? 0); font.pixelSize: BarStyle.px(11); color: BarStyle.accent }
-            }
-            BarText { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 136; text: "Drag a card. It locks to the grid; hold Alt to place it freely. Arrows nudge, Delete removes."; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
+            // only while something lines up: with an edge or the middle of the screen, or with another card
+            Rectangle { visible: win.guideX >= 0; x: Math.min(win.width - 2, win.guideX - 1); width: 2; height: parent.height; color: BarStyle.accent; opacity: 0.8 }
+            Rectangle { visible: win.guideY >= 0; y: Math.min(win.height - 2, win.guideY - 1); height: 2; width: parent.width; color: BarStyle.accent; opacity: 0.8 }
 
             Repeater {
                 model: WidgetRegistry.cards.filter(c => DesktopWidgets.enabled(c.name))
-                delegate: Rectangle {
+                delegate: Item {
                     id: frame
                     required property var modelData
                     readonly property point home: root.posOf(modelData.name, win.width, win.height)
-                    // Where the frame rests. `home` is recomputed from three separate settings (anchor, mx, my), so it
-                    // passes through wrong values while they are written; `target` only takes it once they settle.
+                    // `home` is put together from three settings and passes through wrong values while they are written;
+                    // `target` only takes it once they settle.
                     property point target: Qt.point(0, 0)
                     onHomeChanged: settle.restart()
-                    Component.onCompleted: target = home
+                    Component.onCompleted: { target = home; Qt.callLater(() => frame.placed = true) }
                     Timer { id: settle; interval: 24; onTriggered: frame.target = frame.home }
                     readonly property bool selected: win.selected === modelData.name
+                    readonly property bool near: selected || dragging || dragHover.hovered
+                    property bool placed: false
                     property bool dragging: false
                     property real grabX: 0
                     property real grabY: 0
-                    readonly property bool overlaps: {
-                        for (const o of root.rects(modelData.name, win.width, win.height))
-                            if (frame.x < o.x + o.w && frame.x + frame.width > o.x && frame.y < o.y + o.h && frame.y + frame.height > o.y) return true
-                        return false
-                    }
                     readonly property var size: WidgetRegistry.sizeOf(modelData.name)
                     width: size.w; height: size.h
-                    radius: BarStyle.radiusLarge
-                    color: "transparent"
-                    border.width: selected || dragging ? 2 : (dragHover.hovered ? 1 : 0)
-                    border.color: overlaps ? BarStyle.danger : (selected || dragging ? BarStyle.accent : BarStyle.edge)
-                    opacity: dragging ? 0.92 : 1
-                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(100) } }
-                    // Picked up: it lifts a little and its shadow grows; dropped: it springs into place.
-                    scale: dragging ? 1.04 : 1
-                    Behavior on scale { SpringAnimation { spring: 6; damping: 0.5; epsilon: 0.002 } }
-                    Rectangle { z: -2; visible: frame.dragging; anchors { fill: parent; leftMargin: -10; rightMargin: -10; topMargin: -2; bottomMargin: -18 } radius: 32; color: "#000000"; opacity: 0.16 }
-                    Rectangle { z: -1; visible: frame.dragging; anchors { fill: parent; leftMargin: -4; rightMargin: -4; topMargin: 2; bottomMargin: -10 } radius: BarStyle.radiusMedium; color: "#000000"; opacity: 0.22 }
                     Binding on x { when: !frame.dragging; value: frame.target.x }
                     Binding on y { when: !frame.dragging; value: frame.target.y }
-                    Behavior on x { enabled: !frame.dragging; SpringAnimation { spring: 5; damping: 0.55; epsilon: 0.25 } }
-                    Behavior on y { enabled: !frame.dragging; SpringAnimation { spring: 5; damping: 0.55; epsilon: 0.25 } }
+                    Behavior on x { enabled: frame.placed && !frame.dragging; NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
+                    Behavior on y { enabled: frame.placed && !frame.dragging; NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
                     z: dragging ? 10 : (selected ? 5 : 1)
+                    // out of the way of the list of widgets
+                    opacity: win.pickerOpen && x + width > win.width - picker.width ? 0 : 1
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
+                    // the chosen one lies on a soft shadow
+                    RectangularShadow { anchors.fill: parent; visible: frame.selected || frame.dragging; radius: BarStyle.radiusLarge; blur: frame.dragging ? 40 : 24; offset.y: frame.dragging ? 14 : 6; color: Qt.rgba(0, 0, 0, 0.45) }
 
                     // The card itself, live; input is the board's, not the card's.
                     CardView {
@@ -331,239 +263,178 @@ Scope {
                         onHeightChanged: WidgetRegistry.report(frame.modelData.name, live.width * cs, live.height * cs)
                     }
                     HoverHandler { id: dragHover }
-                    // Name tag on hover or selection.
-                    Rectangle {
-                        visible: frame.selected || dragHover.hovered
-                        anchors { left: parent.left; bottom: parent.top; bottomMargin: 6 }
-                        height: 26; width: tagText.implicitWidth + 20; radius: BarStyle.radiusSmall
-                        color: BarStyle.surface
-                        BarText { id: tagText; anchors.centerIn: parent; text: frame.modelData.title + (frame.selected ? "  ·  " + frame.width + " × " + frame.height : ""); font.pixelSize: BarStyle.px(11) }
-                    }
                     MouseArea {
                         id: dragArea
                         anchors.fill: parent
                         cursorShape: frame.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property point from
                         onPressed: mouse => {
+                            keys.forceActiveFocus()
                             win.selected = frame.modelData.name
-                            win.pickerOpen = false
+                            from = mapToItem(win.contentItem, mouse.x, mouse.y)
                             frame.grabX = mouse.x; frame.grabY = mouse.y
-                            frame.dragging = true
                         }
                         onPositionChanged: mouse => {
-                            if (!frame.dragging) return
                             const p = mapToItem(win.contentItem, mouse.x, mouse.y)
-                            const rawX = p.x - frame.grabX, rawY = p.y - frame.grabY
-                            // The card follows the pointer exactly; only the ghost is snapped.
-                            frame.x = Math.max(0, Math.min(win.width - frame.width, rawX))
-                            frame.y = Math.max(0, Math.min(win.height - frame.height, rawY))
-                            const to = WidgetRegistry.snap(rawX, rawY, frame.width, frame.height, win.width, win.height,
-                                root.rects(frame.modelData.name, win.width, win.height), root.grid, root.lock, (mouse.modifiers & Qt.AltModifier) !== 0)
-                            win.ghost = { x: to.x, y: to.y, w: frame.width, h: frame.height }
+                            if (!frame.dragging && Math.hypot(p.x - from.x, p.y - from.y) < 5) return
+                            frame.dragging = true
+                            const to = WidgetRegistry.snap(p.x - frame.grabX, p.y - frame.grabY, frame.width, frame.height, win.width, win.height,
+                                root.rects(frame.modelData.name, win.width, win.height), 0, false, (mouse.modifiers & Qt.AltModifier) !== 0)
+                            frame.x = to.x; frame.y = to.y
                             win.guideX = to.gx; win.guideY = to.gy
                         }
                         onReleased: {
-                            const g = win.ghost
-                            // The frame glides to the ghost; the settings are written meanwhile, and `target` already
-                            // holds the final spot so it never detours through the half-written values.
-                            if (g) {
-                                const f = root.freeSpot(g.x, g.y, g.w, g.h, root.rects(frame.modelData.name, win.width, win.height), win.width, win.height)
-                                frame.target = f
-                                root.place(frame.modelData.name, f.x, f.y, win.width, win.height)
-                            }
+                            win.guideX = -1; win.guideY = -1
+                            if (!frame.dragging) return
+                            const f = root.freeSpot(frame.x, frame.y, frame.width, frame.height, root.rects(frame.modelData.name, win.width, win.height), win.width, win.height)
+                            frame.target = f
+                            root.place(frame.modelData.name, f.x, f.y, win.width, win.height)
                             frame.dragging = false
-                            win.ghost = null; win.guideX = -1; win.guideY = -1
                         }
+                        onCanceled: { frame.dragging = false; win.guideX = -1; win.guideY = -1 }
                     }
-                    // size steps for the selected card
-                    Row {
-                        visible: frame.selected
-                        anchors { left: parent.left; top: parent.bottom; topMargin: 10 }
-                        spacing: 4
-                        Repeater {
-                            model: [{ l: "S", v: 0.8 }, { l: "M", v: 1 }, { l: "L", v: 1.25 }, { l: "XL", v: 1.5 }]
-                            delegate: BarButton {
-                                id: sz
-                                required property var modelData
-                                readonly property bool on: Math.abs(WidgetRegistry.scaleOf(frame.modelData.name) - modelData.v) < 0.01
-                                width: sz.modelData.l.length > 1 ? 38 : 32; height: 28; radius: BarStyle.radiusSmall
-                                tone: on ? "filled" : "outlined"
-                                BarText { anchors.centerIn: parent; text: sz.modelData.l; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: sz.ink }
-                                onTapped: root.setCardScale(frame.modelData.name, sz.modelData.v)
-                            }
-                        }
+                    // its name, and what can be done with it: off the desktop, and larger or smaller by the corner
+                    Rectangle {
+                        visible: frame.near && !frame.dragging
+                        x: 0; y: frame.y > BarStyle.barHeight + height + 8 ? -height - 6 : parent.height + 6
+                        height: 28; width: tagText.implicitWidth + 24; radius: BarStyle.radiusSmall
+                        color: frame.selected ? BarStyle.accent : BarStyle.surface
+                        BarText { id: tagText; anchors.centerIn: parent; text: frame.modelData.title + (grab.pressed ? "  " + Math.round(WidgetRegistry.scaleOf(frame.modelData.name) * 100) + "%" : ""); font.weight: frame.selected ? Font.Bold : Font.Medium; color: frame.selected ? BarStyle.inkOnAccent : BarStyle.text }
                     }
-                    // free resize: drag the corner, the card scales with it (0.6 to 1.8, in 5 % steps)
+                    Rectangle {
+                        visible: frame.near && !frame.dragging && !grab.pressed
+                        anchors { top: parent.top; right: parent.right; margins: 6 }
+                        width: 30; height: 30; radius: BarStyle.radiusSmall; color: offHov.hovered ? BarStyle.danger : BarStyle.surface
+                        BarIcon { anchors.centerIn: parent; name: "close"; size: 16; color: offHov.hovered ? "#ffffff" : BarStyle.text }
+                        HoverHandler { id: offHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: { win.selected = ""; root.removeCard(frame.modelData.name) } }
+                    }
                     Rectangle {
                         id: grip
-                        visible: frame.selected
-                        anchors { right: parent.right; bottom: parent.bottom; margins: -6 }
-                        width: 22; height: 22; radius: 11
-                        color: BarStyle.accent; border.width: 2; border.color: BarStyle.surface
-                        BarIcon { anchors.centerIn: parent; name: "open_in_full"; size: 12; color: BarStyle.inkOnAccent }
+                        visible: frame.near && !frame.dragging
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 6 }
+                        width: 30; height: 30; radius: BarStyle.radiusSmall; color: grab.pressed || grab.containsMouse ? BarStyle.accent : BarStyle.surface
+                        BarIcon { anchors.centerIn: parent; name: "open_in_full"; size: 15; rotation: 90; color: grab.pressed || grab.containsMouse ? BarStyle.inkOnAccent : BarStyle.text }
                         property real startScale: 1
                         property real startW: 1
+                        property real startX: 0
                         MouseArea {
-                            anchors.fill: parent; anchors.margins: -6
-                            cursorShape: Qt.SizeFDiagCursor
-                            onPressed: mouse => { root.pushUndo(); grip.startScale = WidgetRegistry.scaleOf(frame.modelData.name); grip.startW = Math.max(1, frame.width); win.selected = frame.modelData.name }
+                            id: grab
+                            anchors { fill: parent; margins: -6 }
+                            hoverEnabled: true; preventStealing: true; cursorShape: Qt.SizeFDiagCursor
+                            onPressed: mouse => { root.pushUndo(); grip.startScale = WidgetRegistry.scaleOf(frame.modelData.name); grip.startW = Math.max(1, frame.width); grip.startX = mapToItem(win.contentItem, mouse.x, 0).x; win.selected = frame.modelData.name }
                             onPositionChanged: mouse => {
                                 if (!pressed) return
-                                const dx = mapToItem(frame, mouse.x, mouse.y).x - frame.width
+                                const dx = mapToItem(win.contentItem, mouse.x, 0).x - grip.startX
                                 const k = Math.max(0.6, Math.min(1.8, grip.startScale * (grip.startW + dx) / grip.startW))
                                 WidgetRegistry.setScale(frame.modelData.name, Math.round(k * 20) / 20)
                             }
                         }
                     }
-                    BarButton {
-                        id: closeBtn
-                        anchors { top: parent.top; right: parent.right; margins: 8 }
-                        width: 26; height: 26; radius: BarStyle.radiusSmall
-                        BarIcon { anchors.centerIn: parent; name: "close"; size: 14; color: closeBtn.ink }
-                        onTapped: root.removeCard(frame.modelData.name)
-                    }
                 }
             }
 
-            // ---- Add-widget picker: search and a list grouped by kind. As tall as its list, and it sits on the tool strip.
-            EditorPlate {
+            // ---- every card there is, small and real. A click puts it on the desktop or takes it off
+            GlassSheet {
                 id: picker
-                visible: opacity > 0
-                opacity: win.pickerOpen ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: toolbar.top
-                anchors.bottomMargin: 12
-                width: 380
-                title: "Add a widget"; icon: "widgets"
-                hint: WidgetRegistry.cards.filter(c => DesktopWidgets.enabled(c.name)).length + " of " + WidgetRegistry.cards.length + " on the desktop"
+                edge: "right"
+                property real open: win.pickerOpen ? 1 : 0
+                Behavior on open { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
+                visible: open > 0
+                width: 452; height: Math.min(win.height - BarStyle.barHeight - 120, 860)
+                x: win.width - width * open; y: Math.round((win.height + BarStyle.barHeight - height) / 2)
+                z: 30
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
+                BarText { x: 24; y: 20; text: "Widgets"; font.pixelSize: BarStyle.px(22); font.weight: Font.Bold }
+                PanelButton { anchors { right: parent.right; rightMargin: 20 } y: 16; tone: "plain"; icon: "close"; tip: "Close"; onTapped: win.pickerOpen = false }
                 Rectangle {
                     id: searchBox
-                    width: parent.width; height: 38; radius: BarStyle.radiusSmall
-                    color: BarStyle.card
-                    border.width: 1; border.color: search.activeFocus ? BarStyle.accent : BarStyle.edge
-                    BarIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 17; color: BarStyle.subtext }
-                    BarText { x: 38; anchors.verticalCenter: parent.verticalCenter; visible: search.text.length === 0; text: "Search widgets"; color: BarStyle.subtext }
+                    x: 20; y: 64; width: parent.width - 40; height: 42; radius: BarStyle.radiusMedium; color: BarStyle.card
+                    BarIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: BarStyle.subtext }
+                    BarText { x: 42; anchors.verticalCenter: parent.verticalCenter; visible: search.text === ""; text: "Search widgets"; color: BarStyle.subtext }
                     TextInput {
                         id: search
-                        x: 38; width: parent.width - 66; height: parent.height
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: BarStyle.text; font.pixelSize: BarStyle.fontSize; clip: true
+                        x: 42; width: parent.width - 60; height: parent.height; verticalAlignment: TextInput.AlignVCenter
+                        color: BarStyle.text; font.family: BarStyle.displayFont; font.pixelSize: BarStyle.fontSize; clip: true
                         selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
-                        onVisibleChanged: if (visible && win.pickerOpen) forceActiveFocus(); else text = ""
+                        Connections { target: win; function onPickerOpenChanged(): void { search.text = ""; if (win.pickerOpen) search.forceActiveFocus(); else keys.forceActiveFocus() } }
                         Keys.onEscapePressed: win.pickerOpen = false
                     }
-                    BarIcon {
-                        visible: search.text.length > 0
-                        anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                        name: "close"; size: 16; color: BarStyle.subtext
-                        MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: search.text = "" }
-                    }
                 }
-                ListView {
-                    id: list
-                    y: searchBox.height + 8
-                    width: parent.width
-                    height: Math.min(contentHeight, Math.max(140, Math.min(380, win.height - 380)))
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    flickDeceleration: 4000
-                    maximumFlickVelocity: 3000
-                    spacing: 2
-                    model: {
+                Flickable {
+                    id: shelf
+                    x: 20; y: 120; width: parent.width - 40; height: parent.height - y - 16; clip: true
+                    contentHeight: rows.height; boundsBehavior: Flickable.StopAtBounds
+                    readonly property var found: {
                         const q = search.text.trim().toLowerCase()
-                        return WidgetRegistry.cards.filter(c => q.length === 0 || c.title.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q))
-                            .slice().sort((a, b) => a.cat.localeCompare(b.cat))
+                        return WidgetRegistry.cards.filter(c => q === "" || c.title.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q))
                     }
-                    section.property: "cat"
-                    section.criteria: ViewSection.FullString
-                    section.delegate: Item {
-                        required property string section
-                        width: list.width; height: 28
-                        BarText { x: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; text: parent.section; font.pixelSize: BarStyle.px(11); font.weight: Font.DemiBold; color: BarStyle.subtext }
-                    }
-                    delegate: BarButton {
-                        id: row
-                        tone: "plain"
-                        required property var modelData
-                        readonly property bool added: DesktopWidgets.enabled(modelData.name)
-                        width: list.width; height: 50; radius: BarStyle.radiusSmall
-                        onTapped: { if (row.added) root.removeCard(row.modelData.name); else { root.add(row.modelData.name); win.selected = row.modelData.name } }
-                        Rectangle {
-                            x: 6; anchors.verticalCenter: parent.verticalCenter
-                            width: 38; height: 38; radius: 12
-                            color: row.added ? BarStyle.accentContainer : BarStyle.cardHigh
-                            BarIcon { anchors.centerIn: parent; name: row.modelData.icon; size: 20; fill: 1; color: row.added ? BarStyle.accent : BarStyle.subtext }
-                        }
-                        Column {
-                            x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 54 - 46
-                            BarText { width: parent.width; elide: Text.ElideRight; text: row.modelData.title; color: BarStyle.text }
-                            BarText { width: parent.width; elide: Text.ElideRight; text: row.modelData.w + " × " + row.modelData.h; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
-                        }
-                        BarIcon { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: row.added ? "check_circle" : "add_circle"; size: 22; fill: row.added ? 1 : 0; color: row.added ? BarStyle.accent : BarStyle.subtext }
-                    }
-                }
-                BarText { visible: list.count === 0; y: searchBox.height + 12; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "No widget matches"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
-            }
-
-            // ---- Align: with a card selected, line it up with the screen.
-            EditorPlate {
-                id: alignBar
-                pill: true; fitWidth: true
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: toolbar.top
-                anchors.bottomMargin: 12
-                visible: opacity > 0
-                opacity: win.selected !== "" && !win.pickerOpen ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
-                Row {
-                    spacing: 2
-                    Repeater {
-                        model: [{ m: "left", i: "align_horizontal_left" }, { m: "centre", i: "align_horizontal_center" }, { m: "right", i: "align_horizontal_right" },
-                                { m: "top", i: "align_vertical_top" }, { m: "middle", i: "align_vertical_center" }, { m: "bottom", i: "align_vertical_bottom" }]
-                        delegate: BarButton {
-                            id: al
-                            required property var modelData
-                            tone: "plain"
-                            width: 36; height: 36; radius: BarStyle.radiusSmall
-                            BarIcon { anchors.centerIn: parent; name: al.modelData.i; size: 18; color: al.ink }
-                            onTapped: root.alignTo(win.selected, al.modelData.m, win.width, win.height)
-                            BarTip { text: "Align " + al.modelData.m }
+                    BarText { visible: shelf.found.length === 0; width: parent.width; topPadding: 24; horizontalAlignment: Text.AlignHCenter; text: "No widget is called that"; color: BarStyle.subtext }
+                    Column {
+                        id: rows
+                        width: parent.width; spacing: 14
+                        Repeater {
+                            model: win.pickerOpen || picker.visible ? ["Clocks", "Info", "Media", "Tools", "Fun"].filter(c => shelf.found.some(f => f.cat === c)) : []
+                            delegate: Column {
+                                id: kind
+                                required property string modelData
+                                width: rows.width; spacing: 6
+                                BarText { text: kind.modelData; font.weight: Font.Bold; color: BarStyle.subtext }
+                                Flow {
+                                    width: parent.width; spacing: 8
+                                    Repeater {
+                                        model: shelf.found.filter(f => f.cat === kind.modelData)
+                                        delegate: BarButton {
+                                            id: tile
+                                            required property var modelData
+                                            readonly property bool added: DesktopWidgets.enabled(modelData.name)
+                                            // only what is in sight is drawn
+                                            readonly property bool seen: { void shelf.contentY; void rows.height; const t = tile.mapToItem(rows, 0, 0).y - shelf.contentY; return t < shelf.height + 120 && t + height > -120 }
+                                            width: (rows.width - 8) / 2; height: 146; radius: BarStyle.radiusMedium
+                                            onTapped: { if (tile.added) root.removeCard(tile.modelData.name); else { root.add(tile.modelData.name); win.selected = tile.modelData.name; keys.forceActiveFocus() } }
+                                            Item {
+                                                id: stage
+                                                x: 10; y: 10; width: parent.width - 20; height: 96
+                                                Loader {
+                                                    id: mini
+                                                    active: tile.seen
+                                                    anchors.centerIn: parent
+                                                    scale: Math.min(1, stage.width / Math.max(1, width), stage.height / Math.max(1, height))
+                                                    sourceComponent: Component { CardView { name: tile.modelData.name; screenRef: win.screen; enabled: false } }
+                                                }
+                                            }
+                                            Rectangle {
+                                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 7 }
+                                                width: label.implicitWidth + 20; height: 26; radius: BarStyle.radiusSmall; color: tile.added ? BarStyle.accent : "transparent"
+                                                BarText { id: label; anchors.centerIn: parent; text: tile.modelData.title; color: tile.added ? BarStyle.inkOnAccent : BarStyle.text; font.weight: tile.added ? Font.Bold : Font.Medium }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // ---- Toolbar: add, grid size, snap, tidy, history, done.
-            EditorPlate {
-                id: toolbar
-                pill: true; fitWidth: true
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 40
+            // ---- the buttons, on a sheet at the lower edge like the dock
+            GlassSheet {
+                id: tools
+                edge: "bottom"
+                width: buttons.width + 32; height: 64
+                x: Math.round((win.width - width) / 2); y: win.height - height
+                z: 20
+                MouseArea { anchors.fill: parent }
                 Row {
-                    id: bar
-                    spacing: 8
-                    EditorChip { size: 40; icon: "add"; label: "Add widget"; toggled: win.pickerOpen; onTapped: win.pickerOpen = !win.pickerOpen }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 24; color: BarStyle.edge }
-                    BarText { anchors.verticalCenter: parent.verticalCenter; text: "Grid"; color: BarStyle.subtext; font.pixelSize: BarStyle.px(12) }
-                    Repeater {
-                        model: [0, 8, 16, 32, 64]
-                        delegate: EditorChip {
-                            required property int modelData
-                            size: 40
-                            label: modelData === 0 ? "Off" : String(modelData)
-                            toggled: root.grid === modelData
-                            onTapped: root.setBoard("grid", modelData)
-                        }
+                    id: buttons
+                    x: 16; y: 12; spacing: 4
+                    BarButton { id: addBtn; tone: "tonal"; toggled: win.pickerOpen; width: addRow.width + 28; height: 40; radius: BarStyle.radiusMedium; onTapped: win.pickerOpen = !win.pickerOpen
+                        Row { id: addRow; anchors.centerIn: parent; spacing: 8; BarIcon { name: "add"; size: 20; color: addBtn.ink; anchors.verticalCenter: parent.verticalCenter } BarText { text: "Add"; color: addBtn.ink; anchors.verticalCenter: parent.verticalCenter } } }
+                    BarButton { tone: "plain"; width: tidyText.implicitWidth + 28; height: 40; radius: BarStyle.radiusMedium; onTapped: root.tidy(); BarText { id: tidyText; anchors.centerIn: parent; text: "Tidy up" } }
+                    EditorTools {
+                        canUndo: root.undoStack.length > 0; canRedo: root.redoStack.length > 0
+                        onUndo: root.undo(); onRedo: root.redo(); onReset: root.resetAll(); onDone: BarState.board = false
                     }
-                    EditorChip { size: 40; icon: root.lock ? "grid_on" : "open_with"; label: root.lock ? "Snap" : "Free"; toggled: root.lock; onTapped: root.setBoard("snap", !root.lock) }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 24; color: BarStyle.edge }
-                    EditorChip { size: 40; icon: "auto_fix_high"; label: "Tidy"; onTapped: root.tidy() }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 24; color: BarStyle.edge }
-                    EditorChip { size: 40; icon: "undo"; label: "Undo"; dim: root.undoStack.length === 0; onTapped: root.undo() }
-                    EditorChip { size: 40; icon: "redo"; label: "Redo"; dim: root.redoStack.length === 0; onTapped: root.redo() }
-                    EditorChip { size: 40; icon: "restart_alt"; label: "Reset"; onTapped: root.resetAll() }
-                    EditorChip { size: 40; label: "Done"; primary: true; onTapped: BarState.board = false }
                 }
             }
         }

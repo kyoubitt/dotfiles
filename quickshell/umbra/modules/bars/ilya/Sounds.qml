@@ -35,33 +35,34 @@ Item {
     }
 
     // popups, new notifications and volume changes, as in his shell
-    function popupOpened() { root.playSfx("guide/barconfig/in.wav", 0.8); }
-    function popupClosed() { root.playSfx("guide/barconfig/out.wav", 0.8); }
+    function popupOpened() { root.playSfx("guide/barconfig/in.wav"); }
+    function popupClosed() { root.playSfx("guide/barconfig/out.wav"); }
 
     Connections {
         target: Svc.Notifications
         function onNotify(notification) { if (!Svc.Notifications.hushed) root.playSfx("notifications/Sine.wav", 0.9); }
     }
 
-    // Umbra's own, made by scripts/sounds/make.py. what: full, lock, unlock, wrong / shutter, tick, record-start, record-stop
+    // His sounds wherever he has one; Umbra's own (scripts/sounds/make.py) where he has none.
+    // power: full (his), lock, unlock, wrong. shot: shutter, tick, record-start, record-stop
     readonly property string ownDir: Quickshell.shellPath("assets/sounds/")
     readonly property bool capture: !root.isMuted && root.masterVolume > 0 && (cfg.capture ?? true)
-    function power(what) { if (root.cfg.power ?? true) root.play(root.ownDir + what + ".wav", 0.9); }
+    function power(what) {
+        if (!(root.cfg.power ?? true)) return;
+        if (what === "full") root.playSfx("reusables/fillbutton/button.wav");
+        else root.play(root.ownDir + what + ".wav", 0.9);
+    }
     function shot(what) { if (root.capture) root.play(root.ownDir + what + ".wav", 0.9); }
-    // buttons and sliders. what: press, on, off, step, zero, preset, eq-0 (lowest) to eq-12. None while something is recorded
+    // buttons and sliders. None while something is recorded
     property bool recording: false             // BarTools says so
     readonly property bool taps: (cfg.taps ?? true) && !root.recording && !Svc.GameMode.active
-    function tap(what) { if (root.taps) root.play(root.ownDir + "tap-" + what + ".wav", 0.8); }
-    // a held button: rises with the liquid for as long as it takes to fill, and is gone when let go. A tap stays silent.
+    readonly property var his: ({ press: "reusables/clickbutton/click.wav", toggle: "reusables/toggle/sfx.wav", step: "reusables/draggable/tick.wav",
+        connect: "network/connect.wav", disconnect: "network/disconnect.wav", powerOn: "network/power_on.wav", powerOff: "network/power_off.wav" })
+    function tap(what) { if (!root.taps) return; if (what === "preset") root.playSfx("musicpopup/swoosh.wav", 0.75); else root.playSfx(root.his[what]); }
+    // a held button, gone when let go
     property int _charge: -1
-    function charge(sec) { if (root.cfg.power ?? true) { rise.ms = sec * 1000; rise.restart(); } }
-    function chargeEnd() { rise.stop(); if (root._charge >= 0) root.stopSfx(root._charge); root._charge = -1; }
-    Timer {
-        id: rise
-        property real ms: 700
-        interval: 90
-        onTriggered: root._charge = root.playUntilStopped(root.ownDir + "charge-" + ([300, 500, 700, 1000, 1400, 2000].find(n => n >= ms * 0.9) ?? 2000) + ".wav", 0.8)
-    }
+    function charge() { root.chargeEnd(); if (root.cfg.power ?? true) root._charge = root.playUntilStopped("reusables/fillbutton/charge_loop.wav", 0.6, false); }
+    function chargeEnd() { if (root._charge >= 0) root.stopSfx(root._charge); root._charge = -1; }
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() { root.power(GlobalStates.screenLocked ? "lock" : "unlock"); }

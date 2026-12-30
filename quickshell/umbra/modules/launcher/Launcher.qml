@@ -138,9 +138,11 @@ PanelWindow {
     }
 
     Component.onCompleted: {
-        if (smartRanking) {
-            rankFetcher.running = true;
+        if (Quickshell.env("UMBRA_WINDOWS") === "1") {
+            const c = Qt.createComponent("AppUsePlug.qml");
+            if (c.status === Component.Ready) appUse = c.createObject(launcherWindow);
         }
+        if (smartRanking) readRanks();
         loadApps();
         appsLoaded = true;
         if (currentTabIndex === 0) {
@@ -333,6 +335,12 @@ PanelWindow {
     property var usageRanks: ({ "focus": {}, "launch": {}, "context": {} })
     property bool isKeyboardNav: false
     property string pendingQuery: ""
+    // the plugin has the numbers at once; without it Python brings them a moment later
+    property var appUse: null
+    function readRanks() {
+        if (appUse) usageRanks = appUse.scores();
+        else if (!rankFetcher.running) rankFetcher.running = true;
+    }
 
     function grabInputFocus() {
         searchInput.forceActiveFocus();
@@ -488,6 +496,7 @@ PanelWindow {
             tabSwitch.currentIndex = launcherWindow.currentTabIndex;
             restartItemsIntro();
             // the entry list is read again on every open: it is quick, and the window now outlives start-up
+            if (launcherWindow.smartRanking) launcherWindow.readRanks();
             launcherWindow.loadApps();
             launcherWindow.appsLoaded = true;
             if (searchInput.text !== "") {
@@ -506,9 +515,6 @@ PanelWindow {
                 executeFileSearch("");
             } else {
                 executeEmojiFilter("");
-            }
-            if (launcherWindow.smartRanking && !rankFetcher.running) {
-                rankFetcher.running = true;
             }
             launcherWindow.grabInputFocus();
             focusTimer.restart();
@@ -965,7 +971,9 @@ PanelWindow {
         if (entry) {
             entry.execute();
         }
-        if (Caching.qsDir) {
+        if (appUse) {
+            appUse.started(appName);
+        } else if (Caching.qsDir) {
             Quickshell.execDetached(["python3", Caching.qsDir + "/launcher/app_rank.py", "--log-launch", "--name", appName]);
         }
         closeLauncher();

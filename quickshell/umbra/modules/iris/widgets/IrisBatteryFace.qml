@@ -123,7 +123,7 @@ IrisWidgetFace {
             face: root
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: Translation.tr("No batteries to watch")
+            text: Translation.tr("No battery")
             color: root.inkSecondary
             size: 12
         }

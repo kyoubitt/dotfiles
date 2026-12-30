@@ -1,326 +1,1449 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 
-// Umbra's login screen. It opens on the very picture the boot screen ends with (plymouth/umbra); then the wallpaper
-// sharpens, the eclipse rises a little and whoever logs in appears in it. Its ring turns while the password is checked, goes
-// red when it is wrong and opens over the whole screen when it is right. The large digits, the wave in the power buttons and
-// the small jump of the field are ideas from ilyamiro's login screen (serpantinum).
-// It stands alone (SDDM runs it as its own user): colours and picture come from theme.conf, which
-// scripts/theme-sync.sh rewrites with every wallpaper.
+// The login screen of serpantinum (github.com/ilyamiro/serpantinum), made by Darkkal44, MIT: its clock, movements, power menu and
+// sun and moon button. Umbra sets it on one grid: field and buttons share their edges, 8 between them, no box that says nothing. Umbra's part: your wallpaper instead of the two pictures, every colour from the
+// wallpaper's, a veil that keeps the clock readable on it, iNiR's shapes for the letters
+// of the password, a name to type when SDDM lists nobody, and a word about caps lock.
+// Colours and picture come from theme.conf, which scripts/theme-sync.sh rewrites with every wallpaper.
+
 Rectangle {
     id: root
-    width: Screen.width; height: Screen.height
-    color: conf("BackgroundColor", "#101010")
+    width: Screen.width
+    height: Screen.height
 
-    readonly property real s: Math.max(0.6, height / 1080)
-    readonly property color accent: conf("HighlightBackgroundColor", "#ffa620")
-    readonly property color inkOnAccent: conf("HighlightTextColor", "#101010")
-    readonly property color accentSoft: Qt.tint(accent, Qt.rgba(1, 1, 1, 0.25))
-    readonly property color danger: "#ff8a80"
-    readonly property color card: Qt.alpha(Qt.tint(Qt.darker(conf("FormBackgroundColor", "#101010"), 1.6), Qt.alpha(accent, 0.085)), 0.94)      // the lock screen's panel
-    readonly property color cardHigh: Qt.tint(card, Qt.rgba(1, 1, 1, 0.12))
-    readonly property int round: Math.round(14 * s)
-    readonly property string face: "Google Sans Flex"
-
-    property int session: Math.max(0, sessionModel.lastIndex)
-    property int user: Math.max(0, userModel.lastIndex)
-    property bool failed: false
-    property bool checking: false
-    // (count is read first, so these follow when SDDM fills its lists)
-    readonly property var person: users.count > user ? users.itemAt(user) : null
-    readonly property var desktop: sessions.count > session ? sessions.itemAt(session) : null
-    readonly property bool askName: users.count === 0      // SDDM lists nobody: the name has to be typed
-    readonly property string login: askName ? nameField.text : (person?.login || userModel.lastUser)
-
-    function conf(key: string, other: string): string { const v = config[key]; return v ? String(v) : other }
-    function enter(): void {
-        if (checking || login === "") return
-        failed = false; checking = true; patience.restart()
-        sddm.login(login, password.text, session)
-    }
-
-    component Label: Text {
-        color: "white"; font.family: root.face; font.pixelSize: Math.round(14 * root.s); renderType: Text.NativeRendering
-        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.4)
-    }
-    component Icon: Text {
-        font.family: "Material Symbols Rounded"; font.pixelSize: Math.round(22 * root.s); color: "white"; renderType: Text.NativeRendering
-    }
-
-    // what SDDM knows, readable by index
-    Repeater { id: users; model: userModel; Item { required property var model; readonly property string login: model.name ?? ""; readonly property string shown: model.realName || model.name || ""; readonly property string icon: model.icon ?? "" } }
-    Repeater { id: sessions; model: sessionModel; Item { required property var model; readonly property string shown: model.name ?? "" } }
-
-    Connections {
-        target: sddm
-        function onLoginFailed(): void { root.checking = false; root.failed = true; password.text = ""; password.forceActiveFocus(); shake.restart(); flash.restart() }
-        function onLoginSucceeded(): void { root.checking = false; leave.start() }
-    }
-    // never stay stuck on "checking" when no answer comes
-    Timer { id: patience; interval: 15000; onTriggered: root.checking = false }
-    NumberAnimation { id: leave; target: root; property: "leaving"; to: 1; duration: 340; easing.type: Easing.InCubic }
-    property real leaving: 0
-    // 0..1 each, one after the other
-    property real light: 0
-    property real open: 0
-    SequentialAnimation {
-        running: true
-        PauseAnimation { duration: 350 }                 // the first frames of a cold start are slow
-        NumberAnimation { target: root; property: "light"; to: 1; duration: 900; easing.type: Easing.InOutCubic }
-        NumberAnimation { target: root; property: "open"; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
-    }
-
-    // ---------- the picture
-    Item {
-        id: picture
-        anchors.fill: parent
-        Image { id: paper; anchors.fill: parent; source: "file://" + root.conf("Background", ""); fillMode: Image.PreserveAspectCrop; asynchronous: false; sourceSize.height: root.height; visible: root.light >= 1 }
-        MultiEffect { anchors.fill: parent; visible: root.light < 1; source: paper; autoPaddingEnabled: false; blurEnabled: true; blurMax: 64; blur: 1 - root.light }
-        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.22 + 0.38 * (1 - root.light) }
-    }
-    ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: picture; visible: false; smooth: true }
-    MouseArea { anchors.fill: parent; onClicked: (root.askName ? nameField : password).forceActiveFocus() }
-
-    // ---------- what the boot screen left on the screen. It may still be of an older wallpaper: this one shines through as it
-    // sharpens, so the change is never seen. Without the boot screen the wallpaper starts out dark and soft by itself.
-    component Shot: Image {
-        property string name
-        source: name !== "ring" && !eclipse.booted ? "" : "file://" + root.conf("BootPictures", "/usr/share/plymouth/themes/umbra") + "/" + name + ".png"; asynchronous: false; smooth: true
-    }
-    Shot { id: back; name: "back"; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: 1 - Math.min(1, root.light * 1.5); visible: opacity > 0 }
-    Item {
-        id: eclipse
-        readonly property bool booted: ring.status === Image.Ready
-        readonly property real u: Math.min(1.5, root.height / 1080)
-        readonly property real small: 150 * root.s / (216 * u)
-        readonly property real restY: 470 * root.s
-        property real push: 0
-        width: 1; height: 1
-        x: Math.round(root.width / 2) + push; y: Math.round(root.height / 2 + (restY - root.height / 2) * root.light)
-        scale: (1 + (small - 1) * root.light) * (1 + 7 * root.leaving * root.leaving)
-        opacity: 1 - Math.pow(root.leaving, 3)
-        Item {
-            scale: eclipse.u; opacity: 1 - Math.max(0, Math.min(1, root.light * 1.6 - 0.4)); visible: eclipse.booted && opacity > 0
-            Repeater { model: 3; Shot { required property int index; name: "corona-" + index; anchors.centerIn: parent; opacity: 0.5 + 0.5 * Math.cos(1.1 - index * 2 * Math.PI / 3) } }
-            Shot { name: "moon"; anchors.centerIn: parent }
-            Shot { id: ring; name: "ring"; anchors.centerIn: parent }
-            Shot { name: "star"; x: 216 * Math.SQRT1_2 - width / 2; y: -216 * Math.SQRT1_2 - height / 2 }
-        }
-        Eclipse {
-            id: halo
-            property real red: 0
-            width: 540 * eclipse.u; anchors.centerIn: parent; dark: "#000000"; moon: 1 - root.leaving
-            light: Qt.tint(root.accent, Qt.alpha(root.danger, red))
-            opacity: eclipse.booted ? Math.max(0, root.light * 1.6 - 0.6) : 1
-            // back to where it stood once the answer is there
-            RotationAnimation on rotation { running: root.checking; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
-            RotationAnimation { id: settle; target: halo; property: "rotation"; to: 0; duration: 240; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
-            Connections { target: root; function onCheckingChanged(): void { if (!root.checking) settle.restart() } }
-            SequentialAnimation {
-                id: flash
-                NumberAnimation { target: halo; property: "red"; to: 1; duration: 90 }
-                PauseAnimation { duration: 900 }
-                NumberAnimation { target: halo; property: "red"; to: 0; duration: 500 }
-            }
-        }
-        SequentialAnimation {
-            id: shake
-            NumberAnimation { target: eclipse; property: "push"; to: -14; duration: 50 }
-            NumberAnimation { target: eclipse; property: "push"; to: 11; duration: 60 }
-            NumberAnimation { target: eclipse; property: "push"; to: -6; duration: 60 }
-            NumberAnimation { target: eclipse; property: "push"; to: 0; duration: 70 }
-        }
-    }
-
-    // ---------- who, in the eclipse like its moon
-    Item {
-        id: who
-        width: Math.round(262 * root.s); height: width
-        x: Math.round((root.width - width) / 2) + eclipse.push; y: Math.round(eclipse.restY - height / 2)
-        opacity: Math.max(0, Math.min(1, root.open)) * (1 - Math.min(1, root.leaving * 2)); scale: 0.92 + 0.08 * root.open
-        readonly property string picture: root.person?.icon ?? ""
-        Label {
-            anchors.centerIn: parent
-            text: (root.login || "?").charAt(0).toUpperCase(); color: root.accent; style: Text.Normal
-            font.pixelSize: Math.round(112 * root.s); font.weight: Font.DemiBold; visible: photo.status !== Image.Ready || !photo.own
-        }
+    component Ico: Item {
+        id: ico
+        property string name: "power"
+        property color tint: root.cDark
+        property real size: 20
+        width: size
+        height: size
         Image {
-            id: photo
-            // SDDM's own grey stand-in is not a picture of anyone
-            readonly property bool own: who.picture !== "" && !who.picture.includes("/.face.icon") && !who.picture.includes("/faces/")
-            anchors.fill: parent; source: own ? who.picture : ""; fillMode: Image.PreserveAspectCrop; visible: false; sourceSize: Qt.size(512, 512); smooth: true; mipmap: true
-            layer.enabled: true
+            id: icoImg
+            anchors.fill: parent
+            source: root.iconSource(ico.name)
+            sourceSize.width: ico.size * 2
+            sourceSize.height: ico.size * 2
+            visible: false
         }
-        Rectangle { id: disc; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true; layer.smooth: true }
-        MultiEffect { anchors.fill: parent; source: photo; maskEnabled: true; maskSource: disc; maskThresholdMin: 0.5; maskSpreadAtMin: 1; visible: photo.own && photo.status === Image.Ready }
-        MouseArea { anchors.fill: parent; enabled: users.count > 1; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: front.next() }
+        MultiEffect {
+            anchors.fill: icoImg
+            source: icoImg
+            brightness: 1.0
+            colorization: 1.0
+            colorizationColor: ico.tint
+        }
     }
 
-    Item {
-        id: front
-        anchors.fill: parent
-        opacity: Math.max(0, (root.light - 0.4) / 0.6) * (1 - Math.min(1, root.leaving * 1.6))
-        function next(): void { root.user = (root.user + 1) % users.count; password.text = ""; root.failed = false; password.forceActiveFocus() }
+    component MenuContent: Item {
+        id: bRoot
+        property string iconName: "power"
+        property string label: ""
+        property color contentColor: root.cMid
+        property real currentFill: 0.0
 
-        // ---------- date and clock
-        Label {
-            id: date
-            x: Math.round((parent.width - width) / 2); y: Math.round(44 * root.s)
-            font.pixelSize: Math.round(22 * root.s); font.weight: Font.DemiBold
+        Row {
+            id: contentRow
+            x: Math.round((bRoot.width - width) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12 * root.s
+
+            Ico {
+                id: icon
+                anchors.verticalCenter: parent.verticalCenter
+                name: bRoot.iconName
+                tint: bRoot.contentColor
+                size: 18 * root.s
+                readonly property real norm: bRoot.width > 0 ? (contentRow.x + x + width / 2) / bRoot.width : 0
+                readonly property real bump: bRoot.currentFill > 0.001 && bRoot.currentFill < 0.999 ? Math.exp(-Math.pow((bRoot.currentFill - norm) * 9, 2)) : 0.0
+                transform: [
+                    Translate { y: -icon.bump * root.s },
+                    Scale {
+                        origin.x: icon.width / 2
+                        origin.y: icon.height / 2
+                        xScale: 1.0 + icon.bump * 0.03
+                        yScale: 1.0 + icon.bump * 0.03
+                    }
+                ]
+            }
+
+            Row {
+                id: charRow
+                anchors.verticalCenter: parent.verticalCenter
+
+                Repeater {
+                    model: Array.from(bRoot.label)
+
+                    Item {
+                        id: slot
+                        required property string modelData
+                        required property int index
+                        width: ct.implicitWidth
+                        height: ct.implicitHeight
+                        readonly property real norm: bRoot.width > 0 ? (contentRow.x + charRow.x + x + width / 2) / bRoot.width : 0
+                        readonly property real bump: bRoot.currentFill > 0.001 && bRoot.currentFill < 0.999 ? Math.exp(-Math.pow((bRoot.currentFill - norm) * 9, 2)) : 0.0
+
+                        Text {
+                            id: ct
+                            anchors.centerIn: parent
+                            text: slot.modelData === " " ? "\u00A0" : slot.modelData
+                            font.family: root.sansFont
+                            font.pixelSize: 14 * root.s
+                            font.weight: Font.Bold
+                            color: bRoot.contentColor
+                        }
+
+                        transform: [
+                            Translate { y: -slot.bump * 3.5 * root.s },
+                            Scale {
+                                origin.x: slot.width / 2
+                                origin.y: slot.height / 2
+                                xScale: 1.0 + slot.bump * 0.12
+                                yScale: 1.0 + slot.bump * 0.12
+                            },
+                            Rotation {
+                                origin.x: slot.width / 2
+                                origin.y: slot.height / 2
+                                angle: slot.bump * (slot.index % 2 === 0 ? -7 : 7)
+                            }
+                        ]
+                    }
+                }
+            }
         }
-        GlassText {
-            id: clock
-            x: Math.round((parent.width - width) / 2); y: Math.round(48 * root.s)
-            font.family: root.face; font.pixelSize: Math.round(220 * root.s); font.weight: Font.Bold; font.letterSpacing: -10 * root.s
-            font.variableAxes: ({ "ROND": 100 })
-            backdrop: behind
-        }
+    }
+
+    component MenuButton: Item {
+        id: btn
+        property string iconName: "power"
+        property string label: ""
+        property color accent: root.cMid
+        property int fillDuration: 800
+        property real fillLevel: 0.0
+        property bool isTriggered: false
+        property real flashOpacity: 0.0
+        property real popScale: 1.0
+        readonly property bool hot: ma.containsMouse && !isTriggered
+        signal triggered()
+
+        height: 48 * root.s
+
         Timer {
-            interval: 1000; running: true; repeat: true; triggeredOnStart: true
-            onTriggered: { const now = new Date(); clock.text = Qt.formatTime(now, "hh:mm"); date.text = Qt.locale().toString(now, "dddd d MMMM") }
+            id: resetTimer
+            interval: 1200
+            onTriggered: {
+                btn.isTriggered = false;
+                fillAnim.stop();
+                drainAnim.start();
+            }
         }
 
-        // ---------- name and password
-        component Field: Rectangle {
-            id: field
-            property alias input: entry
-            property alias text: entry.text
-            property string hint: ""
-            property bool secret: false
-            signal accepted()
-            width: Math.round(380 * root.s); height: Math.round(52 * root.s); radius: root.round
-            color: entry.activeFocus ? root.cardHigh : root.card
-            function forceActiveFocus(): void { entry.forceActiveFocus() }
-            // a small jump when it is its turn
+        Rectangle {
+            id: shape
+            anchors.fill: parent
+            radius: root.radius
+            clip: true
+            color: btn.hot ? root.cSurfaceHover : root.cSurfaceSolid
+            scale: (ma.pressed && !btn.isTriggered ? 0.96 : (btn.hot ? 1.02 : 1.0)) * btn.popScale
+            Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuint } }
+
             SequentialAnimation {
-                id: jump
-                NumberAnimation { target: field; property: "scale"; to: 1.02; duration: 120; easing.type: Easing.OutQuad }
-                NumberAnimation { target: field; property: "scale"; to: 1; duration: 250; easing.type: Easing.OutQuint }
+                id: popAnim
+                NumberAnimation { target: btn; property: "popScale"; to: 0.95; duration: 110; easing.type: Easing.OutQuad }
+                NumberAnimation { target: btn; property: "popScale"; to: 1.0; duration: 400; easing.type: Easing.OutQuint }
             }
-            TextInput {
-                id: entry
-                anchors.fill: parent; anchors.leftMargin: 56 * root.s; anchors.rightMargin: 56 * root.s
-                verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: TextInput.AlignHCenter; clip: true
-                echoMode: field.secret ? TextInput.Password : TextInput.Normal; passwordCharacter: "●"
-                color: field.secret ? root.accentSoft : "white"; selectionColor: root.accent; selectedTextColor: root.inkOnAccent
-                font.family: root.face; font.pixelSize: Math.round((field.secret ? 14 : 17) * root.s); font.letterSpacing: field.secret ? 5 : 0
-                onAccepted: field.accepted()
-                onTextEdited: root.failed = false
-                cursorDelegate: Rectangle { visible: entry.activeFocus && entry.text !== "" && !field.secret; width: Math.max(1, Math.round(2 * root.s)); color: root.accent }
-                onActiveFocusChanged: if (activeFocus) jump.restart()
-            }
-            Label { anchors.centerIn: parent; text: field.hint; visible: entry.text === ""; opacity: 0.8; style: Text.Normal; font.pixelSize: Math.round(16 * root.s) }
-        }
-        Item {
-            id: content
-            anchors.fill: parent; opacity: Math.max(0, Math.min(1, root.open)); transform: Translate { y: 40 * root.s * (1 - root.open) }
-            Rectangle {
-                id: name
-                visible: !root.askName
-                width: Math.round(Math.max(180 * root.s, nameLine.width + 44 * root.s)); height: Math.round(46 * root.s); radius: root.round; color: root.card
-                x: Math.round((parent.width - width) / 2); y: Math.round(650 * root.s)
-                Row {
-                    id: nameLine
-                    anchors.centerIn: parent; spacing: Math.round(8 * root.s)
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.person?.shown || userModel.lastUser; style: Text.Normal; font.pixelSize: Math.round(18 * root.s); font.weight: Font.Bold }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; visible: users.count > 1; text: "unfold_more"; font.pixelSize: Math.round(20 * root.s); opacity: 0.8 }
-                }
-                MouseArea { anchors.fill: parent; enabled: users.count > 1; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: front.next() }
-            }
-            Field {                                     // only when SDDM lists nobody
-                id: nameField
-                visible: root.askName
-                x: Math.round((parent.width - width) / 2); y: Math.round(644 * root.s)
-                hint: "Name"; onAccepted: password.forceActiveFocus()
-            }
-            Field {
-                id: password
-                x: Math.round((parent.width - width) / 2) + eclipse.push; y: Math.round(704 * root.s)
-                hint: "Password"; secret: true
-                onAccepted: root.enter()
-                input.enabled: !root.checking
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 7 * root.s; anchors.verticalCenter: parent.verticalCenter
-                    width: Math.round(38 * root.s); height: width; radius: Math.max(0, root.round - 4 * root.s); color: root.accent
-                    opacity: password.text !== "" && !root.checking ? 1 : 0.5
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
-                    Icon { anchors.centerIn: parent; text: "arrow_forward"; color: root.inkOnAccent; font.pixelSize: Math.round(22 * root.s) }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.enter() }
-                }
-            }
-            Label {
-                x: Math.round((parent.width - width) / 2); y: password.y + password.height + Math.round(14 * root.s)
-                color: root.failed && !root.checking ? root.danger : "white"
-                text: root.checking ? "Checking" : root.failed ? "Wrong password, try again" : keyboard.capsLock ? "Caps Lock is on" : ""
-                font.pixelSize: Math.round(16 * root.s); font.weight: Font.DemiBold
-            }
-        }
 
-        // ---------- session and power: a wave fills a button while it is held
-        component Words: Row {
-            required property var of            // the button they are on
-            property color ink: "white"
-            property color sign: ink
-            spacing: Math.round(10 * root.s)
-            Icon { anchors.verticalCenter: parent.verticalCenter; text: parent.of.icon; font.pixelSize: Math.round(22 * root.s); color: parent.sign }
-            Label {
-                TextMetrics { id: size; text: say.line.of.label; font: say.font }
-                id: say
-                readonly property var line: parent
-                anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(size.advanceWidth) + 1
-                text: line.of.told ? "Hold" : line.of.label; color: line.ink; style: Text.Normal; font.pixelSize: Math.round(16 * root.s); font.weight: Font.DemiBold
-            }
-        }
-        component Pill: Rectangle {
-            id: pill
-            property string icon
-            property string label
-            property bool hold: false
-            property color tone: root.accent
-            property real held: 0
-            readonly property bool told: brief.running
-            signal used()
-            width: Math.round(line.width + 40 * root.s); height: Math.round(52 * root.s); radius: root.round
-            color: ma.containsMouse || ma.pressed ? root.cardHigh : root.card
-            scale: ma.pressed ? 0.97 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: 120 } }
-            Canvas {
+            ShaderEffect {
                 id: wave
-                property real phase: 0
-                anchors.fill: parent; visible: pill.held > 0
-                NumberAnimation on phase { running: pill.held > 0; from: 0; to: 2 * Math.PI; duration: 800; loops: Animation.Infinite }
-                onPhaseChanged: requestPaint()
-                onPaint: {
-                    const c = getContext("2d"); c.reset(); if (pill.held <= 0) return
-                    c.beginPath(); c.roundedRect(0, 0, width, height, pill.radius, pill.radius); c.clip()
-                    const amp = 9 * root.s * Math.sin(Math.min(1, pill.held) * Math.PI), at = width * pill.held
-                    c.fillStyle = pill.tone; c.beginPath(); c.moveTo(0, 0)
-                    for (let y = 0; y <= height; y += 3) c.lineTo(at + amp * Math.sin(y / height * 5 + phase), y)
-                    c.lineTo(at + amp * Math.sin(5 + phase), height); c.lineTo(0, height); c.closePath(); c.fill()
+                anchors.fill: parent
+                property real radius: root.radius
+                property real fillLevel: btn.fillLevel
+                property real waveAmp: btn.fillLevel < 0.99 ? Math.min(10 * root.s, Math.min(width * btn.fillLevel, width - width * btn.fillLevel)) * Math.sin(btn.fillLevel * Math.PI) : 0
+                property vector2d itemSize: Qt.vector2d(width, height)
+                property real phase: 0.0
+                property real vertical: 0.0
+                property color color1: Qt.darker(btn.accent, 1.15)
+                property color color2: btn.accent
+                property vector4d params: Qt.vector4d(1.0, 0.0, 0.0, 0.0)
+                visible: btn.fillLevel > 0.001
+                fragmentShader: Qt.resolvedUrl("shaders/fluid_wave.frag.qsb")
+
+                NumberAnimation on phase {
+                    running: btn.fillLevel > 0.0 && btn.fillLevel < 1.0
+                    loops: Animation.Infinite
+                    from: 0
+                    to: Math.PI * 2
+                    duration: 800
                 }
             }
-            Words { id: line; of: pill; anchors.centerIn: parent; sign: pill.hold ? pill.tone : "white" }
-            // the same words in dark, as far as the wave has come
-            Item { width: parent.width * pill.held; height: parent.height; clip: true; visible: pill.held > 0; Words { of: pill; x: line.x; y: line.y; ink: root.inkOnAccent } }
-            Timer { id: brief; interval: 1100 }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: root.radius
+                color: "#ffffff"
+                opacity: btn.flashOpacity
+                PropertyAnimation on opacity { id: flashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+            }
+
+            MenuContent {
+                width: shape.width
+                height: shape.height
+                iconName: btn.iconName
+                label: btn.label
+                contentColor: btn.hot ? root.cText : btn.accent
+                currentFill: btn.fillLevel
+            }
+
+            Item {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                readonly property real maxAmp: Math.min(10 * root.s, Math.min(parent.width * btn.fillLevel, parent.width * (1.0 - btn.fillLevel)))
+                readonly property real waveAmp: maxAmp * Math.sin(btn.fillLevel * Math.PI)
+                readonly property real phaseOffset: Math.sin(wave.phase) - Math.cos(wave.phase)
+                readonly property real centerOffset: btn.fillLevel > 0.01 && btn.fillLevel < 0.99 ? 0.375 * waveAmp * phaseOffset : 0
+                width: Math.max(0, Math.min(parent.width, parent.width * btn.fillLevel + centerOffset))
+                clip: true
+
+                MenuContent {
+                    width: shape.width
+                    height: shape.height
+                    iconName: btn.iconName
+                    label: btn.label
+                    contentColor: root.cOnAccent
+                    currentFill: btn.fillLevel
+                }
+            }
+
             MouseArea {
                 id: ma
-                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: if (!pill.hold) pill.used()
-                onPressed: if (pill.hold) { brief.stop(); drain.stop(); fill.start() }
-                onReleased: if (pill.hold) { if (pill.held < 1) brief.restart(); fill.stop(); drain.start() }
-                onCanceled: { fill.stop(); drain.start() }
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: !btn.isTriggered
+                cursorShape: btn.isTriggered ? Qt.ArrowCursor : Qt.PointingHandCursor
+                onPressed: {
+                    drainAnim.stop();
+                    fillAnim.start();
+                }
+                onReleased: {
+                    if (!btn.isTriggered && btn.fillLevel < 1.0) {
+                        fillAnim.stop();
+                        drainAnim.start();
+                    }
+                }
+                onCanceled: {
+                    if (!btn.isTriggered && btn.fillLevel < 1.0) {
+                        fillAnim.stop();
+                        drainAnim.start();
+                    }
+                }
             }
-            NumberAnimation { id: fill; target: pill; property: "held"; to: 1; duration: 700; onFinished: if (pill.held >= 1) pill.used() }
-            NumberAnimation { id: drain; target: pill; property: "held"; to: 0; duration: 200 }
         }
-        Row {
-            x: Math.round((parent.width - width) / 2); y: Math.round(parent.height - height - 44 * root.s + 30 * root.s * (1 - root.open)); spacing: Math.round(10 * root.s); opacity: content.opacity
-            Pill { icon: "desktop_windows"; label: root.desktop?.shown || "Session"; visible: sessions.count > 1; onUsed: root.session = (root.session + 1) % sessions.count }
-            Pill { icon: "bedtime"; label: "Sleep"; visible: sddm.canSuspend; hold: true; onUsed: sddm.suspend() }
-            Pill { icon: "restart_alt"; label: "Restart"; visible: sddm.canReboot; hold: true; onUsed: sddm.reboot() }
-            Pill { icon: "power_settings_new"; label: "Shut down"; tone: root.danger; visible: sddm.canPowerOff; hold: true; onUsed: sddm.powerOff() }
+
+        NumberAnimation {
+            id: fillAnim
+            target: btn
+            property: "fillLevel"
+            to: 1.0
+            duration: btn.fillDuration * (1.0 - btn.fillLevel)
+            easing.type: Easing.InSine
+            onFinished: {
+                btn.isTriggered = true;
+                btn.flashOpacity = 0.5;
+                popAnim.start();
+                flashAnim.start();
+                btn.triggered();
+                resetTimer.restart();
+            }
+        }
+
+        NumberAnimation {
+            id: drainAnim
+            target: btn
+            property: "fillLevel"
+            to: 0.0
+            duration: btn.fillDuration * 1.875 * btn.fillLevel
+            easing.type: Easing.OutQuad
         }
     }
-    Component.onCompleted: (askName ? nameField : password).forceActiveFocus()
+
+    readonly property real s: Screen.height / 768
+    readonly property real radius: 10 * s
+    property bool isQuickshell: typeof sddm === "undefined" || sddm.hostName === undefined
+    property int sessionIndex: (typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0) ? sessionModel.lastIndex : 0
+    property int userIndex: (typeof userModel !== "undefined" && userModel.lastIndex >= 0) ? userModel.lastIndex : 0
+
+    readonly property string themeMode: (typeof config !== "undefined" && config.mode) ? String(config.mode).toLowerCase() : "dark"
+    property int modeOverride: -1
+    readonly property bool isDark: modeOverride >= 0 ? modeOverride === 1 : (themeMode === "dark" || (themeMode === "auto" && (now.getHours() >= 19 || now.getHours() < 7)))
+    property bool themeGrabPending: false
+    property bool themeSwitching: false
+    property bool themeBusy: false
+    property bool themeForward: true
+    property bool themePrevDark: false
+    property real themeProgress: 0
+    property real themeOriginX: 1
+    property real themeOriginY: 1
+    property var snapResult: null
+
+    function setMode(v) {
+        themeSwitching = true;
+        modeOverride = v;
+        switchTimer.restart();
+    }
+
+    Timer {
+        id: switchTimer
+        interval: 80
+        onTriggered: root.themeSwitching = false
+    }
+
+    function toggleTheme() {
+        if (themeBusy) {
+            themeAnim.stop();
+            themeForward = !themeForward;
+            let to = themeForward ? 1 : 0;
+            themeAnim.from = themeProgress;
+            themeAnim.to = to;
+            themeAnim.duration = Math.max(150, 750 * Math.abs(to - themeProgress));
+            themeAnim.restart();
+            return;
+        }
+        if (themeGrabPending) return;
+        themeGrabPending = true;
+        let p = themeButton.mapToItem(root, themeButton.width / 2, themeButton.height / 2);
+        scene.grabToImage(function(result) {
+            root.snapResult = result;
+            themeOverlay.source = result.url;
+            root.themeOriginX = p.x / root.width;
+            root.themeOriginY = p.y / root.height;
+            root.themePrevDark = root.isDark;
+            root.themeProgress = 0;
+            root.setMode(root.isDark ? 0 : 1);
+            root.themeForward = true;
+            root.themeBusy = true;
+            root.themeGrabPending = false;
+            themeOverlay.visible = true;
+            themeAnim.from = 0;
+            themeAnim.to = 1;
+            themeAnim.duration = 750;
+            themeAnim.restart();
+        });
+    }
+
+    function finishTheme() {
+        if (!themeForward) setMode(themePrevDark ? 1 : 0);
+        themeOverlay.visible = false;
+        themeOverlay.source = "";
+        snapResult = null;
+        themeBusy = false;
+    }
+
+    // the shades of the original with the wallpaper's hue, and as much colour as it has
+    function conf(key: string, other: string): string { const v = typeof config !== "undefined" ? config[key] : ""; return v ? String(v) : other }
+    readonly property color accent: conf("HighlightBackgroundColor", "#CBA6F7")
+    readonly property real strong: accent.hslHue < 0 ? 0 : Math.min(1, accent.hslSaturation * (1 - Math.abs(2 * accent.hslLightness - 1)) * 2.4)
+    function shade(sat: real, light: real, alpha = 1): color { return Qt.hsla(Math.max(0, accent.hslHue), sat * strong, light, alpha) }
+    readonly property color cText: isDark ? shade(0.87, 0.94) : shade(0.39, 0.245)
+    readonly property color cDark: isDark ? shade(0.84, 0.81) : shade(0.44, 0.31)
+    readonly property color cMid: isDark ? shade(0.63, 0.74) : shade(0.35, 0.445)
+    readonly property color cSurface: isDark ? shade(0.42, 0.14, 0.9) : shade(0.73, 0.955, 0.92)
+    readonly property color cSurfaceHover: cField
+    readonly property color cField: isDark ? shade(0.41, 0.22) : shade(0.76, 0.904)
+    readonly property color cFieldBox: isDark ? shade(0.385, 0.306) : shade(0.8, 0.86)
+    readonly property color cSurfaceSolid: isDark ? shade(0.42, 0.15) : shade(0.74, 0.955)
+    readonly property color cOnAccent: isDark ? shade(0.48, 0.135) : shade(0.74, 0.955)
+    readonly property color cRed: isDark ? "#ff6b7a" : "#ea1821"
+    readonly property color cBusy: isDark ? cDark : shade(0.39, 0.57)
+    readonly property color cMenu1: cMid
+    readonly property color cMenu2: isDark ? cDark : cBusy
+    readonly property color cMenuDanger: cRed
+
+    property real ui1: 0
+    property bool powerMenuOpen: false
+    readonly property bool caps: typeof keyboard !== "undefined" && keyboard.capsLock
+    property var now: new Date()
+
+    FontLoader {
+        id: customFont
+        source: "font/GoogleSans.ttf"
+    }
+    FontLoader {
+        id: flexFont
+        source: "font/GoogleSansFlex.ttf"
+    }
+
+    readonly property string sansFont: customFont.name !== "" ? customFont.name : "Roboto, Inter, sans-serif"
+    readonly property string flexName: flexFont.status === FontLoader.Ready && flexFont.name !== "" ? flexFont.name : sansFont
+
+    readonly property var icons: ({
+        "power": "<path d='M18.36 6.64a9 9 0 1 1-12.73 0'/><line x1='12' y1='2' x2='12' y2='12'/>",
+        "close": "<line x1='18' y1='6' x2='6' y2='18'/><line x1='6' y1='6' x2='18' y2='18'/>",
+        "session": "<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/>",
+        "reboot": "<polyline points='23 4 23 10 17 10'/><path d='M20.49 15a9 9 0 1 1-2.12-9.36L23 10'/>",
+        "user": "<path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/>",
+        "moon": "<path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/>",
+        "sun": "<circle cx='12' cy='12' r='4'/><line x1='12' y1='2' x2='12' y2='4'/><line x1='12' y1='20' x2='12' y2='22'/><line x1='4.93' y1='4.93' x2='6.34' y2='6.34'/><line x1='17.66' y1='17.66' x2='19.07' y2='19.07'/><line x1='2' y1='12' x2='4' y2='12'/><line x1='20' y1='12' x2='22' y2='12'/><line x1='4.93' y1='19.07' x2='6.34' y2='17.66'/><line x1='17.66' y1='6.34' x2='19.07' y2='4.93'/>",
+        "sleep": "<path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/>"
+    })
+
+    function iconSource(name) {
+        return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'>" + icons[name] + "</svg>";
+    }
+
+    function sessionName() {
+        return (sessionHelper.currentItem && sessionHelper.currentItem.sName) ? sessionHelper.currentItem.sName : "Session";
+    }
+
+    readonly property bool askName: userHelper.count === 0 && !userModel.lastUser      // SDDM lists nobody
+
+    function userName() {
+        return (userHelper.currentItem && userHelper.currentItem.uName) ? userHelper.currentItem.uName : (userModel.lastUser || "User");
+    }
+
+    ListView {
+        id: sessionHelper
+        model: typeof sessionModel !== "undefined" ? sessionModel : null
+        currentIndex: root.sessionIndex
+        opacity: 0
+        width: 100
+        height: 100
+        z: -100
+        delegate: Item {
+            property string sName: model.name || ""
+        }
+    }
+
+    ListView {
+        id: userHelper
+        model: typeof userModel !== "undefined" ? userModel : null
+        currentIndex: root.userIndex
+        opacity: 0
+        width: 100
+        height: 100
+        z: -100
+        delegate: Item {
+            property string uName: model.realName || model.name || ""
+            property string uLogin: model.name || ""
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: root.now = new Date()
+    }
+
+    Timer {
+        id: focusTimer
+        interval: 300
+        running: true
+        onTriggered: if (root.askName) nameInput.forceActiveFocus(); else pw.forceInputFocus()
+    }
+
+    Timer {
+        id: busyGuard
+        interval: 15000
+        onTriggered: pw.isBusy = false
+    }
+
+    Connections {
+        target: typeof sddm !== "undefined" ? sddm : null
+        function onLoginFailed() {
+            busyGuard.stop();
+            pw.isBusy = false;
+            pw.clear();
+            pw.markError();
+            errTimer.restart();
+        }
+    }
+
+    Timer {
+        id: errTimer
+        interval: 3000
+        onTriggered: pw.resetVerification()
+    }
+
+    Component.onCompleted: {
+        fadeAnim.start();
+    }
+
+    SequentialAnimation {
+        id: fadeAnim
+        PauseAnimation { duration: 300 }
+        NumberAnimation { target: root; property: "ui1"; from: 0; to: 1; duration: 700; easing.type: Easing.OutCubic }
+    }
+
+    Item {
+        id: scene
+        anchors.fill: parent
+
+    Image {
+        id: paper
+        anchors.fill: parent
+        source: "file://" + root.conf("Background", "")
+        sourceSize.height: root.height
+        fillMode: Image.PreserveAspectCrop
+    }
+    // how bright the wallpaper is behind the clock: the veil is as strong as it has to be
+    Canvas {
+        id: meter
+        property real glare: 0.5
+        readonly property string from: String(paper.source)
+        width: 16; height: 16; opacity: 0; renderStrategy: Canvas.Immediate
+        Component.onCompleted: loadImage(from)
+        onImageLoaded: requestPaint()
+        onPaint: {
+            if (!isImageLoaded(from)) return;
+            const c = getContext("2d");
+            c.drawImage(from, 0, 0, 16, 16);
+            const d = c.getImageData(0, 0, 16, 16).data;
+            let sum = 0, n = 0;
+            for (let y = 2; y < 10; y++) for (let x = 5; x < 11; x++) { const i = (y * 16 + x) * 4; sum += (0.21 * d[i] + 0.72 * d[i + 1] + 0.07 * d[i + 2]) / 255; n++; }
+            glare = sum / n;
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: root.isDark ? "#000000" : "#ffffff"
+        opacity: root.isDark ? 0.15 + 0.5 * meter.glare : 0.6 - 0.45 * meter.glare
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onClicked: {
+            root.powerMenuOpen = false;
+            pw.forceInputFocus();
+        }
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.powerMenuOpen
+        onActivated: {
+            root.powerMenuOpen = false;
+            pw.forceInputFocus();
+        }
+    }
+
+    Column {
+        id: mainLayout
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: -10 * s
+        spacing: 8 * s
+        opacity: root.ui1
+        scale: 0.96 + (0.04 * root.ui1)
+        transform: Translate { y: (1 - root.ui1) * 30 * s }
+
+        Rectangle {
+            id: clockCard
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: digits.width
+            height: digits.height
+            color: "transparent"
+
+            Item {
+                id: digits
+                anchors.centerIn: parent
+                readonly property real fitSize: 230 * s
+                readonly property var inkRects: {
+                    var rects = [];
+                    for (var i = 0; i < 10; i++) rects.push(ref.tightBoundingRect(String(i)));
+                    return rects;
+                }
+                readonly property real refCellW: {
+                    var m = 1;
+                    for (var i = 0; i < inkRects.length; i++) m = Math.max(m, inkRects[i].width);
+                    return m;
+                }
+                readonly property real refCellH: {
+                    var m = 1;
+                    for (var i = 0; i < inkRects.length; i++) m = Math.max(m, inkRects[i].height);
+                    return m;
+                }
+                readonly property real pixelSize: Math.min(fitSize / (2 * refCellW), fitSize / (2 * refCellH)) * 100
+                readonly property real sf: pixelSize / 100
+                readonly property real cellW: refCellW * sf
+                readonly property real cellH: refCellH * sf
+                readonly property string h: Qt.formatTime(root.now, "hh")
+                readonly property string m: Qt.formatTime(root.now, "mm")
+
+                readonly property real gap: 12 * s
+                width: cellW * 2 + gap
+                height: cellH * 2 + gap
+
+                FontMetrics {
+                    id: ref
+                    font.family: root.flexName
+                    font.pixelSize: 100
+                    font.weight: Font.Black
+                    font.variableAxes: ({ "wght": 1000, "ROND": 100, "wdth": 100 })
+                }
+
+                Repeater {
+                    model: 4
+
+                    delegate: Item {
+                        id: cell
+                        readonly property int col: index % 2
+                        readonly property int row: Math.floor(index / 2)
+                        readonly property string digit: (row === 0 ? digits.h : digits.m).charAt(col)
+                        readonly property var ink: digits.inkRects[digit >= "0" && digit <= "9" ? Number(digit) : 0]
+                        readonly property real textX: (digits.cellW - ink.width * digits.sf) / 2 - ink.x * digits.sf
+                        readonly property color tint: (row + col) % 2 === 0 ? root.cText : root.cMid
+
+                        x: col * (digits.cellW + digits.gap)
+                        y: row * (digits.cellH + digits.gap)
+                        width: digits.cellW
+                        height: digits.cellH
+
+                        Text {
+                            x: cell.textX
+                            y: cell.height - baselineOffset
+                            text: cell.digit
+                            font.family: root.flexName
+                            font.pixelSize: digits.pixelSize
+                            font.weight: Font.Black
+                            font.variableAxes: ({ "wght": 1000, "ROND": 100, "wdth": 100 })
+                            renderType: Text.NativeRendering
+                            color: cell.tint
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 12 * s
+            bottomPadding: 52 * s
+            text: Qt.formatDate(root.now, "dddd, MMMM d")
+            font.family: root.sansFont
+            font.pixelSize: 18 * s
+            font.weight: Font.Medium
+            color: root.cText
+        }
+
+        Item {
+            id: pw
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 340 * s
+            height: 44 * s
+
+            property string text: ""
+            property bool isRevealed: false
+            property bool hasError: false
+            property bool isBusy: false
+            property real focusPop: 1.0
+            property real scrollOffset: 0
+            property real typePulse: 0
+            readonly property bool hasFocus: innerInput.activeFocus
+            readonly property real fontSize: 14 * s
+            readonly property real dotSize: Math.round(height * 0.4)
+            readonly property int charSpacing: Math.round((revealProgress > 0.5 ? 2 : 4) * s)
+            readonly property real charSlotStep: (revealProgress > 0.5 ? charMetrics.width : dotSize) + charSpacing
+            readonly property real btnSize: height - 8 * s
+            readonly property real btnRadius: Math.max(4 * s, root.radius - 4 * s)
+            property real revealProgress: isRevealed ? 1.0 : 0.0
+            readonly property color signalColor: hasError ? root.cRed : (isBusy ? root.cBusy : root.cDark)
+
+            Behavior on revealProgress {
+                NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+            }
+
+            function forceInputFocus() { innerInput.forceActiveFocus(); }
+            function toggleReveal() { isRevealed = !isRevealed; submitBtn.triggerSpin(); }
+            function resetVerification() { hasError = false; }
+            function markError() {
+                hasError = true;
+                shakeAnim.restart();
+            }
+
+            function clear() {
+                innerInput.text = "";
+                text = "";
+                charModel.clear();
+                scrollOffset = 0;
+            }
+
+            function submit() {
+                if (isBusy || innerInput.text === "") return;
+                if (root.askName && nameInput.text === "") { nameInput.forceActiveFocus(); return; }
+                if (!root.isQuickshell) {
+                    isBusy = true;
+                    busyGuard.restart();
+                    let currentUser = root.askName ? nameInput.text : userHelper.currentItem ? userHelper.currentItem.uLogin : userModel.lastUser;
+                    sddm.login(currentUser, innerInput.text, root.sessionIndex);
+                }
+            }
+
+            function syncModel() {
+                let str = innerInput.text;
+                let minLen = Math.min(str.length, charModel.count);
+                let matchLen = 0;
+                while (matchLen < minLen && str[matchLen] === charModel.get(matchLen).glyph) matchLen++;
+                while (charModel.count > matchLen) charModel.remove(charModel.count - 1);
+                for (let i = matchLen; i < str.length; i++) charModel.append({ glyph: str[i] });
+                updateScroll();
+            }
+
+            function updateScroll() {
+                let totalW = charRow.contentWidth;
+                let visibleW = fieldArea.width;
+                if (visibleW <= 0) return;
+                if (totalW <= visibleW) {
+                    scrollOffset = (visibleW - totalW) / 2;
+                    return;
+                }
+                let curX = innerInput.cursorPosition * charSlotStep;
+                let minOffset = visibleW - totalW;
+                let margin = 4;
+                let curScreenX = curX + scrollOffset;
+                if (curScreenX < margin) {
+                    scrollOffset = Math.min(0, Math.max(minOffset, margin - curX));
+                } else if (curScreenX > visibleW - margin - 2) {
+                    scrollOffset = Math.min(0, Math.max(minOffset, visibleW - margin - 2 - curX));
+                } else {
+                    scrollOffset = Math.min(0, Math.max(minOffset, scrollOffset));
+                }
+            }
+
+            onRevealProgressChanged: { updateScroll(); lockButton.canvas.requestPaint(); }
+            onHasErrorChanged: lockButton.canvas.requestPaint()
+            onIsBusyChanged: {
+                if (!isBusy) lockButton.busyRotation = 0;
+                lockButton.canvas.requestPaint();
+            }
+            onHasFocusChanged: {
+                if (hasFocus) focusPopAnim.restart();
+                lockButton.canvas.requestPaint();
+            }
+
+            SequentialAnimation {
+                id: shakeAnim
+                NumberAnimation { target: shakeT; property: "x"; from: 0; to: -6 * s; duration: 50 }
+                NumberAnimation { target: shakeT; property: "x"; from: -6 * s; to: 6 * s; duration: 50 }
+                NumberAnimation { target: shakeT; property: "x"; from: 6 * s; to: -4 * s; duration: 50 }
+                NumberAnimation { target: shakeT; property: "x"; from: -4 * s; to: 4 * s; duration: 50 }
+                NumberAnimation { target: shakeT; property: "x"; from: 4 * s; to: 0; duration: 50 }
+            }
+
+            SequentialAnimation {
+                id: focusPopAnim
+                NumberAnimation { target: pw; property: "focusPop"; to: 1.02; duration: 120; easing.type: Easing.OutQuad }
+                NumberAnimation { target: pw; property: "focusPop"; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
+            }
+
+            TextMetrics {
+                id: charMetrics
+                font.family: root.sansFont
+                font.pixelSize: pw.fontSize
+                text: "0"
+            }
+
+            ListModel { id: charModel }
+
+            TapHandler {
+                onTapped: pw.forceInputFocus()
+            }
+
+            Item {
+                id: contentContainer
+                anchors.fill: parent
+                scale: (pw.hasError ? 1.02 : (pw.isBusy ? 0.98 : 1.0)) * pw.focusPop
+                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                transform: Translate { id: shakeT; x: 0 }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: root.radius
+                    color: root.cSurface
+                    Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                }
+
+                Item {
+                    id: lockButton
+                    x: 4 * s
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: pw.btnSize
+                    height: pw.btnSize
+                    property real busyRotation: 0
+                    property alias canvas: lockCanvas
+                    readonly property color iconColor: pw.hasError ? root.cRed : (pw.isBusy ? root.cBusy : root.cMid)
+                    onIconColorChanged: lockCanvas.requestPaint()
+                    onBusyRotationChanged: lockCanvas.requestPaint()
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: pw.btnRadius
+                        color: lockMa.containsMouse ? root.cField : "transparent"
+                        Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                    }
+
+                    SequentialAnimation {
+                        running: pw.isBusy
+                        loops: Animation.Infinite
+                        NumberAnimation { target: lockButton; property: "busyRotation"; from: 0; to: 360; duration: 540; easing.type: Easing.InOutCubic }
+                        PauseAnimation { duration: 480 }
+                    }
+
+                    Canvas {
+                        id: lockCanvas
+                        anchors.fill: parent
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            var w = width;
+                            var h = height;
+                            ctx.clearRect(0, 0, w, h);
+                            var color = lockButton.iconColor;
+                            var bodyW = Math.round(w * 0.52);
+                            var bodyH = Math.round(bodyW * 0.76);
+                            var stroke = Math.max(1.8, bodyW * 0.14);
+                            var outerW = Math.round(bodyW * 0.62);
+                            var rad = (outerW - stroke) / 2;
+                            var shackleH = Math.round(rad + bodyH * 0.30);
+                            var top = Math.round((h - (shackleH + bodyH)) / 2);
+                            var bodyY = top + shackleH;
+                            var topY = top + stroke / 2;
+                            var cx = Math.round(w / 2);
+                            var cy = Math.round(h / 2);
+                            var bodyX = Math.round((w - bodyW) / 2);
+                            var prog = pw.revealProgress;
+                            var pivotX = cx - rad;
+                            var pivotY = bodyY + stroke / 2;
+                            var lift = Math.round(shackleH * 0.28 * prog);
+                            var swing = -0.38 * prog;
+                            var rightBottom = bodyY + 1.0 - Math.round(shackleH * 0.32 * prog);
+                            ctx.save();
+                            ctx.translate(cx, cy);
+                            ctx.rotate(lockButton.busyRotation * Math.PI / 180);
+                            ctx.translate(-cx, -cy);
+                            ctx.save();
+                            ctx.strokeStyle = color;
+                            ctx.lineWidth = stroke;
+                            ctx.lineCap = "round";
+                            ctx.lineJoin = "round";
+                            ctx.translate(pivotX, pivotY);
+                            ctx.translate(0, -lift);
+                            ctx.rotate(swing);
+                            ctx.translate(-pivotX, -pivotY);
+                            ctx.beginPath();
+                            ctx.arc(cx, topY + rad, rad, Math.PI, 0, false);
+                            ctx.lineTo(cx + rad, rightBottom);
+                            ctx.moveTo(cx - rad, topY + rad);
+                            ctx.lineTo(cx - rad, bodyY + 1.5 + lift);
+                            ctx.stroke();
+                            ctx.restore();
+                            ctx.fillStyle = color;
+                            var r = Math.max(2, Math.round(bodyW * 0.16));
+                            ctx.beginPath();
+                            ctx.moveTo(bodyX + r, bodyY);
+                            ctx.lineTo(bodyX + bodyW - r, bodyY);
+                            ctx.arcTo(bodyX + bodyW, bodyY, bodyX + bodyW, bodyY + r, r);
+                            ctx.lineTo(bodyX + bodyW, bodyY + bodyH - r);
+                            ctx.arcTo(bodyX + bodyW, bodyY + bodyH, bodyX + bodyW - r, bodyY + bodyH, r);
+                            ctx.lineTo(bodyX + r, bodyY + bodyH);
+                            ctx.arcTo(bodyX, bodyY + bodyH, bodyX, bodyY + bodyH - r, r);
+                            ctx.lineTo(bodyX, bodyY + r);
+                            ctx.arcTo(bodyX, bodyY, bodyX + r, bodyY, r);
+                            ctx.closePath();
+                            ctx.fill();
+                            ctx.fillStyle = root.cSurfaceSolid;
+                            var kr = Math.max(1.4, bodyH * 0.16);
+                            var ky = bodyY + Math.round(bodyH * 0.42);
+                            ctx.beginPath();
+                            ctx.arc(cx, ky, kr, 0, Math.PI * 2);
+                            ctx.fill();
+                            var slotW = Math.max(1.4, kr * 0.85);
+                            ctx.beginPath();
+                            ctx.rect(cx - slotW / 2, ky, slotW, Math.round(bodyH * 0.28));
+                            ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+
+                    MouseArea {
+                        id: lockMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            pw.forceInputFocus();
+                            pw.toggleReveal();
+                        }
+                    }
+                }
+
+                Item {
+                    id: submitBtn
+                    x: parent.width - width - 4 * s
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: pw.btnSize
+                    height: pw.btnSize
+                    property real popScale: 1.0
+                    property real flashOpacity: 0.0
+                    readonly property bool hot: submitMa.containsMouse && !pw.isBusy
+                    readonly property color accent: pw.hasError ? root.cRed : (pw.isBusy ? root.cBusy : root.cDark)
+
+                    function triggerSpin() {
+                        submitPop.restart();
+                        flashOpacity = 0.4;
+                        flashAnim.restart();
+                        chevronSpin.restart();
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: pw.btnRadius
+                        clip: true
+                        color: pw.isBusy ? submitBtn.accent : (submitMa.pressed ? Qt.darker(submitBtn.accent, 1.12) : (submitBtn.hot ? Qt.lighter(submitBtn.accent, 1.12) : submitBtn.accent))
+                        opacity: pw.isBusy ? 0.5 : 1.0
+                        scale: (pw.isBusy ? 1.0 : (submitMa.pressed ? 1.08 : (submitBtn.hot ? 1.04 : 1.0))) * submitBtn.popScale
+                        Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuint } }
+
+                        SequentialAnimation {
+                            id: submitPop
+                            NumberAnimation { target: submitBtn; property: "popScale"; to: 1.1; duration: 110; easing.type: Easing.OutQuad }
+                            NumberAnimation { target: submitBtn; property: "popScale"; to: 1.0; duration: 400; easing.type: Easing.OutQuint }
+                        }
+
+                        Item {
+                            id: chevron
+                            anchors.centerIn: parent
+                            width: submitBtn.width * 0.38
+                            height: width
+                            rotation: 180
+                            property real armT: Math.max(1.5, submitBtn.width * 0.048)
+                            property real armL: Math.max(5, submitBtn.width * 0.19)
+
+                            NumberAnimation {
+                                id: chevronSpin
+                                target: chevron
+                                property: "rotation"
+                                from: 180
+                                to: 540
+                                duration: 400
+                                easing.type: Easing.OutCubic
+                            }
+
+                            Item {
+                                x: (chevron.width - chevron.armL * 0.766) / 2
+                                y: chevron.height / 2
+                                width: 0
+                                height: 0
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: chevron.armT
+                                    height: width
+                                    radius: width / 2
+                                    color: root.cOnAccent
+                                    antialiasing: true
+                                }
+                                Rectangle {
+                                    y: -chevron.armT / 2
+                                    width: chevron.armL
+                                    height: chevron.armT
+                                    radius: height / 2
+                                    transformOrigin: Item.Left
+                                    rotation: 40
+                                    color: root.cOnAccent
+                                    antialiasing: true
+                                }
+                                Rectangle {
+                                    y: -chevron.armT / 2
+                                    width: chevron.armL
+                                    height: chevron.armT
+                                    radius: height / 2
+                                    transformOrigin: Item.Left
+                                    rotation: -40
+                                    color: root.cOnAccent
+                                    antialiasing: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: pw.btnRadius
+                            color: "#ffffff"
+                            opacity: submitBtn.flashOpacity
+                            PropertyAnimation on opacity { id: flashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+                        }
+
+                        MouseArea {
+                            id: submitMa
+                            anchors.fill: parent
+                            hoverEnabled: !pw.isBusy
+                            enabled: !pw.isBusy
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                submitBtn.triggerSpin();
+                                pw.forceInputFocus();
+                                pw.submit();
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    id: fieldArea
+                    anchors.left: lockButton.right
+                    anchors.leftMargin: 6 * s
+                    anchors.right: submitBtn.left
+                    anchors.rightMargin: 6 * s
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.topMargin: 4 * s
+                    anchors.bottomMargin: 4 * s
+                    clip: true
+                    onWidthChanged: pw.updateScroll()
+
+                    Text {
+                        text: pw.hasError ? "Wrong password" : root.caps ? "Caps lock is on" : "Enter password"
+                        font.family: root.sansFont
+                        font.pixelSize: pw.fontSize
+                        color: pw.hasError ? root.cRed : root.cMid
+                        opacity: pw.hasError ? 1.0 : ((innerInput.text.length === 0 && (!pw.hasFocus || root.caps) && charModel.count === 0) ? (root.caps ? 1.0 : 0.55) : 0.0)
+                        x: (fieldArea.width - implicitWidth) / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    }
+
+                    Rectangle {
+                        readonly property int selMin: Math.min(innerInput.selectionStart, innerInput.selectionEnd)
+                        readonly property int selMax: Math.max(innerInput.selectionStart, innerInput.selectionEnd)
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: Math.min(parent.height - 6 * s, pw.fontSize * 1.6)
+                        radius: 4 * s
+                        color: pw.signalColor
+                        opacity: selMax > selMin ? 0.28 : 0.0
+                        x: pw.scrollOffset + selMin * pw.charSlotStep - 2
+                        width: selMax > selMin ? ((selMax - selMin) * pw.charSlotStep - pw.charSpacing + 4) : 0
+                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        Behavior on x { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+                        Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+                    }
+
+                    ListView {
+                        id: charRow
+                        height: parent.height
+                        anchors.verticalCenter: parent.verticalCenter
+                        orientation: ListView.Horizontal
+                        interactive: false
+                        spacing: pw.charSpacing
+                        width: contentWidth
+                        x: pw.scrollOffset
+                        model: charModel
+                        onContentWidthChanged: pw.updateScroll()
+                        Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                        add: Transition {
+                            ParallelAnimation {
+                                NumberAnimation { property: "scale"; from: 0.60; to: 1.0; duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.35 }
+                                NumberAnimation { property: "y"; from: 3.5; to: 0; duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+                                NumberAnimation { property: "rotation"; from: -9; to: 0; duration: 250; easing.type: Easing.OutCubic }
+                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutQuad }
+                            }
+                        }
+                        remove: Transition {
+                            ParallelAnimation {
+                                NumberAnimation { property: "scale"; to: 0.0; duration: 130; easing.type: Easing.InCubic }
+                                NumberAnimation { property: "y"; to: 2; duration: 130; easing.type: Easing.InCubic }
+                                NumberAnimation { property: "rotation"; to: 6; duration: 130; easing.type: Easing.InCubic }
+                                NumberAnimation { property: "opacity"; to: 0; duration: 100; easing.type: Easing.InQuad }
+                            }
+                        }
+                        displaced: Transition {
+                            NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic }
+                        }
+
+                        delegate: Item {
+                            id: charSlot
+                            required property int index
+                            required property string glyph
+                            width: pw.revealProgress > 0.5 ? charMetrics.width : pw.dotSize
+                            height: charRow.height
+                            transformOrigin: Item.Center
+
+                            LetterShape {
+                                id: charShape
+                                anchors.centerIn: parent
+                                number: charSlot.index
+                                readonly property real fit: pw.dotSize / 18
+                                property real settle: 0
+                                NumberAnimation on settle { from: 0; to: 1; duration: 1000; easing.type: Easing.OutCubic }
+                                color: Qt.tint(root.cDark, Qt.rgba(root.cText.r, root.cText.g, root.cText.b, settle))
+                                property real dotPop: 1.0
+                                opacity: 1.0 - pw.revealProgress
+                                scale: fit * (1.0 - pw.revealProgress) * dotPop
+                                rotation: pw.revealProgress * -12
+                                visible: opacity > 0.01
+                                Component.onCompleted: {
+                                    dotPop = 0.82;
+                                    dotPopAnim.restart();
+                                }
+                                SequentialAnimation {
+                                    id: dotPopAnim
+                                    NumberAnimation { target: charShape; property: "dotPop"; to: 1.11; duration: 110; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+                                    NumberAnimation { target: charShape; property: "dotPop"; to: 1.0; duration: 170; easing.type: Easing.OutCubic }
+                                }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: charSlot.glyph
+                                color: root.cText
+                                font.family: root.sansFont
+                                font.pixelSize: pw.fontSize
+                                opacity: pw.revealProgress
+                                scale: 0.88 + 0.12 * pw.revealProgress
+                                rotation: (1.0 - pw.revealProgress) * 12
+                                visible: opacity > 0.01
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: caretRect
+                        width: 2
+                        height: pw.fontSize * 1.3
+                        color: pw.signalColor
+                        visible: pw.hasFocus && (pw.isRevealed || pw.revealProgress > 0.01)
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: pw.scrollOffset + innerInput.cursorPosition * pw.charSlotStep
+                        Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        SequentialAnimation on opacity {
+                            running: caretRect.visible
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0; duration: 120; easing.type: Easing.InQuad }
+                            PauseAnimation { duration: 380 }
+                            NumberAnimation { to: 1; duration: 120; easing.type: Easing.OutQuad }
+                            PauseAnimation { duration: 380 }
+                        }
+                    }
+
+                    TextInput {
+                        id: innerInput
+                        anchors.fill: parent
+                        focus: true
+                        opacity: 0
+                        color: "transparent"
+                        selectionColor: "transparent"
+                        selectedTextColor: "transparent"
+                        selectByMouse: true
+                        horizontalAlignment: TextInput.AlignHCenter
+                        font.family: root.sansFont
+                        font.pixelSize: pw.fontSize
+                        enabled: !pw.isBusy
+                        inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        onCursorPositionChanged: pw.updateScroll()
+                        onSelectionStartChanged: pw.updateScroll()
+                        onSelectionEndChanged: pw.updateScroll()
+                        Keys.onPressed: function(event) {
+                            if (event.isAutoRepeat && event.key !== Qt.Key_Backspace) {
+                                event.accepted = true;
+                                return;
+                            }
+                            if (event.matches(StandardKey.Copy) || (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_C)) {
+                                event.accepted = true;
+                            }
+                        }
+                        onTextEdited: {
+                            pw.hasError = false;
+                            pw.text = text;
+                            pw.syncModel();
+                        }
+                        onAccepted: pw.submit()
+                    }
+                }
+            }
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 8 * s
+
+            Rectangle {
+                id: userChip
+                width: Math.round((pw.width - 8 * s) / 2)
+                height: 40 * s
+                radius: root.radius
+                color: userMa.pressed ? root.cFieldBox : (userMa.containsMouse ? root.cField : root.cSurface)
+                scale: userMa.pressed ? 0.96 : 1.0
+                Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+
+                Row {
+                    id: userRow
+                    anchors.centerIn: parent
+                    spacing: 8 * s
+                    Ico {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "user"
+                        tint: root.cMid
+                        size: 16 * s
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.askName
+                        text: root.userName()
+                        width: Math.min(implicitWidth, userChip.width - 48 * s)
+                        elide: Text.ElideRight
+                        font.family: root.sansFont
+                        font.pixelSize: 14 * s
+                        font.weight: Font.Medium
+                        color: root.cText
+                    }
+                    TextInput {
+                        id: nameInput
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.askName
+                        width: Math.max(90 * s, contentWidth)
+                        font.family: root.sansFont
+                        font.pixelSize: 14 * s
+                        font.weight: Font.Medium
+                        color: root.cText
+                        inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                        onAccepted: pw.forceInputFocus()
+                        Text { anchors.verticalCenter: parent.verticalCenter; visible: parent.text === ""; text: "Your name"; font: parent.font; color: root.cMid }
+                    }
+                }
+
+                MouseArea {
+                    id: userMa
+                    anchors.fill: parent
+                    enabled: !root.askName
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (!root.isQuickshell && typeof userModel !== "undefined" && userModel.rowCount() > 0) {
+                            root.userIndex = (root.userIndex + 1) % userModel.rowCount();
+                        }
+                        pw.forceInputFocus();
+                    }
+                }
+            }
+
+            Rectangle {
+                id: sessionChip
+                width: Math.round((pw.width - 8 * s) / 2)
+                height: 40 * s
+                radius: root.radius
+                color: sessionMa.pressed ? root.cFieldBox : (sessionMa.containsMouse ? root.cField : root.cSurface)
+                scale: sessionMa.pressed ? 0.96 : 1.0
+                Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+
+                Row {
+                    id: sessionRow
+                    anchors.centerIn: parent
+                    spacing: 8 * s
+                    Ico {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "session"
+                        tint: root.cMid
+                        size: 16 * s
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.sessionName()
+                        width: Math.min(implicitWidth, sessionChip.width - 48 * s)
+                        elide: Text.ElideRight
+                        font.family: root.sansFont
+                        font.pixelSize: 14 * s
+                        font.weight: Font.Medium
+                        color: root.cText
+                    }
+                }
+
+                MouseArea {
+                    id: sessionMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (!root.isQuickshell && typeof sessionModel !== "undefined" && sessionModel.rowCount() > 0) {
+                            root.sessionIndex = (root.sessionIndex + 1) % sessionModel.rowCount();
+                        }
+                        pw.forceInputFocus();
+                    }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: powerDock
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 20 * s
+        anchors.bottomMargin: 20 * s
+        width: 280 * s
+        height: 40 * s
+        opacity: root.ui1
+
+        Rectangle {
+            id: menu
+            anchors.right: parent.right
+            anchors.bottom: toggle.top
+            anchors.bottomMargin: 8 * s
+            width: parent.width
+            height: root.powerMenuOpen ? menuCol.implicitHeight + 24 * s : 0
+            radius: root.radius
+            clip: true
+            visible: height > 0 || opacity > 0
+            opacity: root.powerMenuOpen ? 1.0 : 0.0
+            color: root.cSurface
+            transformOrigin: Item.BottomRight
+            scale: 0.92
+            Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
+            Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+
+            Column {
+                id: menuCol
+                x: 12 * s
+                y: 12 * s
+                width: parent.width - 24 * s
+                spacing: 8 * s
+
+                MenuButton {
+                    width: parent.width
+                    iconName: "sleep"
+                    label: "Suspend"
+                    accent: root.cMenu1
+                    onTriggered: {
+                        root.powerMenuOpen = false;
+                        if (!root.isQuickshell) sddm.suspend();
+                    }
+                }
+                MenuButton {
+                    width: parent.width
+                    iconName: "reboot"
+                    label: "Reboot"
+                    accent: root.cMenu2
+                    onTriggered: {
+                        root.powerMenuOpen = false;
+                        if (!root.isQuickshell) sddm.reboot();
+                    }
+                }
+                MenuButton {
+                    width: parent.width
+                    iconName: "power"
+                    label: "Power off"
+                    accent: root.cMenuDanger
+                    onTriggered: {
+                        root.powerMenuOpen = false;
+                        if (!root.isQuickshell) sddm.powerOff();
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            id: themeButton
+            anchors.right: toggle.left
+            anchors.rightMargin: 8 * s
+            anchors.bottom: parent.bottom
+            width: 40 * s
+            height: 40 * s
+            radius: root.radius
+            color: themeMa.containsMouse ? root.cField : root.cSurface
+            scale: themeMa.pressed ? 0.94 : 1.0
+            Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+
+            Ico {
+                anchors.centerIn: parent
+                name: root.isDark ? "sun" : "moon"
+                tint: root.cMid
+                size: 16 * s
+            }
+
+            MouseArea {
+                id: themeMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleTheme()
+            }
+        }
+
+        Rectangle {
+            id: toggle
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: 40 * s
+            height: 40 * s
+            radius: root.radius
+            color: root.powerMenuOpen ? root.cFieldBox : (toggleMa.containsMouse ? root.cField : root.cSurface)
+            scale: toggleMa.pressed ? 0.94 : 1.0
+            Behavior on color { enabled: !root.themeSwitching; ColorAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+
+            Ico {
+                anchors.centerIn: parent
+                name: root.powerMenuOpen ? "close" : "power"
+                tint: root.powerMenuOpen ? root.cText : root.cRed
+                size: 16 * s
+            }
+
+            MouseArea {
+                id: toggleMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    root.powerMenuOpen = !root.powerMenuOpen;
+                    if (!root.powerMenuOpen) pw.forceInputFocus();
+                }
+            }
+        }
+    }
+    }
+
+    ShaderEffect {
+        id: themeMask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: themeOverlay.visible
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property real progress: root.themeProgress
+        property real transitionType: 2.0
+        property vector2d origin: Qt.vector2d(root.themeOriginX, root.themeOriginY)
+        property vector4d params: Qt.vector4d(0.0, 0.0, 0.0, 0.0)
+        fragmentShader: Qt.resolvedUrl("shaders/wallpaper_transition.frag.qsb")
+    }
+
+    Image {
+        id: themeOverlay
+        anchors.fill: parent
+        z: 1000
+        visible: false
+        cache: false
+        fillMode: Image.Stretch
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: themeMask
+            maskInverted: true
+            maskThresholdMin: 0.0
+            maskSpreadAtMin: 0.0
+        }
+    }
+
+    NumberAnimation {
+        id: themeAnim
+        target: root
+        property: "themeProgress"
+        easing.type: Easing.InOutCubic
+        onFinished: root.finishTheme()
+    }
 }

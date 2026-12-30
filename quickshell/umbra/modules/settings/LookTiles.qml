@@ -15,7 +15,7 @@ Row {
             required property var modelData
             readonly property string v: modelData.v
             readonly property bool on: BarStyle.glassStyle === v
-            width: Math.floor((root.width - 20) / 3); height: 132
+            width: Math.floor((root.width - 20) / 3); height: 138
             ClippingRectangle {
                 id: face
                 width: parent.width; height: 104; radius: BarStyle.radiusMedium; color: "#000000"
@@ -26,16 +26,15 @@ Row {
                     ShaderEffectSource { id: piece; visible: false; sourceItem: pic; sourceRect: Qt.rect(pane.x, 0, pane.width, pane.height); width: pane.width; height: pane.height }
                     MultiEffect { anchors.fill: parent; visible: tile.v === "frosted"; source: piece; blurEnabled: true; blur: 1; blurMax: 28; autoPaddingEnabled: false }
                     GlassSheet { anchors.fill: parent; radius: 14; flare: 10; color: Qt.alpha(BarStyle.surface, tile.v === "dark" ? 1 : tile.v === "clear" ? 0.38 : 0.6) }
-                    Column {
-                        x: 16; y: 14; spacing: 7
-                        Rectangle { width: pane.width * 0.5; height: 8; radius: 4; color: BarStyle.text }
-                        Rectangle { width: pane.width * 0.34; height: 6; radius: 3; color: BarStyle.subtext; opacity: 0.7 }
-                        Rectangle { width: 34; height: 14; radius: 7; color: BarStyle.accent }
-                    }
+                    BarText { x: 14; y: 8; text: "Aa"; font.pixelSize: BarStyle.px(24); font.weight: Font.Bold }
+                    Rectangle { x: 14; y: 50; width: pane.width - 28; height: 6; radius: 3; color: BarStyle.cardHigh; Rectangle { width: parent.width * 0.6; height: 6; radius: 3; color: BarStyle.accent } }
                 }
             }
-            Rectangle { width: parent.width; height: 104; radius: BarStyle.radiusMedium; color: "transparent"; border.width: tile.on ? 2.5 : hov.hovered ? 1 : 0; border.color: tile.on ? BarStyle.accent : BarStyle.faint }
-            BarText { y: 109; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: tile.modelData.l; font.weight: tile.on ? Font.DemiBold : Font.Medium; color: tile.on ? BarStyle.accent : BarStyle.text }
+            Rectangle { width: parent.width; height: 104; radius: BarStyle.radiusMedium; color: "white"; opacity: hov.hovered && !tile.on ? 0.08 : 0 }
+            Rectangle {
+                y: 110; anchors.horizontalCenter: parent.horizontalCenter; width: name.implicitWidth + 24; height: 26; radius: BarStyle.radiusSmall; color: tile.on ? BarStyle.accent : "transparent"
+                BarText { id: name; anchors.centerIn: parent; text: tile.modelData.l; font.weight: tile.on ? Font.Bold : Font.Medium; color: tile.on ? BarStyle.inkOnAccent : BarStyle.text }
+            }
             HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Config.setNestedValue("bars.glass.style", tile.v) }
         }

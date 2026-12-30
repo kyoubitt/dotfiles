@@ -46,7 +46,7 @@ Scope {
 
     function show(): void {
         if (NiriService.inOverview || GlobalStates.screenLocked) return
-        BarState.closeAll()
+        BarState.closeAll(); GlobalStates.settingsOpen = false
         WallpaperState.refresh()
         root.filter = "all"; root.query = ""; root.folder = ""; root.chipsPinned = false
         root.index = Math.max(0, root.view.findIndex(i => i.path === WallpaperState.current))

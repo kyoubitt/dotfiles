@@ -39,8 +39,7 @@ OrbitPanel {
     onLeave: current?.disconnect()
     onForget: key => gadgets.find(k => k.address === key)?.forget()
 
-    readonly property bool searching: on
-    onSearchingChanged: search(searching)
+    onOnChanged: search(on)
     function search(yes: bool): void { if (adapter && adapter.enabled && adapter.discovering !== yes) adapter.discovering = yes }
     Component.onCompleted: search(on)
     Component.onDestruction: if (adapter?.discovering) adapter.discovering = false

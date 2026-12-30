@@ -105,9 +105,19 @@ IrisWidgetFace {
         readonly property bool paused: root.hasPlayer
         readonly property bool cover: rest.paused && root.art.length > 0
 
+        FaceText {
+            id: restText
+            face: root
+            visible: !root.small && !rest.paused
+            anchors { horizontalCenter: parent.horizontalCenter; top: restMark.bottom; topMargin: root.dp(10) }
+            text: Translation.tr("Nothing playing")
+            color: root.inkSecondary
+            size: 13
+        }
         Item {
             id: restMark
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: restText.visible ? -root.dp(14) : 0
             width: rest.size
             height: rest.size
             scale: resume.pressed ? IrisStyle.pressScale(0.94) : 1
