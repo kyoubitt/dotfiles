@@ -34,7 +34,7 @@ Item {
             return "";
         }
     }
-    readonly property string currentTrackKey: isMediaActive ? (trackArtist.trim() + " - " + trackTitle.trim()) : ""
+    readonly property string currentTrackKey: isMediaActive ? (trackArtist.trim() + " - " + trackTitle.trim() + " " + Math.round(root.getPlayerDurationSec())) : ""
 
     property var localCache: ({})
 
@@ -93,7 +93,7 @@ Item {
 
     function getPlayerDurationSec() {
         if (!root.player || !root.player.length) return 0;
-        return LyricsMatch.durationSecondsFromMpris(root.player.length);
+        return Number(root.player.length) || 0;       // Quickshell gives seconds
     }
 
     function pickBestNetEaseSong(songs, session) {
@@ -185,6 +185,83 @@ Item {
         return best;
     }
 
+    // ---- What second the song is at, exactly.
+    // Browsers tell the position in whole seconds, so it is up to one second behind. scripts/song-clock.sh watches for the
+    // moment it steps to the next one; from then on the time runs here, until the song is paused, moved or changed.
+    property double zeroAt: 0                 // Date.now() at which the song was at 0; 0 while that is not known
+    property real shift: 0                    // set by hand for this song (Ctrl and the wheel over the widget), in seconds
+    readonly property string bus: root.player?.dbusName ?? ""
+    readonly property bool ticking: root.subscribers > 0 && root.isMediaActive && (root.player ? root.player.isPlaying : false)
+    onTickingChanged: root.setClock()
+    onBusChanged: root.setClock()
+    function setClock(): void {
+        root.zeroAt = 0; root.saidZero = 0;
+        songClock.running = false;
+        if (root.ticking && root.bus !== "") songClock.running = true;
+    }
+    function livePosition(): real {
+        if (root.zeroAt !== 0) return (Date.now() - root.zeroAt) / 1000 + root.shift;
+        return (root.player ? root.player.position : MprisController.livePosition) + root.shift;
+    }
+    Process {
+        id: songClock
+        command: [Quickshell.shellPath("scripts/song-clock.sh"), root.bus]
+        stdout: SplitParser { onRead: line => { const p = line.split(" "); if (p.length === 2) root.zeroAt = Number(p[1]) - Number(p[0]) / 1000; } }
+    }
+    // Not every player says so when the song is moved to another place, so it is asked now and then: more than the second it
+    // may round off means a jump. The clock is set anew once in a while too, the two drift apart a little.
+    property int asked: 0
+    Timer {
+        interval: 2000; repeat: true; running: root.ticking && root.bus !== ""
+        onTriggered: { if (++root.asked % 20 === 0 && !songClock.running) songClock.running = true; else if (!songClock.running && !glance.running) glance.running = true }
+    }
+    Process {
+        id: glance
+        command: [Quickshell.shellPath("scripts/song-clock.sh"), root.bus, "now"]
+        stdout: SplitParser {
+            onRead: line => {
+                const p = line.split(" "), behind = (Number(p[1]) - root.zeroAt - Number(p[0]) / 1000) / 1000;
+                if (p.length !== 2 || root.zeroAt === 0) { if (!songClock.running) songClock.running = true }
+                else if (behind < -0.15 || behind > 1.15) root.jumped(Number(p[1]) - Number(p[0]) / 1000);
+            }
+        }
+    }
+    // when the player does say so, at once: its own word about the start of the song moves
+    property double saidZero: 0
+    Connections {
+        target: root.player
+        ignoreUnknownSignals: true
+        function onPositionChanged(): void {
+            if (!root.ticking || !root.player) return;
+            const z = Date.now() - root.player.position * 1000, moved = root.zeroAt !== 0 && root.saidZero !== 0 && Math.abs(z - root.saidZero) > 1300;
+            root.saidZero = z;
+            if (moved) root.jumped(z);
+        }
+    }
+    // the rough new place at once, the exact one within a second
+    function jumped(zero: double): void {
+        root.zeroAt = zero; root.resetPositionGuards();
+        root.polledPosition = root.livePosition(); root.currentPosition = root.polledPosition;
+        songClock.running = false; songClock.running = true;
+    }
+
+    property var shifts: ({})
+    function nudge(by: real): void {
+        if (root.currentTrackKey === "") return;
+        const v = Math.round((root.shift + by) * 10) / 10, next = Object.assign({}, root.shifts);
+        if (v === 0) delete next[root.currentTrackKey]; else next[root.currentTrackKey] = v;
+        root.shifts = next; root.shift = v; root.pendingJumpPosition = -1;
+        root.polledPosition = root.livePosition(); root.currentPosition = root.polledPosition;
+        shiftFile.setText(JSON.stringify(next));
+    }
+    function takeShift(): void { root.shift = Number(root.shifts[root.currentTrackKey] ?? 0); }
+    onShiftsChanged: root.takeShift()
+    FileView {
+        id: shiftFile
+        path: Quickshell.env("HOME") + "/.local/state/umbra-lyrics-shift.json"; printErrors: false
+        onLoaded: try { root.shifts = JSON.parse(text()) } catch (e) {}
+    }
+
     property real pendingJumpPosition: -1
     property real seekGuardTarget: 0
     property double seekGuardUntil: 0
@@ -238,7 +315,7 @@ Item {
         id: positionTimer
         interval: 100
         repeat: true
-        running: root.subscribers > 0 && root.isMediaActive && (root.player ? root.player.isPlaying : false)
+        running: root.ticking
         onRunningChanged: {
             if (running) positionTimer.interval = 25;
         }
@@ -247,10 +324,8 @@ Item {
                 if (typeof root.player.positionChanged === "function") {
                     root.player.positionChanged();
                 }
-                root.applyPosition(root.player.position);
-            } else {
-                root.applyPosition(MprisController.livePosition);
             }
+            root.applyPosition(root.livePosition());
             if (!root.hasLyrics) {
                 positionTimer.interval = 250;
             } else {
@@ -274,7 +349,7 @@ Item {
         target: MprisController
         function onLivePositionChanged() {
             if (!root.player || !root.player.isPlaying) {
-                root.currentPosition = MprisController.livePosition;
+                root.currentPosition = MprisController.livePosition + root.shift;
             }
         }
         function onActivePlayerChanged() {
@@ -289,10 +364,10 @@ Item {
         function onPositionChanged() {
             if (!root.player) return;
             if (root.player.isPlaying) {
-                if (!positionTimer.running) root.applyPosition(root.player.position);
+                if (!positionTimer.running) root.applyPosition(root.livePosition());
             } else {
                 root.pendingJumpPosition = -1;
-                root.currentPosition = root.player.position;
+                root.currentPosition = root.player.position + root.shift;
             }
         }
         function onTrackTitleChanged() {
@@ -306,7 +381,7 @@ Item {
         }
     }
 
-    onCurrentTrackKeyChanged: triggerSearch()
+    onCurrentTrackKeyChanged: { root.takeShift(); root.setClock(); triggerSearch(); }
     onPlayerChanged: triggerSearch()
 
     property double lastAttemptAt: 0

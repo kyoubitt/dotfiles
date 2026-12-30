@@ -5,7 +5,7 @@ import qs
 import qs.services
 import qs.modules.common
 
-// The screen's edges: rest the pointer on a side to peek at its panel, or swipe in with a finger (from the bottom for the
+// The screen's edges: rest the pointer on a side to peek at its panel (not while a window covers that side), or swipe in with a finger (from the bottom for the
 // apps). They live in the wallpaper's window and are reached through the gap round the windows, so they cost nothing:
 // a window of their own takes about 25 MB each, however small it is.
 Item {
@@ -23,6 +23,21 @@ Item {
     }
     Timer { id: cool; interval: 600; onTriggered: root.cooling = false }
 
+    // This lies in the wallpaper's window, so it only sees the pointer where no window covers the desktop. An edge may open
+    // its panel when the pointer came to it over bare desktop; one that came over a window appears in the gap only.
+    readonly property bool overWindows: options.edgeOverWindows ?? false
+    property string free: ""
+    HoverHandler {
+        onHoveredChanged: if (!hovered) root.free = ""
+        onPointChanged: {
+            const p = point.position
+            if (!hovered || p.y < root.height * 0.2 || p.y > root.height * 0.8 || p.x < 24 || p.x > root.width - 24) return
+            const side = p.x < root.width / 2 ? "left" : "right"
+            if (root.free !== side) root.free = side
+        }
+    }
+    readonly property bool empty: { const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === root.screen?.name && w.is_active); return !(NiriService.windows ?? []).some(w => w.workspace_id === ws?.id) }
+
     readonly property var here: { const ws = (NiriService.allWorkspaces ?? []).find(w => w.output === root.screen?.name && w.is_active); return (NiriService.windows ?? []).filter(w => w.workspace_id === ws?.id && !w.is_floating) }
 
     // Windows wider than the screen together hang over its edge and cover the zone in the gap. Only then do the edges
@@ -39,7 +54,7 @@ Item {
     component Own: LazyLoader {
         id: own
         required property string side
-        active: root.crowded && root.usable && (root.options.edgeHover ?? true) && ["both", own.side].includes(root.options.edgeSide ?? "both")
+        active: root.overWindows && root.crowded && root.usable && (root.options.edgeHover ?? true) && ["both", own.side].includes(root.options.edgeSide ?? "both")
         PanelWindow {
             screen: root.screen
             color: "transparent"
@@ -68,7 +83,13 @@ Item {
         onPositionChanged: moved = true
         onExited: moved = false
         // beside a window the pointer comes past the left edge on its way to the text, so there it has to stay a little longer
-        Timer { interval: rest.side === "left" && root.here.length > 0 ? 180 : 90; running: rest.containsMouse && rest.moved; onTriggered: BarState.peek(rest.side) }
+        Timer { interval: rest.side === "left" && root.here.length > 0 ? 180 : 90; running: rest.containsMouse && rest.moved && (root.overWindows || root.empty || root.free === rest.side); onTriggered: BarState.peek(rest.side) }
+    }
+    // something dragged to the left edge opens the panel, to drop it on the shortcuts
+    DropArea {
+        y: Math.round(root.height * 0.2); width: 12; height: Math.round(root.height * 0.6); enabled: root.usable
+        onEntered: d => d.accepted = d.hasUrls
+        Timer { interval: 180; running: parent.containsDrag; onTriggered: { BarState.peek("left"); BarState.byDrag = true } }
     }
     // A finger cannot rest on an edge, so it swipes in.
     component Swipe: Item {

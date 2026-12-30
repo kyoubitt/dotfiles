@@ -16,7 +16,10 @@ Loader {
     id: view
     required property string name
     property var screenRef: null
-    readonly property bool types: name === "notes" || name === "todo"
+    // in the panel: without a plate of its own, it stands on the panel's glass
+    property bool bare: false
+    onLoaded: if (bare && item.irisMaterial !== undefined) { item.irisMaterial = "clear"; item.legibleAlways = false; item.irisOutline = "never" }
+    readonly property bool types: !bare && ["notes", "todo", "shortcuts"].includes(name)
     HoverHandler { enabled: view.types; onHoveredChanged: BarState.deskTyping = hovered }
     TapHandler { enabled: view.types; acceptedDevices: PointerDevice.TouchScreen; gesturePolicy: TapHandler.ReleaseWithinBounds; onPressedChanged: if (pressed) BarState.deskTyping = true }
     sourceComponent: ({
@@ -42,6 +45,7 @@ Loader {
         visualizer: c_visualizer,
         shape: c_shape,
         notes: c_notes,
+        shortcuts: c_shortcuts,
         lyrics: c_lyrics
     })[name] ?? null
     Component {
@@ -249,6 +253,15 @@ Loader {
         }
     }
     Component {
+        id: c_shortcuts
+        IrisWidgetHost {
+            id: host
+            screenRef: view.screenRef
+            width: 380; height: 184
+            IrisWidgetFace { widget: host; anchors.fill: parent; ShortcutsGrid { anchors.fill: parent } }
+        }
+    }
+    Component {
         id: c_shape
         ShapeWidget {}
     }
@@ -272,6 +285,8 @@ Loader {
                         text: Config.options?.desktopWidgets?.notes?.text ?? ""
                         BarText { visible: noteEdit.text === "" && !noteEdit.activeFocus; text: "Write something"; color: BarStyle.subtext }
                         onTextChanged: saveTimer.restart()
+                        // the same note may stand in the panel too: what is written there shows here
+                        Connections { target: Config.options?.desktopWidgets?.notes ?? null; function onTextChanged(): void { const t = Config.options.desktopWidgets.notes.text; if (!noteEdit.activeFocus && noteEdit.text !== t) noteEdit.text = t } }
                         Timer {
                             id: saveTimer
                             interval: 700

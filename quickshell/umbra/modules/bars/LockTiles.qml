@@ -38,7 +38,7 @@ Flow {
                 // under it: the lock screen, small
                 Image { id: wall; anchors.fill: parent; source: Wallpapers.effectiveWallpaperUrl; sourceSize: Qt.size(480, 300); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                 Rectangle { anchors.fill: parent; color: "black"; opacity: root.readers ? 0.45 : 0.3 }
-                BarText { visible: !root.readers; anchors.centerIn: parent; text: DateTime.time; color: "#ffffff"; font.family: BarStyle.displayFont; font.pixelSize: Math.round(frame.height * 0.3); font.weight: Font.DemiBold }
+                BarText { visible: !root.readers; anchors.centerIn: parent; text: DateTime.time; color: "#ffffff"; font.family: BarStyle.displayFont; font.pixelSize: Math.round(frame.height * 0.3); font.hintingPreference: Font.PreferDefaultHinting; font.weight: Font.DemiBold }
                 Loader {
                     id: fx
                     anchors.fill: parent; active: !root.readers && wall.status === Image.Ready

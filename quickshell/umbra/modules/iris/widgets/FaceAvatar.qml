@@ -34,6 +34,7 @@ ClippingRectangle {
         color: IrisStyle.text
         font.family: IrisStyle.fontTitle
         font.pixelSize: root.height * 0.42
+        font.hintingPreference: Font.PreferDefaultHinting
         font.weight: IrisStyle.weight(Font.DemiBold)
     }
 }

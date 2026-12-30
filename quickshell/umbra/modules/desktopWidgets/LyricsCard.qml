@@ -20,6 +20,13 @@ IrisWidgetFace {
     Component.onCompleted: Lyrics.subscribe()
     Component.onDestruction: Lyrics.unsubscribe()
 
+    // Ctrl and the wheel: the words a tenth of a second earlier or later, kept for this song
+    MouseArea {
+        anchors.fill: parent; acceptedButtons: Qt.NoButton
+        onWheel: w => { if (!(w.modifiers & Qt.ControlModifier)) { w.accepted = false; return } Lyrics.nudge(w.angleDelta.y > 0 ? 0.1 : -0.1); told.restart() }
+    }
+    Timer { id: told; interval: 1500 }
+
     Item {
         id: stage
         anchors.fill: parent
@@ -56,6 +63,12 @@ IrisWidgetFace {
             GradientStop { position: 0.82; color: "#000000" }
             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0) }
         }
+    }
+
+    BarText {
+        anchors { right: parent.right; top: parent.top } visible: told.running
+        text: Lyrics.shift === 0 ? "In time" : Math.abs(Lyrics.shift).toFixed(1) + " s " + (Lyrics.shift > 0 ? "earlier" : "later")
+        color: "#ffffff"; font.pixelSize: 14
     }
 
     // only while the widgets are being arranged: on the desktop a song without words leaves nothing behind

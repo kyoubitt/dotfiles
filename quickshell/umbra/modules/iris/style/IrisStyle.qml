@@ -76,9 +76,9 @@ QtObject {
     readonly property real density: Math.max(0.8, Math.min(1.35, Number(root.appearance?.density ?? 1.0)))
     // Density scales geometry only; type has its own scale.
     readonly property real typeScale: Math.max(0.75, Math.min(1.6, (Appearance.fontSizeScale ?? 1.0) * root.tweak("text", 0.85, 1.25)))
-    readonly property int typeCaption: Math.round(10 * root.typeScale)
-    readonly property int typeFootnote: Math.round(11 * root.typeScale)
-    readonly property int typeMeta: Math.round(12 * root.typeScale)
+    readonly property int typeCaption: Math.round(11 * root.typeScale)
+    readonly property int typeFootnote: Math.round(12 * root.typeScale)
+    readonly property int typeMeta: Math.round(13 * root.typeScale)
     readonly property int typeLabel: Math.round(13 * root.typeScale)
     readonly property int typeBody: Math.round(14 * root.typeScale)
     readonly property int typeHeadline: Math.round(15 * root.typeScale)

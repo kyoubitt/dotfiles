@@ -7,9 +7,11 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
+import "ilya" as Ilya
 
 // Two slide-in panels. Left: switches, volume and brightness, the computer, wallpapers, the latest screenshots, tasks. What the bar has a panel for
-// (clock, song, battery, clipboard, messages) is not repeated. Right: timer, calculator, converter, notes, translator.
+// (clock, song, battery, clipboard, messages) is not repeated. Right: pinned desktop widgets, timer, calculator,
+// converter and notes; tabs of their own for the desktop widgets and the translator.
 // Each is as tall as what is in it and sits in the middle of its edge.
 // Open from the bar buttons or with `ipc call sidebars toggle left|right`: that pins the panel
 // (click outside or Escape closes it). Resting the pointer on a screen edge only peeks: no click
@@ -19,7 +21,7 @@ Scope {
 
     readonly property var options: Config.options?.bars?.sidebars ?? ({})
     // The movable sections under the fixed part of the quick panel, in the saved order.
-    readonly property var leftNames: ["phone", "computer", "walls", "shots", "tasks"]
+    readonly property var leftNames: ["phone", "apps", "sound", "computer", "walls", "shots", "tasks"]
     readonly property bool phoneOn: Config.options?.bars?.extras?.phone?.on ?? false
     readonly property var leftOrder: {
         const saved = Config.options?.bars?.sidebars?.leftOrder ?? []
@@ -36,6 +38,7 @@ Scope {
         target: "sidebars"
         function toggle(side: string): void { BarState.toggleSidebar(side === "right" ? "right" : "left") }
         function close(): void { BarState.closeAll() }
+        function widgets(): void { GlobalStates.settingsOpen = false; BarState.editWidget("") }
     }
     Variants {
         model: Quickshell.screens
@@ -64,16 +67,17 @@ Scope {
             Binding { target: BarState; property: "panelEnter"; value: win.progress }
             onWantedChanged: {
                 if (wanted === "") { on = false; swapTimer.stop(); return }
-                if (displaySide === "" || displaySide === wanted) { displaySide = wanted; on = true; return }
+                if (displaySide === "" || displaySide === wanted) { displaySide = wanted; on = true; askFor(); return }
                 on = false
                 swapTimer.restart()
             }
+            function askFor(): void { if (BarState.askTab !== "") { if (displaySide === "right") tab = BarState.askTab; BarState.askTab = "" } }
             Timer {
                 id: swapTimer
                 interval: 60
                 onTriggered: { win.swapping = true; win.displaySide = win.wanted; settle.start() }
             }
-            Timer { id: settle; interval: 30; onTriggered: { win.swapping = false; win.on = win.wanted !== "" } }
+            Timer { id: settle; interval: 30; onTriggered: { win.swapping = false; win.on = win.wanted !== ""; win.askFor() } }
 
             screen: modelData
             visible: !NiriService.inOverview && (wanted !== "" || on || win.progress > 0.001)
@@ -83,7 +87,7 @@ Scope {
             WlrLayershell.namespace: "quickshell:umbra-sidebar"
             WlrLayershell.layer: WlrLayer.Overlay
             // Pinned panels take the keyboard so Escape works at once; a peek never steals it.
-            WlrLayershell.keyboardFocus: win.wanted === "" ? WlrKeyboardFocus.None : ((BarState.pinned || win.tab === "translate") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+            WlrLayershell.keyboardFocus: win.wanted === "" ? WlrKeyboardFocus.None : ((BarState.pinned || win.tab !== "main") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
             // Only a pinned panel catches clicks outside itself; a peek leaves the apps clickable.
             readonly property bool catching: win.wanted !== "" && BarState.pinned
             mask: Region { item: win.catching ? backdrop : panel; Region { item: hold } }
@@ -128,7 +132,7 @@ Scope {
                 Timer { id: later; interval: 350; onTriggered: panel.place() }
                 y: top0
                 Behavior on y { enabled: win.on && panel.p > 0.9; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
-                readonly property real wants: win.tab === "translate" ? room : flick.y + column.implicitHeight + 20
+                readonly property real wants: win.tab !== "main" ? room : flick.y + column.implicitHeight + 20
                 height: goal
                 Behavior on height { enabled: win.on && panel.p > 0.9; NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } }
                 x: win.onRight ? screenW - width : 0
@@ -144,7 +148,9 @@ Scope {
                 // panel and the screen edge counts as inside, or the panel would close under a pointer
                 // still resting on the edge and the edge strip would open it again (a flicker).
                 HoverHandler { id: panelHover }
-                Timer { interval: 280; running: win.on && !BarState.pinned && !panelHover.hovered && !holdHover.hovered; onTriggered: BarState.closeAll() }
+                // Something being dragged does not hover, so a panel it opened waits for it; dropped here it becomes a shortcut.
+                DropArea { id: panelDrop; width: panel.width; height: panel.height; enabled: !win.onRight; onEntered: d => d.accepted = d.hasUrls; onDropped: d => Shortcuts.take(d) }
+                Timer { interval: BarState.byDrag ? 2500 : 280; running: win.on && !BarState.pinned && !panelHover.hovered && !holdHover.hovered && !panelDrop.containsDrag; onTriggered: BarState.closeAll() }
 
                 // The content keeps its full size and is uncovered as the body grows, fading in from a third of the way.
                 Item {
@@ -170,7 +176,7 @@ Scope {
                     id: tabs
                     visible: win.onRight
                     x: 20; y: 18; width: parent.width - 40
-                    items: [{ v: "main", t: "Tools", i: "handyman" }, { v: "translate", t: "Translate", i: "translate" }]
+                    items: [{ v: "main", t: "Tools" }, { v: "widgets", t: "Widgets" }, { v: "translate", t: "Translate" }]
                     value: win.tab; onPicked: v => win.tab = v
                 }
 
@@ -180,6 +186,13 @@ Scope {
                     anchors.margins: 20
                     anchors.topMargin: 70
                     anchors.bottomMargin: 16
+                }
+
+                Loader {
+                    active: win.onRight && win.tab === "widgets" && panel.p > 0
+                    visible: active
+                    anchors { fill: parent; margins: 20; topMargin: 74; bottomMargin: 16 }
+                    sourceComponent: Component { WidgetsTab { screenRef: win.screen; onDone: BarState.closeAll() } }
                 }
 
                 Flickable {
@@ -228,6 +241,30 @@ Scope {
                                 }
                             }
                             Component {
+                                id: cApps
+                                AccordionSection {
+                                    width: stack.width
+                                    name: "apps"; icon: "apps"; title: "Apps and folders"
+                                    summary: Shortcuts.list.length === 0 ? "Drop something here" : Shortcuts.list.slice(0, 4).map(k => Shortcuts.name(k)).join(", ")
+                                    ShortcutsGrid { width: parent.width }
+                                }
+                            }
+                            Component {
+                                id: cSound
+                                AccordionSection {
+                                    width: stack.width
+                                    name: "sound"; icon: "graphic_eq"; title: "Sound per app"
+                                    readonly property var playing: Ilya.Audio.apps.map(n => Ilya.Audio.getNodeAppName(n))
+                                    summary: playing.length === 0 ? "Nothing is playing" : [...new Set(playing)].join(", ")
+                                    Column {
+                                        width: parent.width; spacing: 14
+                                        BarText { visible: Ilya.Audio.apps.length === 0; text: "Nothing is playing"; color: BarStyle.subtext }
+                                        SoundApps { visible: Ilya.Audio.apps.length > 0 }
+                                        SoundOutputs {}
+                                    }
+                                }
+                            }
+                            Component {
                                 id: cComputer
                                 AccordionSection {
                                     width: stack.width
@@ -241,7 +278,7 @@ Scope {
                                 AccordionSection {
                                     width: stack.width
                                     name: "walls"; icon: "wallpaper"; title: "Wallpapers"
-                                    summary: "One tap changes the colours too"
+                                    summary: "The colours follow"
                                     WallpaperSection { width: parent.width; watching: win.on && !win.onRight && parent.parent.expanded }
                                 }
                             }
@@ -260,7 +297,7 @@ Scope {
                                 names: root.leftNames
                                 order: root.leftOrder
                                 hidden: [...(Config.options?.bars?.sidebars?.leftHidden ?? [])].concat(root.phoneOn ? [] : ["phone"])
-                                comps: ({ phone: root.phoneOn ? cPhone : null, computer: cComputer, walls: cWalls, shots: cShots, tasks: cTasks })
+                                comps: ({ phone: root.phoneOn ? cPhone : null, apps: cApps, sound: cSound, computer: cComputer, walls: cWalls, shots: cShots, tasks: cTasks })
                                 onMoved: list => Config.options.bars.sidebars.leftOrder = list
                             }
                         }
@@ -269,6 +306,8 @@ Scope {
                         RightSections {
                             id: rightSections
                             visible: win.onRight
+                            watching: win.on && win.onRight && win.tab === "main"
+                            screenRef: win.screen
                             width: parent.width
                         }
                     }

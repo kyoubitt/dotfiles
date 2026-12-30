@@ -255,7 +255,7 @@ Scope {
                 Rectangle {
                     id: nav
                     x: 4; y: 8
-                    width: Math.min(248, Math.round(view.width * 0.29)); height: parent.height - 16
+                    width: Math.min(284, Math.round(view.width * 0.33)); height: parent.height - 16
                     color: "transparent"
                     // every icon stands on the first line, every word starts on the second
                     readonly property int iconLine: 35

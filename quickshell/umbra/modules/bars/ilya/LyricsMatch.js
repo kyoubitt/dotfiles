@@ -85,8 +85,7 @@ function scoreDuration(candidateSec, targetSec) {
     if (diff <= 1.5) return 28;
     if (diff <= 3) return 18;
     if (diff <= 6) return 8;
-    if (diff > 15) return -40;
-    return -Math.min(24, diff);
+    return -200;         // another version of the song: its words come at other times, so rather none
 }
 
 function scoreLrclibCandidate(item, session) {

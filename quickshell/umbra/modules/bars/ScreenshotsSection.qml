@@ -23,23 +23,23 @@ Column {
         stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(l => l.length > 0).map(l => { const c = l.split("\t"); return { file: c[0], pic: c[1] ?? "", len: c[2] ?? "", video: c[0].endsWith(".mp4") } }) }
     }
 
-
     Grid {
-        columns: 3
+        columns: 2
         spacing: 8
         Repeater {
             model: root.files
             delegate: ClippingRectangle {
                 id: cell
                 required property var modelData
-                width: Math.floor((root.width - 16) / 3); height: Math.round(width * 0.64)
-                radius: 12
-                color: BarStyle.cardHigh
+                width: Math.floor((root.width - 8) / 2); height: Math.round(width * 0.62)
+                radius: BarStyle.radiusSmall
+                color: BarStyle.card
                 Image {
-                    anchors.fill: parent
+                    anchors { fill: parent; margins: 6 }
                     source: cell.modelData.pic === "" ? "" : "file://" + cell.modelData.pic
-                    sourceSize.width: 240
-                    fillMode: Image.PreserveAspectCrop
+                    // whole, in its own shape, and read at the size it is drawn
+                    sourceSize: Qt.size(width, height)
+                    fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: false
                 }

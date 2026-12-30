@@ -6,6 +6,8 @@ singleton Themes 1.0 Themes.qml
 singleton BarTools 1.0 BarTools.qml
 singleton NotifRules 1.0 NotifRules.qml
 singleton WidgetRegistry 1.0 WidgetRegistry.qml
+singleton WidgetPlaces 1.0 WidgetPlaces.qml
+singleton Shortcuts 1.0 Shortcuts.qml
 BarText 1.0 BarText.qml
 BarIcon 1.0 BarIcon.qml
 TopBar 1.0 TopBar.qml
@@ -109,3 +111,8 @@ ScreenTimePage 1.0 ScreenTimePage.qml
 RecordCard 1.0 RecordCard.qml
 SoundLevel 1.0 SoundLevel.qml
 singleton CapsLock 1.0 CapsLock.qml
+WidgetShelf 1.0 WidgetShelf.qml
+WidgetsTab 1.0 WidgetsTab.qml
+ShortcutsGrid 1.0 ShortcutsGrid.qml
+SoundApps 1.0 SoundApps.qml
+SoundOutputs 1.0 SoundOutputs.qml

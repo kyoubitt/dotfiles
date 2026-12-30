@@ -3,8 +3,8 @@ import qs.modules.common
 
 // The shell's text recipe (measured in a lab window, see the commit message):
 //  - Native rendering, never the distance-field default: SDF is 9 % heavier and has more grey edge pixels at 10-12 px.
-//  - Full hinting up to 13 px: bytecode hinting gives whole-pixel advances, so every stem lands the same way.
-//    Light hinting plus fractional glyph positions is what looked grainy. From 14 px on both look the same, so default.
+//  - Full hinting up to 16 px: bytecode hinting gives whole-pixel advances, so every stem lands the same way.
+//    Light hinting plus fractional glyph positions is what looked grainy. Above that both look the same, so default.
 //  - At 13 px full hinting rounds the x-height up (+17 % ink), so Regular there keeps the weight Medium had before.
 Text {
     id: root
@@ -20,7 +20,7 @@ Text {
     font.pixelSize: BarStyle.fontSize
     font.variableAxes: BarStyle.axes
     font.weight: px <= 13 && BarStyle.axes.ROND ? Font.Normal : px === 13 ? Font.Normal : Font.Medium
-    font.hintingPreference: px <= 13 && !BarStyle.axes.ROND ? Font.PreferFullHinting : Font.PreferDefaultHinting
+    font.hintingPreference: px <= 16 && !BarStyle.axes.ROND ? Font.PreferFullHinting : Font.PreferDefaultHinting
     lineHeightMode: Text.FixedHeight
     lineHeight: 2 * Math.ceil(font.pixelSize * 1.3 / 2)
     verticalAlignment: Text.AlignVCenter

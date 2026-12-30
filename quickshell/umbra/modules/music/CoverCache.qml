@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.music.system
 
 // Covers on disk. The first time a picture is asked for it is fetched once and kept in ~/.cache/umbra-covers; from then
 // on it opens from the file at once, also after a restart, instead of being downloaded again for every view.
@@ -26,6 +27,9 @@ Singleton {
         void root.rev
         // Soloist names a picture as spotify:image:<id>; the web address is on Spotify's image host
         if (u.startsWith("spotify:image:")) u = "https://i.scdn.co/image/" + u.slice(14)
+        // Spotify serves the same album cover at three sizes, named by a prefix on the id: 64 px (00004851), 300 px
+        // (00001e02) and 640 px (0000b273). Always ask for the 640 one so covers stay sharp on a scaled screen.
+        u = u.replace(/ab67616d0000(4851|1e02)/, "ab67616d0000b273")
         if (u.length === 0 || !/^https?:\/\//.test(u)) return u
         const k = root.keyOf(u)
         if (root.have[k]) return "file://" + root.dir + "/" + k + ".jpg"
@@ -40,24 +44,25 @@ Singleton {
             root.have = h; root.rev++
         } } }
 
-    property var current: null
+    // four downloads at a time
+    property int active: 0
     Timer { id: pump; interval: 40; onTriggered: root.next() }
     function next(): void {
-        if (dl.running || root.queue.length === 0) return
-        root.current = root.queue.shift()
-        // Qt here has no WebP reader and Spotify serves some pictures as WebP: those are turned into JPEG on the way in
-        dl.command = ["sh", "-c", "curl -sfL --max-time 15 -o \"$1.part\" \"$2\" || exit 1; if [ \"$(head -c4 \"$1.part\")\" = RIFF ]; then magick \"$1.part\" -resize '640x640>' -quality 88 \"$1\" && rm -f \"$1.part\"; else mv \"$1.part\" \"$1\"; fi", "_", root.dir + "/" + root.current.k + ".jpg", root.current.u]
-        dl.running = true
+        while (root.active < 4 && root.queue.length > 0) {
+            const c = root.queue.shift()
+            root.active++
+            CoverFetch.fetch(root.dir + "/" + c.k + ".jpg", c.u, c.k)
+        }
     }
-    Process {
-        id: dl
-        onExited: code => {
-            const c = root.current
-            if (c) {
-                if (code === 0) { const h = root.have; h[c.k] = true; root.have = h; root.rev++ }
-                delete root.pending[c.k]
-            }
-            root.current = null
+    // A finished download makes every cover on screen ask again: done one by one, scrolling a big playlist re-ran
+    // hundreds of bindings dozens of times in a row. Landings are gathered and announced together.
+    Timer { id: bump; interval: 150; onTriggered: root.rev++ }
+    Connections {
+        target: CoverFetch
+        function onDone(key, ok) {
+            root.active = Math.max(0, root.active - 1)
+            if (ok) { root.have[key] = true; if (!bump.running) bump.start() }      // in place: only the batched rev bump wakes bindings
+            delete root.pending[key]
             pump.restart()
         }
     }

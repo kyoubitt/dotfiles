@@ -301,9 +301,9 @@ Singleton {
             })
         }
         property QtObject pixelSize: QtObject {
-            property int smallest: Math.round(11 * root.fontSizeScale)
-            property int smaller: Math.round(12 * root.fontSizeScale)
-            property int smallie: Math.round(13 * root.fontSizeScale)
+            property int smallest: Math.round(12 * root.fontSizeScale)
+            property int smaller: Math.round(13 * root.fontSizeScale)
+            property int smallie: Math.round(14 * root.fontSizeScale)
             property int small: Math.round(15 * root.fontSizeScale)
             property int normal: Math.round(16 * root.fontSizeScale)
             property int large: Math.round(17 * root.fontSizeScale)

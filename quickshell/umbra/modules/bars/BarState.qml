@@ -87,6 +87,11 @@ Singleton {
     property bool board: false
     // The bar editor shows its own live copy of the bar, so the real one steps out of sight meanwhile.
     property bool editingBar: false
+    // The Widgets tab of the right panel: which widget it is about, and the tab the panel should open with.
+    property string widget: ""
+    property string askTab: ""
+    function editWidget(name: string): void { closeAll(); widget = name; askTab = "widgets"; pinned = true; sidebar = "right" }
+    property bool byDrag: false          // the panel was opened by something dragged to the edge
     function openBoard(): void { closeAll(); GlobalStates.settingsOpen = false; board = true }
     function toggleBoard(): void { if (board) board = false; else openBoard() }
     function toggleSidebar(side: string): void {
@@ -96,7 +101,7 @@ Singleton {
     }
     function peek(side: string): void {
         GlobalStates.barPopup = null
-        if (sidebar === "") { pinned = false; sidebar = side }
+        if (sidebar === "") { pinned = false; byDrag = false; sidebar = side }
     }
     // Asked of every full-screen overlay (wallpaper picker, switcher, ...) that holds the keyboard, by whatever
     // is about to take the screen over (the screenshot tool).

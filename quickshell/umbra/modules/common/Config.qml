@@ -305,7 +305,6 @@ Singleton {
                     property list<string> effects: ["wave", "shatter", "curl", "burn", "drop", "flip", "glitch"]
                     property string finger: "classic"      // the reader: classic, ring, scanner, pulse, orbit, liquid
                     property bool music: true
-                    property bool weather: true
                     property bool power: true
                 }
                 property JsonObject power: JsonObject {
@@ -383,7 +382,10 @@ Singleton {
                     property list<string> leftOrder: []
                     property list<string> rightHidden: []
                     property list<string> leftHidden: []
+                    property list<string> pinned: []        // desktop widgets that also stand in the right panel
+                    property bool edgeOverWindows: false    // the edges open their panel even while a window covers them
                 }
+                property list<string> shortcuts: []         // apps ("app:id"), folders, files and links
                 property JsonObject top: JsonObject {
                     property bool enable: false
                     property int height: 36
@@ -618,6 +620,12 @@ Singleton {
                     property int mx: 80
                     property int my: 0
                 }
+                property JsonObject shortcuts: JsonObject {
+                    property bool enable: false
+                    property string anchor: "bottomRight"
+                    property int mx: 60
+                    property int my: 60
+                }
             }
 
             // The music client's own Spotify app: each person makes a free one at developer.spotify.com and pastes its
@@ -626,6 +634,7 @@ Singleton {
                 property string clientId: ""
                 // "app" drives the Spotify desktop app; "echo" plays through librespot (a small player, Spotify app can stay closed)
                 property string engine: "app"
+                property string discordId: ""       // shows the song on your Discord profile; empty: off
             }
 
             // The SDDM login screen (sddm/umbra-login). On: every wallpaper change copies the wallpaper and its colours there.

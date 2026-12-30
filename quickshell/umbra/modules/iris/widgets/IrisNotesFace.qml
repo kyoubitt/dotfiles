@@ -18,6 +18,6 @@ IrisWidgetFace {
         glyph: "edit_note"
         text: Translation.tr("Notes")
         tint: root.accent
-        trailing: root.words > 0 && !root.small ? Translation.tr("%1 words").arg(root.words) : ""
+        trailing: root.words > 0 && !root.small ? root.words === 1 ? "1 word" : Translation.tr("%1 words").arg(root.words) : ""
     }
 }

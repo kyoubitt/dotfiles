@@ -90,10 +90,11 @@ QtObject {
         { head: "Panels", name: "Side panels", icon: "side_navigation", blurb: "", groups: [
             { title: "", rows: [
                 { t: "toggle", icon: "side_navigation", hint: "Rest the pointer on the edge", label: "Open from the screen edge", path: "bars.sidebars.edgeHover", def: true },
+                { t: "toggle", icon: "select_window", hint: "Otherwise only where the desktop shows", label: "Also over windows", path: "bars.sidebars.edgeOverWindows", def: false },
                 { t: "choice", art: "edges", icon: "swap_horiz", label: "Edges", path: "bars.sidebars.edgeSide", opts: ["left", "right", "both"], def: "both" },
                 { t: "toggle", icon: "swipe", hint: "From the bottom for the apps", label: "Swipe in with a finger", path: "bars.sidebars.touchEdges", def: true } ] },
             { title: "What is in them", rows: [
-                { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: (Config.options?.bars?.extras?.phone?.on ? [{ v: "phone", l: "Phone" }] : []).concat([{ v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }]) },
+                { t: "flags", icon: "dock_to_right", label: "Left panel", path: "bars.sidebars.leftHidden", def: [], opts: (Config.options?.bars?.extras?.phone?.on ? [{ v: "phone", l: "Phone" }] : []).concat([{ v: "apps", l: "Apps and folders" }, { v: "sound", l: "Sound per app" }, { v: "computer", l: "Computer" }, { v: "walls", l: "Wallpapers" }, { v: "shots", l: "Screenshots" }, { v: "tasks", l: "Tasks" }]) },
                 { t: "flags", icon: "dock_to_left", label: "Right panel", path: "bars.sidebars.rightHidden", def: [], opts: [{ v: "timer", l: "Timer" }, { v: "calculator", l: "Calculator" }, { v: "converter", l: "Converter" }, { v: "notes", l: "Notes" }] } ] } ] },
         { head: "Panels", name: "Weather and tools", icon: "partly_cloudy_day", blurb: "", groups: [
             { title: "Weather", rows: [
@@ -107,7 +108,7 @@ QtObject {
         { head: "Panels", name: "Desktop widgets", icon: "widgets", blurb: "", groups: [
             { title: "", rows: [
                 { t: "cards", icon: "widgets", label: "Desktop widgets" },
-                { t: "actions", icon: "open_with", label: "Arrange", acts: [ { text: "Arrange on screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "toggle"] }, { text: "Show all", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgets", "toggleAll"] } ] } ] } ] },
+                { t: "actions", icon: "open_with", label: "Arrange", acts: [ { text: "Edit", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "sidebars", "widgets"] }, { text: "Move freely", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "toggle"] }, { text: "Show all", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgets", "toggleAll"] } ] } ] } ] },
         // ---- Apps
         { head: "Apps", name: "Launcher and browser", icon: "search", blurb: "", groups: [
             { title: "Launcher", rows: [
@@ -178,9 +179,8 @@ QtObject {
                     opts: [{ v: "wave", l: "Wave" }, { v: "shatter", l: "Glass" }, { v: "curl", l: "Page" }, { v: "burn", l: "Fire" }, { v: "drop", l: "Water" }, { v: "flip", l: "Tiles" }, { v: "glitch", l: "Glitch" }] },
                 { t: "actions", icon: "visibility", label: "See it", hint: "The real thing, without needing your password: Enter closes it", acts: [{ text: "Show the lock screen", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "pseudoLock"] }] } ] },
             { title: "On it", rows: [
-                { t: "toggle", icon: "partly_cloudy_day", label: "Show the weather", path: "bars.lock.weather", def: true },
-                { t: "toggle", icon: "notifications", hint: "How many, never from whom or what they say", label: "Show messages", path: "lock.showNotifications", def: true },
                 { t: "toggle", icon: "music_note", label: "Show the song", path: "bars.lock.music", def: true },
+                { t: "toggle", icon: "chat", hint: "Only how many came in, never from whom", label: "New messages", path: "lock.showNotifications", def: true },
                 { t: "toggle", icon: "power_settings_new", hint: "Sleep, restart and shut down, held to confirm", label: "Power button", path: "bars.lock.power", def: true } ] },
             { title: "Login", rows: [
                 { t: "toggle", icon: "login", label: "Login screen follows the wallpaper", path: "login.followWallpaper", def: true } ] } ] },

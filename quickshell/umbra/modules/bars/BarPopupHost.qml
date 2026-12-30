@@ -233,11 +233,12 @@ Scope {
                         { i: "lock", t: "Lock", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"]) }
                     ]
                     readonly property var rows: widget !== "" ? [
-                        { i: "tune", t: "Edit widgets", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "open"]) },
+                        { i: "tune", t: "Edit", f: () => BarState.editWidget(dm.widget) },
+                        { i: "open_with", t: "Move", f: () => BarState.openBoard() },
                         { i: "delete", t: "Remove this widget", danger: true, f: () => DesktopWidgets.set(dm.widget, false) }
                     ] : [
                         { i: "wallpaper", t: "Select wallpaper", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "toggle"]) },
-                        { i: "widgets", t: "Widget editor", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "widgetboard", "open"]) },
+                        { i: "widgets", t: "Widgets", f: () => BarState.editWidget("") },
                         { i: "palette", t: "Colours", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "settings", "page", "Colours"]) },
                         { i: "settings", t: "Settings", f: () => { GlobalStates.settingsOpen = true } }
                     ]

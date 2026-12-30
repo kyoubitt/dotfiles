@@ -1,0 +1,5 @@
+module qs.modules.music.system
+singleton Disk 1.0 Disk.qml
+singleton CoverFetch 1.0 CoverFetch.qml
+singleton CoverTools 1.0 CoverTools.qml
+singleton Discord 1.0 Discord.qml

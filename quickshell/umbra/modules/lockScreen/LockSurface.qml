@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.modules.common
@@ -10,8 +9,8 @@ import qs.modules.common.widgets
 import qs.modules.bars
 import qs.modules.bars.ilya as Ilya
 
-// One lock surface per monitor, in one column: the clock, a line of facts, the song, and the reader; any key or touch puts you
-// and the password in its place. The clock stands where the power menu has it and never
+// One lock surface per monitor, in one column: the clock, the reader and the song. Any key or touch puts you and the password
+// in the place of the reader. The clock stands where the power menu has it and never
 // moves. What can be used is clear glass, what is only to be read stands on the wallpaper. The timing is from ilyamiro's lock
 // screen (serpantinum, AGPL-3.0).
 // Auth state lives in LockScreen (`lock`); this file is presentation only.
@@ -110,11 +109,11 @@ Item {
     // A fresh lock always starts on the clock.
     Connections {
         target: root.lock
-        function onLockedChanged() { if (root.lock.locked) root.showClock() }
+        function onLockedChanged() { if (root.lock.locked) { root.since = Date.now(); root.showClock() } }
         function onRefocusRequested() { passwordInput.forceActiveFocus() }
     }
 
-    LockBackdrop { id: wall; anchors.fill: parent; open: root.loginView }
+    LockBackdrop { id: wall; anchors.fill: parent; open: root.loginView; cover: music.playing ? music.art : "" }
     ShaderEffectSource { id: behind; anchors.fill: parent; sourceItem: wall; visible: false }
 
     // a click does what a key does; beside the panel it closes it
@@ -158,7 +157,7 @@ Item {
         anchors.fill: parent
         opacity: root.appear * (root.loginView ? 0 : 1) * (1 - root.unlockT) * (1 - root.hello); visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Reader { x: Math.round((parent.width - width) / 2); y: Math.round(parent.height * 0.11 + (root.below + 58) * root.k) }
+        Reader { x: Math.round((parent.width - width) / 2); y: Math.round(parent.height * 0.11 + 338 * root.k) }
     }
     component Reader: FingerReader {
         readonly property string st: root.lock.fingerprint
@@ -176,7 +175,7 @@ Item {
         id: stack
         readonly property real k: root.k
         width: Math.round(360 * k); height: 220 * k
-        x: Math.round((root.width - width) / 2); y: Math.round(root.height * 0.11 + root.below * k + 16 * (1 - root.open))
+        x: Math.round((root.width - width) / 2); y: Math.round(root.height * 0.11 + 280 * k + 16 * (1 - root.open))
         opacity: root.open * (1 - Math.max(0, (root.unlockT - 0.7) / 0.3)); visible: opacity > 0.01
         MouseArea { anchors.fill: parent }        // beside the field a click closes nothing
         LockAvatar { size: Math.round(96 * stack.k); x: Math.round((parent.width - width) / 2); opacity: fieldWrap.chrome }
@@ -272,6 +271,7 @@ Item {
                 Keys.onEscapePressed: { if (power.open) power.open = false; else root.showClock() }
                 // any key opens the panel; a space that was only meant to wake it is not part of the password
                 Keys.onPressed: event => {
+                    music.wake()
                     if (root.loginView || event.key === Qt.Key_Escape) return
                     if (event.text === "" || event.key === Qt.Key_Space) { event.accepted = event.key === Qt.Key_Space; root.showLogin() }
                 }
@@ -337,29 +337,22 @@ Item {
 
     // ---------------- the song, and the corner ----------------
     readonly property real calm: root.appear * (1 - Math.min(1, root.unlockT * 3))
-    property real below: song.shown ? 412 : 326        // where the reader and you stand: without a song they move up
-    Behavior on below { enabled: root.appear === 1; NumberAnimation { duration: BarStyle.ms(220); easing.type: Easing.OutCubic } }
     LockMusic {
-        id: song
-        k: root.k; backdrop: behind; opacity: root.calm
-        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 284 * root.k)
+        id: music
+        k: root.k; opacity: root.calm
+        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 536 * root.k)
     }
-    Row {
-        id: facts
-        x: Math.round((parent.width - width) / 2); y: Math.round(root.height * 0.11 + 232 * root.k)
-        height: 24 * root.k; spacing: 24 * root.k; opacity: root.calm * (1 - root.hello)
-        LockFact { k: root.k; anchors.verticalCenter: parent.verticalCenter; visible: Weather.enabled && (Config.options?.bars?.lock?.weather ?? true); icon: Weather.icon(Weather.data.wCode, Weather.isNightNow()); text: String(Weather.data.temp).replace(/[CF]$/, "") }
-        LockFact { k: root.k; anchors.verticalCenter: parent.verticalCenter; visible: glance.battery; alarm: !glance.plugged && glance.level < 0.2; icon: glance.plugged ? "battery_charging_full" : alarm ? "battery_alert" : "battery_full"; text: Math.round(glance.level * 100) + "%" }
-        LockMessages { k: root.k; anchors.verticalCenter: parent.verticalCenter }
-    }
-    QtObject {
-        id: glance
-        readonly property var dev: UPower.displayDevice
-        readonly property bool battery: dev.ready && dev.isLaptopBattery
-        readonly property real level: battery ? dev.percentage : 0
-        readonly property bool plugged: battery && [UPowerDeviceState.FullyCharged, UPowerDeviceState.Charging, UPowerDeviceState.PendingCharge].includes(dev.state)
-    }
+    // the buttons of the song come when somebody is there
+    HoverHandler { onPointChanged: music.wake() }
 
+    // What came in since it was locked, and only how much: anyone can read this.
+    property double since: Date.now()
+    LockText {
+        readonly property int count: { Notifications.revision; return Notifications.list.filter(n => (n?.time ?? 0) >= root.since).length }
+        x: Math.round((parent.width - width) / 2); y: parent.height - height - 40 * root.k
+        visible: (Config.options?.lock?.showNotifications ?? true) && count > 0; opacity: root.calm
+        text: count === 1 ? "1 new message" : count + " new messages"; font.pixelSize: Math.round(18 * root.k); color: ScreenColors.soft
+    }
     LockPower {
         id: power
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 28 * root.k; bottomMargin: 28 * root.k }

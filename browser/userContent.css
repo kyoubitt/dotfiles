@@ -5,18 +5,34 @@
   html, body { background-color: var(--u-back) !important; }
 }
 @-moz-document url("about:newtab"), url("about:home") {
-  body { background: linear-gradient(rgb(0 0 0 / .22), rgb(0 0 0 / .22)), url("wallpaper.jpg") center / cover fixed !important; font-family: "Google Sans Flex", sans-serif !important; }
-  content-search-handoff-ui { --content-search-handoff-ui-border-radius: 14px !important; --content-search-handoff-ui-background-color: transparent !important; --content-search-handoff-ui-color: var(--u-text) !important; --content-search-handoff-ui-border-width: 0px !important; }
-  /* no adverts, news or weather: the wallpaper and the search */
-  .weather, .weather-widget, .weather-placeholder, .weather-forecast-widget, .widgets-wrapper, .widgets-section-container, .ds-section-wrapper, .ds-section-grid, .ds-section-title, .collapsible-section[data-section-id="topstories"], .ds-card-grid, .ds-header, .ds-column-grid > div:has(.ds-card-grid, .ds-section-wrapper), .top-site-outer:has(.sponsored-label), .top-site-outer:has([data-is-sponsored-link="true"]), .ds-layout a[href*="privacy"] { display: none !important; }
+  /* the same glass as the window: the wallpaper far out of focus, so nothing in it fights with the search; in the middle the search, under it the sites you use most */
+  body { background: linear-gradient(hsl(from var(--u-back) h s l / .58), hsl(from var(--u-back) h s l / .58)), url("wallpaper.jpg") center / cover fixed !important; font-family: "Sumi Maple", "Google Sans Flex", sans-serif !important; font-weight: 500; }
+  /* no adverts, news or weather */
+  .weather, .weather-widget, .weather-placeholder, .weather-forecast-widget, .widgets-wrapper, .widgets-section-container, .ds-section-wrapper, .ds-section-grid, .ds-section-title, .collapsible-section[data-section-id="topstories"], .ds-card-grid, .ds-header, .ds-column-grid > div:has(.ds-card-grid, .ds-section-wrapper), .top-site-outer:has([data-is-sponsored-link="true"]), .ds-layout a[href*="privacy"] { display: none !important; }
   .logo-and-wordmark, .personalize-button, .personalizeButtonWrapper { display: none !important; }
-  .outer-wrapper { min-height: 100vh !important; padding: 0 !important; }
-  .outer-wrapper main { margin: auto !important; }
-  .search-wrapper { padding: 0 0 8vh !important; }
-  .search-wrapper :is(.search-inner-wrapper, .search-handoff-button, content-search-handoff-ui, input) { border-radius: 14px !important; }
-  .search-wrapper :is(.search-handoff-button, .fake-textbox, input) { background-color: transparent !important; color: var(--u-text) !important; border: none !important; box-shadow: none !important; }
-  .search-wrapper :is(.search-inner-wrapper, content-search-handoff-ui) { background: hsl(from var(--u-back) h s l / .35) !important; backdrop-filter: blur(16px) saturate(1.3) !important; }
-  .top-site-outer .tile { background: var(--u-tile) !important; box-shadow: none !important; border-radius: 14px !important; }
+  /* one column in the middle of the page, whichever of its two layouts the browser uses */
+  .sidebar-inline-start, .sidebar-inline-end, .sticky-search-sentinel { display: none !important; }
+  .nova-outer-wrapper { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
+  .outer-wrapper, .container { box-sizing: border-box !important; width: 100% !important; max-width: none !important; min-height: 100vh !important; margin: 0 !important; padding: 0 0 12vh !important; }
+  .container { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; }
+  .content { display: block !important; box-sizing: border-box !important; width: min(640px, 88vw) !important; margin: 0 auto !important; padding: 0 !important; }
+  .outer-wrapper main { margin: auto !important; padding: 0 !important; width: min(640px, 88vw) !important; }
+
+  .search-wrapper { display: block !important; position: static !important; width: 100% !important; padding: 0 0 28px !important; margin: 0 !important; }
+  .search-wrapper .search-inner-wrapper { width: 100% !important; max-width: none !important; min-height: 56px !important; margin: 0 !important; }
+  .search-wrapper :is(.search-inner-wrapper, .search-handoff-button, content-search-handoff-ui, input) { border-radius: 16px !important; box-shadow: none !important; border: none !important; }
+  .search-wrapper .search-inner-wrapper { background: hsl(from var(--u-soft) h calc(s * .5) l / .17) !important; }
+  .search-wrapper .search-inner-wrapper:is(:hover, :focus-within) { background: hsl(from var(--u-soft) h calc(s * .5) l / .24) !important; }
+  .search-wrapper :is(.search-handoff-button, .fake-textbox, input, content-search-handoff-ui) { background: transparent !important; color: var(--u-text) !important; }
+  content-search-handoff-ui { width: 100% !important; --content-search-handoff-ui-border-radius: 16px !important; --content-search-handoff-ui-background-color: transparent !important; --content-search-handoff-ui-color: var(--u-text) !important; --content-search-handoff-ui-border-width: 0px !important; font: 500 16px "Sumi Maple", "Google Sans Flex", sans-serif !important; }
+
+  .top-sites .section-title, .top-sites .section-top-bar, .icon-pin-small { display: none !important; }
+  .top-sites-list-wrapper { margin: 0 !important; padding: 0 !important; }
+  .top-sites-list { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 4px !important; max-height: 116px !important; overflow: clip !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+  .top-site-outer { width: 96px !important; height: 108px !important; margin: 0 !important; padding: 0 !important; border-radius: 16px !important; background: transparent !important; }
+  .top-site-outer:is(:hover, :has(:focus-visible)) { background: hsl(from var(--u-soft) h calc(s * .5) l / .12) !important; }
+  .top-site-outer :is(.top-site-inner, .top-site-button, .tile) { background: transparent !important; box-shadow: none !important; border: none !important; outline: none !important; }
+  .top-site-outer :is(.title, .title-label) { color: var(--u-text) !important; font-size: 13px !important; }
 }
 @-moz-document url-prefix("about:preferences"), url-prefix("about:addons"), url-prefix("about:config"), url-prefix("about:logins"), url-prefix("about:downloads") {
   :root { color-scheme: dark !important; --background-color-canvas: var(--u-back) !important; --in-content-page-background: var(--u-back) !important; --in-content-page-color: var(--u-text) !important; --background-color-box: var(--u-tile) !important; --in-content-box-background: var(--u-tile) !important; --in-content-primary-button-background: var(--u-bright) !important; --in-content-primary-button-text-color: var(--u-ink) !important; --color-accent-primary: var(--u-bright) !important; --in-content-link-color: var(--u-bright) !important; --in-content-border-color: transparent !important; --border-color-card: transparent !important; --border-color: transparent !important; --border-color-interactive: var(--u-high) !important; --button-border-color: transparent !important; --input-text-background-color: var(--u-tile) !important; }

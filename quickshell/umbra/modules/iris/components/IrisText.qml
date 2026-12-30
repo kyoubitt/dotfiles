@@ -28,7 +28,7 @@ StyledText {
         : role === IrisText.Metric ? IrisStyle.tracking(IrisStyle.typeTitleLarge) : 0
     font.variableAxes: ({})
     renderType: Text.NativeRendering
-    font.hintingPreference: Font.PreferNoHinting
+    font.hintingPreference: crisp ? Font.PreferFullHinting : Font.PreferNoHinting
     font.kerning: true
     font.preferShaping: true
     // Whole-pixel size: a text's fractional natural size puts every neighbour after it off the pixel grid.

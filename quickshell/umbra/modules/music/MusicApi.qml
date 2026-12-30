@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import qs.modules.music.system
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
@@ -12,6 +13,8 @@ Singleton {
     id: root
 
     readonly property string clientId: Config.options?.music?.clientId ?? ""
+    // a rate limit belongs to one Spotify app: switching to another Client ID starts clean at once (no restart needed)
+    onClientIdChanged: { if (root.blockedUntil > 0) { root.blockedUntil = 0; root.limitTick++; limitFile.setText(JSON.stringify({ until: 0, cid: root.clientId })) } }
     readonly property string script: Quickshell.shellPath("scripts/music/auth.py")
     property string token: ""
     property double expiresAt: 0
@@ -40,12 +43,14 @@ Singleton {
     }
     Process {
         id: loginProc
-        stdout: StdioCollector { onStreamFinished: { root.busy = false; root.status = text.trim() === "ok" ? "" : text.trim(); tokenFile.reload() } }
+        stdout: StdioCollector { onStreamFinished: { root.busy = false; root.status = text.trim() === "ok" ? "" : text.trim(); tokenFile.reload()
+            if (text.trim() === "ok") root.clearLimit() } }          // (a fresh sign-in starts with a clean slate)
     }
 
     // Refreshes when the token is about to expire, then runs what was waiting.
     property var waiting: []
     function withToken(run: var): void {
+        if (!root.hasTokens) return                 // not signed in: the sign-in page is up, nothing to ask
         if (Date.now() / 1000 < root.expiresAt) { run(); return }
         root.waiting.push(run)
         if (!refreshProc.running) { refreshProc.command = ["python3", "-I", root.script, "refresh", root.clientId]; refreshProc.running = true }
@@ -56,7 +61,8 @@ Singleton {
             tokenFile.reload()
             const w = root.waiting; root.waiting = []
             if (text.trim() === "ok") w.forEach(f => Qt.callLater(f))
-            else { root.status = text.trim(); root.hasTokens = false }
+            // only a login Spotify really refused goes back to the sign-in screen; no internet for a moment doesn't
+            else { root.status = text.trim(); if (/login ended/.test(text)) root.hasTokens = false; else console.log("[api] " + text.trim()) }
         } }
     }
 
@@ -69,7 +75,15 @@ Singleton {
         onLoaded: { try { const d = JSON.parse(limitFile.text()); const t = (d.cid === root.clientId) ? (d.until ?? 0) : 0     // a limit belongs to one app: a new Client ID starts clean
                 if (t > root.blockedUntil) { root.blockedUntil = t; root.limitTick++ } } catch (e) {} } }
     property int limitTick: 0
+    // forget a limit (a new sign-in, or "try now" on the badge); if Spotify still says no, the next answer sets it again
+    function clearLimit(): void { root.blockedUntil = 0; root.limitTick++; limitFile.setText(JSON.stringify({ until: 0, cid: root.clientId })) }
     readonly property bool limited: { root.limitTick; return Date.now() < root.blockedUntil }
+    // "3 h 10 min" until the limit ends, for the bar
+    readonly property string limitLeft: {
+        root.limitTick
+        const m = Math.max(0, Math.round((root.blockedUntil - Date.now()) / 60000))
+        return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"
+    }
     Timer { interval: 30000; repeat: true; running: root.blockedUntil > 0; onTriggered: root.limitTick++ }
     // Reads go out one every 220 ms instead of in a burst (a page load used to fire a dozen at once); writes go at once.
     property var _q: []
@@ -91,13 +105,27 @@ Singleton {
             property var cb: null
             stdout: StdioCollector { onStreamFinished: { let d = null; try { d = JSON.parse(text) } catch (e) {} rp.cb(d); rp.destroy() } }
         } }
-    function diskWrite(key: string, obj: var): void {
-        const f = wComp.createObject(root, { path: root.pagesDir + "/" + key + ".json", payload: JSON.stringify({ t: Date.now(), j: obj }) })
-        if (f) f.destroy(4000)
-    }
+    // saved pages go through Disk, which reads and writes in the background, so the window never waits on a file
+    function diskWrite(key: string, obj: var): void { Disk.write(root.pagesDir + "/" + key + ".json", JSON.stringify({ t: Date.now(), j: obj })) }
+    property int _tok: 0
+    property var _readers: ({})
+    function readRaw(path: string, cb: var): void { const t = ++root._tok; root._readers[t] = { raw: cb }; Disk.read(path, t) }
     function diskRead(key: string, cb: var): void {
-        const p = rComp.createObject(root, { command: ["cat", root.pagesDir + "/" + key + ".json"], cb: cb })
-        if (p) p.running = true
+        const t = ++root._tok
+        root._readers[t] = cb
+        Disk.read(root.pagesDir + "/" + key + ".json", t)
+    }
+    Connections {
+        target: Disk
+        function onReadDone(token, text) {
+            const cb = root._readers[token]
+            if (!cb) return
+            delete root._readers[token]
+            if (cb.raw) { cb.raw(text); return }
+            let d = null
+            if (text.length > 0) { try { d = JSON.parse(text) } catch (e) {} }
+            cb(d)
+        }
     }
     // ---- while Spotify limits the app: a playlist's first ~100 songs come from its public embed page (no login, no quota)
     function embedTracks(path: string, cb: var): void {
@@ -132,16 +160,55 @@ Singleton {
         return { local: true, tracks: { items: tracks.slice(0, 10) }, artists: { items: MusicStore.followedArtists.filter(has).slice(0, 10) },
                  albums: { items: MusicStore.savedAlbums.filter(has).slice(0, 10) }, playlists: { items: MusicStore.lists.filter(has).slice(0, 10) } }
     }
+    // A change you make only makes the saved copies it touches stale: liking a song used to throw away every saved page
+    // (each like!), so every page after it waited on Spotify again. Liked songs, one playlist (+ your list of playlists)
+    // or, for anything else, everything.
+    property var _bustAt: ({})
+    function bustPrefixes(path: string): var {
+        const p = path.replace("https://api.spotify.com/v1", "")
+        if (p.startsWith("/me/tracks")) return ["/me/tracks"]
+        if (p.startsWith("/me/library")) return p.includes("track") ? ["/me/tracks"] : ["/me/albums", "/me/following", "/me/playlists"]
+        const m = p.match(/^\/playlists\/([^/?]+)/)
+        if (m) return ["/playlists/" + m[1], "/me/playlists"]
+        if (/^\/users\/[^/]+\/playlists/.test(p)) return ["/me/playlists"]
+        return []
+    }
+    function bust(path: string): void {
+        const ps = root.bustPrefixes(path), now = Date.now()
+        if (ps.length === 0) { root._memo = ({}); root.epoch = now; return }
+        const b = root._bustAt
+        for (const x of ps) { b[x] = now; for (const k of Object.keys(root._memo)) if (root.under(k, x)) delete root._memo[k] }
+        root._bustAt = b
+    }
+    function under(path: string, x: string): bool { path = path.replace("https://api.spotify.com/v1", ""); return path === x || path.startsWith(x + "/") || path.startsWith(x + "?") }   // (not /playlists/abcdef for /playlists/abc)
+    function staleBefore(path: string): double {
+        let t = root.epoch
+        for (const x in root._bustAt) if (root.under(path, x)) t = Math.max(t, root._bustAt[x])
+        return t
+    }
+    // Hovering a playlist / album asks for it ahead, so the click shows it at once (only what isn't saved yet, and
+    // only a few a minute, so the request budget stays for real clicks)
+    property var _warmed: []
+    function warm(kind: string, id: string): void {
+        if (!id || root.limited || !root.signedIn) return
+        const path = kind === "album" ? "/albums/" + id : "/playlists/" + id + "/items?limit=100"
+        if (root._memo[path]) return
+        const now = Date.now()
+        root._warmed = root._warmed.filter(t => now - t < 60000)
+        if (root._warmed.length >= 8 || root._reqs.filter(t => now - t < 60000).length > 30) return
+        root._warmed.push(now)
+        if (kind === "album") root.album(id, () => {}); else root.playlistItems(id, () => {}, null)
+    }
     function callNow(method: string, path: string, body: var, done: var): void {
         const cacheable = method === "GET" && !path.includes("/me/player") && !path.includes("/me/tracks/contains")
-        if (method !== "GET" && !path.includes("/me/player")) { root._memo = ({}); root.epoch = Date.now() }
+        if (method !== "GET" && !path.includes("/me/player")) root.bust(path)
         if (!cacheable) { if (Date.now() < root.blockedUntil) { if (done) done(429, null); return } root.net(method, path, body, done, false, "", null); return }
         const hit = root._memo[path]
         if (hit && Date.now() - hit.t < 300000) { if (done) { const j = hit.j; Qt.callLater(() => done(200, j)) } return }
         const key = Qt.md5(path)
         root.diskRead(key, d => {
             // a saved copy under six hours old is as good as asking again
-            if (d && !d.j?.partial && Date.now() - d.t < 6 * 3600000 && d.t > root.epoch) { root._memo[path] = d; if (done) done(200, d.j); return }
+            if (d && !d.j?.partial && Date.now() - d.t < 6 * 3600000 && d.t > root.staleBefore(path)) { root._memo[path] = d; if (done) done(200, d.j); return }
             if (Date.now() < root.blockedUntil) {
                 if (d) { root.staleServed = true; if (done) done(200, d.j); return }
                 root.embedTracks(path, j => { if (j) { root.staleServed = true; root.diskWrite(key, j); if (done) done(200, j) } else if (done) done(429, null) })
@@ -150,9 +217,29 @@ Singleton {
             root.net(method, path, body, done, true, key, d)
         })
     }
+    property int _sendSeq: 0
+    property var _sendWait: ({})
+    Connections { target: CoverFetch
+        function onSent(id, status, text) { const f = root._sendWait[id]; if (f) { delete root._sendWait[id]; f(status, text) } } }
+    // A safety net: no more than 45 reads a minute leave this app, whatever asks. Writes always go through.
+    property var _reqs: []
     function net(method: string, path: string, body: var, done: var, cacheable: bool, key: string, saved: var): void {
-        console.log("[orbit-api]", method, path.split("?")[0])
+        const nowT = Date.now()
+        root._reqs = root._reqs.filter(t => nowT - t < 60000)
+        if (method === "GET" && root._reqs.length >= 45) { console.log("[api] budget hit, dropping", path.split("?")[0]); if (done) done(429, null); return }
+        root._reqs.push(nowT)
+        console.log("[orbit-api]", method, path.split("?")[0], "(" + root._reqs.length + " in the last minute)")
         root.withToken(() => {
+            if (method === "DELETE" && body) {       // (QML drops a DELETE's body: curl sends this one)
+                const rid = "r" + (++root._sendSeq)
+                root._sendWait[rid] = (st, text) => {
+                    let j = null; try { j = text.length > 0 ? JSON.parse(text) : null } catch (e) {}
+                    if (!(st >= 200 && st < 300)) console.log("[orbit-api]", method, path.split("?")[0], "->", st, (text ?? "").slice(0, 160))
+                    if (done) done(st, j)
+                }
+                CoverFetch.send(rid, method, path.startsWith("http") ? path : "https://api.spotify.com/v1" + path, "Bearer " + root.token, JSON.stringify(body))
+                return
+            }
             const x = new XMLHttpRequest()
             x.open(method, path.startsWith("http") ? path : "https://api.spotify.com/v1" + path)
             x.setRequestHeader("Authorization", "Bearer " + root.token)
@@ -164,15 +251,17 @@ Singleton {
                 if (x.status === 429) {
                     const secs = parseInt(x.getResponseHeader("Retry-After") ?? "30") || 30
                     root.blockedUntil = Date.now() + secs * 1000; root.limitTick++; limitFile.setText(JSON.stringify({ until: root.blockedUntil, cid: root.clientId }))
+                    console.log("[api] 429 on", path.split("?")[0], "retry after", secs, "s")
                     MusicStore.tell("Spotify is limiting requests, back in " + (secs >= 3600 ? Math.round(secs / 360) / 10 + " h" : Math.ceil(secs / 60) + " min"))
                 }
                 if (x.status === 401 && !root._retrying) { root._retrying = true; root.expiresAt = 0; root.call(method, path, body, done); root._retrying = false; return }
+                if (method !== "GET" && !(x.status >= 200 && x.status < 300)) console.log("[orbit-api]", method, path.split("?")[0], "->", x.status, (x.responseText ?? "").slice(0, 160))
                 if (cacheable && x.status === 200 && j) { const d = { t: Date.now(), j: j }; root._memo[path] = d; root.trimMemo(); root.diskWrite(key, j); root.staleServed = false }
                 else if (cacheable && x.status !== 200 && saved) { root.staleServed = true; if (done) done(200, saved.j); return }
                 else if (cacheable && x.status !== 200) { root.embedTracks(path, e => { if (e) { root.staleServed = true; root.diskWrite(key, e); if (done) done(200, e) } else if (done) done(x.status, j) }); return }
                 if (done) done(x.status, j)
             }
-            x.send(body ? JSON.stringify(body) : undefined)
+            if (body) x.send(JSON.stringify(body)); else x.send()
         })
     }
     property bool _retrying: false
@@ -208,16 +297,17 @@ Singleton {
 
     // Plays a track or a whole playlist/album; with no device awake, wakes the first one it can find.
     function play(uri: string, isContext: bool, offsetUri: string): void {
+        MusicStore.fromUri = isContext ? uri : ""
         EchoPlayer.ready(() => root.playNow(uri, isContext, offsetUri))
     }
     function playNow(uri: string, isContext: bool, offsetUri: string): void {
-        if (EchoPlayer.engine === "soloist") { SoloistPlayer.play(isContext && offsetUri ? offsetUri : uri); return }
+        if (EchoPlayer.engine === "soloist") { if (isContext) MusicStore.playContextUri(uri, offsetUri); else SoloistPlayer.play(uri); return }
         const body = isContext ? (offsetUri ? { context_uri: uri, offset: { uri: offsetUri } } : { context_uri: uri }) : { uris: [uri] }
         root.call("PUT", "/me/player/play", body, (s, j) => {
             if (s === 404) root.call("GET", "/me/player/devices", null, (s2, j2) => {
                 const d = (j2?.devices ?? [])[0]
                 if (d) root.call("PUT", "/me/player", { device_ids: [d.id], play: false }, () => root.call("PUT", "/me/player/play?device_id=" + d.id, body, null))
-                else root.status = "Open Spotify first (or start the Umbra player) so there is a device to play on"
+                else root.status = "Open Spotify first (or start the Orbit player) so there is a device to play on"
             })
         })
     }
@@ -231,9 +321,11 @@ Singleton {
         })
         page("/playlists/" + id + "/items?limit=100")
     }
-    function playUris(uris: var): void { EchoPlayer.ready(() => root.playUrisNow(uris)) }
-    function playUrisNow(uris: var): void {
-        if (EchoPlayer.engine === "soloist") { SoloistPlayer.playMany(uris); return }
+    // a list, from song `start` (the whole list is kept: shuffle and repeat use all of it)
+    function playUris(uris: var, start: int): void { MusicStore.fromUri = ""; const k = start ?? 0; EchoPlayer.ready(() => root.playUrisNow(uris, k)) }
+    function playUrisNow(uris: var, start: int): void {
+        if (EchoPlayer.engine === "soloist") { SoloistPlayer.playMany(uris, start); return }
+        uris = uris.slice(start)
         root.call("PUT", "/me/player/play", { uris: uris.slice(0, 100) }, (s) => {
             if (s === 404) root.call("GET", "/me/player/devices", null, (s2, j2) => {
                 const d = (j2?.devices ?? [])[0]
@@ -276,26 +368,115 @@ Singleton {
     }
     function artist(id: string, done: var): void { root.call("GET", "/artists/" + id, null, (s, j) => done(s === 200 ? j : null)) }
     function artistTop(id: string, done: var): void { root.call("GET", "/artists/" + id + "/top-tracks?market=from_token", null, (s, j) => done(s === 200 ? (j.tracks ?? []) : null)) }
-    function artistAlbums(id: string, done: var): void { root.call("GET", "/artists/" + id + "/albums?include_groups=album,single&limit=20", null, (s, j) => done(s === 200 ? (j.items ?? []) : [])) }
+    // the whole discography: every page (10 a page), newest first, the same release once (Spotify lists clean and
+    // explicit copies, and each market's copy, separately). done(list) comes after the first page and again when it grows
+    function artistAlbums(id: string, done: var): void {
+        const all = [], seen = {}
+        const page = off => root.call("GET", "/artists/" + id + "/albums?include_groups=album,single,compilation&limit=10&offset=" + off, null, (s, j) => {
+            if (s !== 200) { done(all.slice()); return }
+            for (const a of (j?.items ?? [])) {
+                if (!a?.id) continue
+                const key = (a.album_type ?? "") + "|" + String(a.name ?? "").toLowerCase().trim()
+                if (seen[key]) continue
+                seen[key] = true; all.push(a)
+            }
+            all.sort((x, y) => String(y.release_date ?? "").localeCompare(String(x.release_date ?? "")))
+            done(all.slice())
+            if (j?.next && off < 400) page(off + 10)
+        })
+        page(0)
+    }
+    // Liked Songs, all of them (it stopped at 300, and a saved copy could be hours old: it didn't match Spotify).
+    // The first page is always asked fresh; when the count differs from the last look (or on the first look since
+    // Orbit started) the saved pages are dropped and read again. `done(songs, total, final)` runs after every page,
+    // so the list fills in as it loads.
+    property int likedSeen: -1
     function liked(done: var): void {
         const out = []
+        let first = true
         const page = (url) => root.call("GET", url, null, (s, j) => {
-            if (s !== 200) { done(out, 0); return }
-            for (const i of (j.items ?? [])) if (i.track) out.push(i.track)
-            if (j.next && out.length < 300) page(j.next); else done(out, j.total ?? out.length)
+            if (s !== 200) { done(out.slice(), out.length, true); return }
+            if (first) {
+                first = false
+                const tot = j?.total ?? 0
+                if (tot !== root.likedSeen) { root.bustLiked(); root.likedSeen = tot }
+            }
+            for (const i of (j.items ?? [])) if (i.track) out.push(Object.assign({ added_at: i.added_at }, i.track))
+            const more = !!j.next && out.length < 10000
+            done(out.slice(), j.total ?? out.length, !more)
+            if (more) page(j.next.replace("https://api.spotify.com/v1", ""))
         })
-        page("/me/tracks?limit=50")
+        page("/me/tracks?limit=50&fresh=" + Math.floor(Date.now() / 60000))
     }
-    function isLiked(id: string, done: var): void { root.call("GET", "/me/tracks/contains?ids=" + id, null, (s, j) => done(s === 200 && j && j[0] === true)) }
-    function setLiked(id: string, on: bool): void { root.call(on ? "PUT" : "DELETE", "/me/tracks?ids=" + id, null, null) }
+    function bustLiked(): void {
+        for (const k of Object.keys(root._memo)) if (k.startsWith("/me/tracks") || k.includes("/v1/me/tracks")) delete root._memo[k]
+        const b = root._bustAt; b["/me/tracks"] = Date.now(); root._bustAt = b
+    }
+    // "Is it liked?" is asked once per song and remembered. (It used to be asked on every player update: more than a
+    // thousand requests in one session, which is what got the account rate limited for hours.)
+    property var likedMemo: ({})
+    property var likedBusy: ({})
+    function isLiked(id: string, done: var): void {
+        if (!id) return
+        if (id in root.likedMemo) { done(root.likedMemo[id]); return }
+        if (root.limited || root.likedBusy[id]) return
+        root.likedBusy[id] = true
+        // (Spotify's February 2026 change: /me/tracks became /me/library, by uri)
+        root.call("GET", "/me/library/contains?uris=" + encodeURIComponent("spotify:track:" + id), null, (s, j) => {
+            delete root.likedBusy[id]
+            if (s === 200 && j) { root.likedMemo[id] = j[0] === true; done(root.likedMemo[id]) }
+        })
+    }
+    // saves many songs to Liked Songs: 40 a request, one request a second
+    function likeMany(uris: var, done: var): void {
+        const chunks = []; for (let i = 0; i < uris.length; i += 40) chunks.push(uris.slice(i, i + 40))
+        let ok = 0
+        const next = () => {
+            const c = chunks.shift()
+            if (!c) { root.bustLiked(); if (done) done(ok); return }
+            root.call("PUT", "/me/library?uris=" + encodeURIComponent(c.join(",")), null, s => {
+                if (s >= 200 && s < 300) { ok += c.length; for (const u of c) root.likedMemo[String(u).split(":").pop()] = true }
+                else console.log("[api] like failed " + s)
+                Qt.callLater(() => likeWait.go(next))
+            })
+        }
+        next()
+    }
+    Timer { id: likeWait; interval: 1000; property var fn: null; function go(f) { fn = f; restart() } onTriggered: if (fn) fn() }
+    function setLiked(id: string, on: bool): void {
+        root.likedMemo[id] = on
+        root.call(on ? "PUT" : "DELETE", "/me/library?uris=" + encodeURIComponent("spotify:track:" + id), null, s => {
+            if (s >= 200 && s < 300) return
+            root.likedMemo[id] = !on                     // didn't take: put the heart back and say so
+            if (Playback.player && MusicStore.itemId === id) MusicStore.liked = !on
+            MusicStore.tell(on ? "Couldn't save it to Liked Songs" : "Couldn't remove it from Liked Songs")
+        })
+    }
+    // ---- editing a playlist of yours: name / description, and its cover (a base64 JPEG; needs the ugc-image-upload
+    // permission, which older sign-ins don't have: 401/403 then means "sign in again once")
+    function editPlaylist(id: string, fields: var, done: var): void { root.call("PUT", "/playlists/" + id, fields, s => { if (done) done(s >= 200 && s < 300, s) }) }
+    function uploadCover(id: string, b64: string, done: var): void {
+        root.bust("/playlists/" + id)
+        root.withToken(() => {
+            const x = new XMLHttpRequest()
+            x.open("PUT", "https://api.spotify.com/v1/playlists/" + id + "/images")
+            x.setRequestHeader("Authorization", "Bearer " + root.token)
+            x.setRequestHeader("Content-Type", "image/jpeg")
+            x.onreadystatechange = () => { if (x.readyState === 4) { console.log("[orbit-api] PUT /playlists/…/images ->", x.status); if (done) done(x.status >= 200 && x.status < 300, x.status) } }
+            x.send(b64)
+        })
+    }
     function newPlaylist(name: string, done: var): void {
-        root.call("GET", "/me", null, (s, me) => { if (s !== 200) { done(null); return }
-            root.call("POST", "/users/" + me.id + "/playlists", { name: name, public: false }, (s2, j) => done(s2 < 300 ? j : null)) })
+        // POST /users/{id}/playlists was retired by Spotify (February 2026): it is /me/playlists now
+        root.call("POST", "/me/playlists", { name: name, public: false }, (s, j) => {
+            if (!(s >= 200 && s < 300)) console.log("[orbit-api] new playlist failed:", s, JSON.stringify(j ?? {}).slice(0, 200))
+            done(s >= 200 && s < 300 ? j : null)
+        })
     }
     // ---- playback state and controls (the Spotify Connect side)
     function player(done: var): void { root.call("GET", "/me/player", null, (s, j) => done(s === 200 ? j : null)) }
     function playerQueue(done: var): void {
-        if (EchoPlayer.engine === "soloist") { done({ queue: SoloistPlayer.upcoming.map(i => SoloistPlayer.asTrack(i)) }); return }     // from Soloist itself, no request
+        if (EchoPlayer.engine === "soloist") { done({ queue: SoloistPlayer.nextTracks }); return }     // from Soloist itself, no request
         root.call("GET", "/me/player/queue", null, (s, j) => done(s === 200 ? j : null))
     }
     function devices(done: var): void { root.call("GET", "/me/player/devices", null, (s, j) => done(s === 200 ? (j.devices ?? []) : [])) }
@@ -303,6 +484,28 @@ Singleton {
     function setShuffle(on: bool): void { if (EchoPlayer.engine === "soloist") { SoloistPlayer.setShuffle(on); return }; root.call("PUT", "/me/player/shuffle?state=" + on, null, null) }
     function setRepeat(mode: string): void { if (EchoPlayer.engine === "soloist") { SoloistPlayer.setRepeat(mode === "track" ? "track" : (mode === "context" ? "context" : "off")); return }; root.call("PUT", "/me/player/repeat?state=" + mode, null, null) }
     function setVolume(p: int): void { if (EchoPlayer.engine === "soloist") { SoloistPlayer.setVolume(Math.max(0, Math.min(100, p))); return }; root.call("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, p)), null, null) }
-    function addToPlaylist(playlistId: string, uri: string, done: var): void { root.call("POST", "/playlists/" + playlistId + "/items", { uris: [uri] }, (s) => { if (done) done(s < 300) }) }
-    function queue(uri: string): void { root.call("POST", "/me/player/queue?uri=" + encodeURIComponent(uri), null, null) }
+    function addToPlaylist(playlistId: string, uri: string, done: var): void { root.call("POST", "/playlists/" + playlistId + "/items", { uris: [uri] }, (s) => { if (done) done(s >= 200 && s < 300) }) }
+    // several songs at once (Spotify takes up to 100 per call), and moving one inside a playlist
+    function addManyToPlaylist(playlistId: string, uris: var, done: var): void {
+        const chunks = []; for (let i = 0; i < uris.length; i += 100) chunks.push(uris.slice(i, i + 100))
+        let left = chunks.length, ok = true
+        if (left === 0) { if (done) done(true); return }
+        for (const c of chunks) root.call("POST", "/playlists/" + playlistId + "/items", { uris: c }, s => { ok = ok && s >= 200 && s < 300; if (--left === 0 && done) done(ok) })
+    }
+    function removeManyFromPlaylist(playlistId: string, uris: var, done: var): void {
+        const chunks = []; for (let i = 0; i < uris.length; i += 100) chunks.push(uris.slice(i, i + 100))
+        let left = chunks.length, ok = true
+        if (left === 0) { if (done) done(true); return }
+        for (const c of chunks) root.call("DELETE", "/playlists/" + playlistId + "/items", root.removeBody(c), s => { ok = ok && s >= 200 && s < 300; if (--left === 0 && done) done(ok) })
+    }
+    // the body for taking songs out of a playlist: Spotify reads "tracks" on some endpoints and "items" on others
+    function removeBody(uris: var): var { const l = uris.map(u => ({ uri: u })); return { tracks: l, items: l, uris: uris } }
+    function moveInPlaylist(playlistId: string, from: int, insertBefore: int, done: var): void {
+        root.call("PUT", "/playlists/" + playlistId + "/items", { range_start: from, insert_before: insertBefore, range_length: 1 }, s => { if (done) done(s >= 200 && s < 300) })
+    }
+    function removeFromPlaylist(playlistId: string, uri: string): void { root.call("DELETE", "/playlists/" + playlistId + "/items", root.removeBody([uri]), null) }
+    function queue(uri: string): void {
+        if (EchoPlayer.engine === "soloist") { SoloistPlayer.enqueue(uri); return }     // Orbit's own queue: no request, shows at once
+        root.call("POST", "/me/player/queue?uri=" + encodeURIComponent(uri), null, null)
+    }
 }

@@ -80,7 +80,7 @@ Column {
         columns: 4; rowSpacing: 8
         Round { icon: Notifications.silent ? "notifications_off" : "notifications"; title: Notifications.silent ? "Muted" : "Messages"; on: Notifications.silent; onTapped: Notifications.toggleSilent(); onMore: BarState.settingsPage("Alerts") }
         Round { icon: "bedtime"; title: "Night light"; on: BarTools.nightLight; onTapped: BarTools.toggleNightLight() }
-        Round { icon: "coffee"; title: "Stay awake"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
+        Round { icon: "coffee"; title: "Awake"; on: BarTools.caffeine; onTapped: BarTools.toggleCaffeine() }
         // steps through the three looks
         Round { readonly property var now: BarStyle.looks.find(k => k.v === BarStyle.glassStyle); icon: now.i; title: now.l; onTapped: BarStyle.nextLook(); onMore: { BarState.closeAll(); BarState.settingsPage("look") } }
         Round { icon: BarTools.recording ? "stop_circle" : "videocam"; title: BarTools.recording ? BarTools.clock(BarTools.recordSeconds) : "Record"; on: BarTools.recording

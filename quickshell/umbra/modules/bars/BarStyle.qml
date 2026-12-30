@@ -106,7 +106,8 @@ Singleton {
     readonly property int focusRingWidth: 2
 
     readonly property real textScale: Math.max(80, Math.min(125, look?.shape?.text ?? 100)) / 100
-    function px(n: real): int { return Math.round(n * textScale) }
+    // second lines and labels one step bigger than drawn: under 12 px letters have too few pixels to look sharp
+    function px(n: real): int { return Math.round((n >= 10 && n <= 13 ? n + 1 : n) * textScale) }
     readonly property int fontSize: px(13)
     readonly property int iconSize: 18
     readonly property int gap: 6

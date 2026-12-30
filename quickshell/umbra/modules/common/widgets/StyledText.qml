@@ -10,10 +10,13 @@ Text {
     renderType: Text.NativeRendering
     verticalAlignment: Text.AlignVCenter
     property bool shouldUseNumberFont: /^\d+$/.test(root.text)
+    // small letters on whole pixels, like BarText; Google Sans Flex drifts apart that way
+    readonly property int px: font.pixelSize
+    readonly property bool crisp: px <= 16 && !String(defaultFont).startsWith("Google Sans")
     property var defaultFont: Appearance.font.family.expressive
     
     font {
-        hintingPreference: Font.PreferDefaultHinting
+        hintingPreference: root.crisp ? Font.PreferFullHinting : Font.PreferDefaultHinting
         weight: Font.Medium
         family: defaultFont
         pixelSize: Appearance?.font.pixelSize.small ?? 15

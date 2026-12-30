@@ -17,7 +17,7 @@ Item {
 
     Rectangle {
         id: track
-        width: parent.width - 58; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - Math.max(58, said.implicitWidth + 14); height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter
         color: BarStyle.cardHigh
         Rectangle { width: thumb.x + thumb.width / 2; height: 6; radius: 3; color: BarStyle.accent }
         Rectangle {
@@ -30,7 +30,7 @@ Item {
             Behavior on size { NumberAnimation { duration: BarStyle.motionFast; easing.type: BarStyle.settle } }
         }
     }
-    BarText { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.value + root.unit; font.weight: Font.DemiBold }
+    BarText { id: said; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.value + root.unit; font.weight: Font.DemiBold }
     MouseArea {
         id: area
         width: track.width; height: parent.height; cursorShape: Qt.PointingHandCursor; preventStealing: true

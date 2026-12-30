@@ -2,36 +2,41 @@ module qs.modules.music
 singleton MusicApi 1.0 MusicApi.qml
 singleton MusicStore 1.0 MusicStore.qml
 MusicWindow 1.0 MusicWindow.qml
-Shell 1.0 Shell.qml
-Sidebar 1.0 Sidebar.qml
-NowPanel 1.0 NowPanel.qml
-NavBar 1.0 NavBar.qml
-PlayerBar 1.0 PlayerBar.qml
-Immersive 1.0 Immersive.qml
-Cookie 1.0 parts/Cookie.qml
-WavySeek 1.0 parts/WavySeek.qml
-Card 1.0 parts/Card.qml
-Shelf 1.0 parts/Shelf.qml
-TrackRow 1.0 parts/TrackRow.qml
-Header 1.0 parts/Header.qml
+ThinSeek 1.0 parts/ThinSeek.qml
 Pill 1.0 parts/Pill.qml
-HomeView 1.0 views/HomeView.qml
-SearchView 1.0 views/SearchView.qml
-LikedView 1.0 views/LikedView.qml
-LibraryView 1.0 views/LibraryView.qml
-PlaylistView 1.0 views/PlaylistView.qml
-AlbumView 1.0 views/AlbumView.qml
-ArtistView 1.0 views/ArtistView.qml
-StatsView 1.0 views/StatsView.qml
+Hit 1.0 parts/Hit.qml
 ProfileView 1.0 views/ProfileView.qml
-Backdrop 1.0 Backdrop.qml
 singleton LyricsStore 1.0 LyricsStore.qml
 singleton EchoPlayer 1.0 EchoPlayer.qml
 singleton Playback 1.0 Playback.qml
 singleton SoloistPlayer 1.0 SoloistPlayer.qml
-LyricsView 1.0 LyricsView.qml
-LyricsSide 1.0 LyricsSide.qml
-TrackTable 1.0 parts/TrackTable.qml
 EText 1.0 parts/EText.qml
-Spectrum 1.0 parts/Spectrum.qml
 singleton CoverCache 1.0 CoverCache.qml
+OText 1.0 v2/OText.qml
+Backdrop2 1.0 v2/Backdrop2.qml
+Player2 1.0 v2/Player2.qml
+Shell2 1.0 v2/Shell2.qml
+Card2 1.0 v2/Card2.qml
+Shelf2 1.0 v2/Shelf2.qml
+Discography 1.0 v2/Discography.qml
+Home2 1.0 v2/Home2.qml
+Library2 1.0 v2/Library2.qml
+TopBar2 1.0 v2/TopBar2.qml
+LyricsMini 1.0 v2/LyricsMini.qml
+TrackRow2 1.0 v2/TrackRow2.qml
+Collection2 1.0 v2/Collection2.qml
+Lyrics2 1.0 v2/Lyrics2.qml
+SongSheet 1.0 v2/SongSheet.qml
+QueueSheet 1.0 v2/QueueSheet.qml
+NowPlaying2 1.0 v2/NowPlaying2.qml
+Search2 1.0 v2/Search2.qml
+NowPanel2 1.0 v2/NowPanel2.qml
+Stats2 1.0 v2/Stats2.qml
+Cookie 1.0 parts/Cookie.qml
+EditDetails 1.0 v2/EditDetails.qml
+MiniPlayer 1.0 v2/MiniPlayer.qml
+ShortcutsSheet 1.0 v2/ShortcutsSheet.qml
+ArtistLinks 1.0 v2/ArtistLinks.qml
+ListMenu 1.0 v2/ListMenu.qml
+TipLabel 1.0 v2/TipLabel.qml
+DiscordStatus 1.0 DiscordStatus.qml

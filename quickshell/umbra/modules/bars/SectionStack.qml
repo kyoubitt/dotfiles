@@ -127,7 +127,7 @@ Item {
             z: dragging ? 10 : 0
             scale: dragging ? 1.02 : 1
             // Sections arrive one after another once the panel is half open.
-            readonly property real rise: Math.max(0, Math.min(1, (BarState.panelEnter - 0.45 - Math.min(root.names.indexOf(modelData), 6) * 0.06) / 0.3))
+            readonly property real rise: Math.max(0, Math.min(1, (BarState.panelEnter - 0.45 - Math.min(root.names.indexOf(modelData), 4) * 0.06) / 0.3))
             opacity: (dragging ? 0.92 : 1) * rise
             transform: Translate { y: (1 - sec.rise) * 26 }
             Behavior on scale { NumberAnimation { duration: BarStyle.ms(100); easing.type: Easing.OutCubic } }

@@ -105,6 +105,7 @@ Item {
     }
     // the chosen one is filled and ticked
     Rectangle {
+        scale: 1 / tile.scale                // the picture shrinks on a narrow page, its name stays readable
         anchors.horizontalCenter: face.horizontalCenter; y: 107; width: words.width + 24; height: 30; radius: 15
         color: tile.selected ? BarStyle.accent : hover.hovered ? BarStyle.cardHigh : "transparent"
         Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }

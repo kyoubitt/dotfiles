@@ -28,6 +28,7 @@ Singleton {
         { name: "todo", cat: "Tools", title: "To do", icon: "checklist", w: 300, h: 290 },
         { name: "notes", cat: "Tools", title: "Notes", icon: "edit_note", w: 300, h: 220 },
         { name: "timer", cat: "Tools", title: "Timer", icon: "timer", w: 380, h: 176 },
+        { name: "shortcuts", cat: "Tools", title: "Apps and folders", icon: "apps", w: 380, h: 184 },
         { name: "visualizer", cat: "Media", title: "Visualizer", icon: "equalizer", w: 336, h: 136 },
         { name: "shape", cat: "Fun", title: "Shape", icon: "interests", w: 200, h: 200 }
     ]
@@ -55,7 +56,8 @@ Singleton {
         todo: { anchor: "centerLeft", mx: 80, my: 0 },
         notes: { anchor: "centerLeft", mx: 420, my: 0 },
         lyrics: { anchor: "centerLeft", mx: 760, my: 0 },
-        timer: { anchor: "centerRight", mx: 80, my: 0 }
+        timer: { anchor: "centerRight", mx: 80, my: 0 },
+        shortcuts: { anchor: "bottomRight", mx: 60, my: 60 }
     })
     // Size step of a card: 0.8, 1 or 1.25.
     function scaleOf(name: string): real {

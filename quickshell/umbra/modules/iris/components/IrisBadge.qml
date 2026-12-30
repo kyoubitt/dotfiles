@@ -26,6 +26,7 @@ Rectangle {
         font.family: IrisStyle.fontNumbers
         font.features: ({ "tnum": 1 })
         font.pixelSize: root.size * 0.62
+        font.hintingPreference: Font.PreferDefaultHinting
         font.weight: IrisStyle.weight(Font.Bold)
     }
 }

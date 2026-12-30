@@ -30,7 +30,7 @@ Flow {
                 Rectangle {
                     visible: !tile.plain
                     anchors { right: parent.right; top: parent.top; topMargin: 5; rightMargin: 8 } width: Math.round(parent.width * 0.44); height: Math.round(parent.height * 0.68); radius: 7; color: Qt.alpha(tile.back, 0.92)
-                    BarText { x: 8; y: 7; text: "Aa"; font.pixelSize: Math.round(parent.height * 0.34); font.weight: Font.Bold; color: tile.ink }
+                    BarText { x: 8; y: 7; text: "Aa"; font.pixelSize: Math.round(parent.height * 0.34); font.hintingPreference: Font.PreferDefaultHinting; font.weight: Font.Bold; color: tile.ink }
                     Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 } height: 5; radius: 2.5; color: Qt.alpha(tile.ink, 0.22); Rectangle { width: parent.width * 0.62; height: 5; radius: 2.5; color: tile.modelData.accent } }
                 }
                 Rectangle { anchors.fill: parent; color: "white"; opacity: hov.hovered && !tile.on ? 0.08 : 0 }
@@ -38,7 +38,7 @@ Flow {
             Rectangle {
                 y: desk.height + 5; anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, name.implicitWidth + 20); height: 24; radius: BarStyle.radiusSmall; color: tile.on ? BarStyle.accent : "transparent"
-                BarText { id: name; anchors.centerIn: parent; width: Math.min(implicitWidth, tile.width - 12); elide: Text.ElideRight; text: tile.modelData.name; font.pixelSize: BarStyle.px(12); color: tile.on ? BarStyle.inkOnAccent : BarStyle.subtext; font.weight: tile.on ? Font.Bold : Font.Medium }
+                BarText { id: name; anchors.centerIn: parent; width: Math.min(implicitWidth, tile.width - 4); elide: Text.ElideRight; text: tile.modelData.name; font.pixelSize: BarStyle.px(12); color: tile.on ? BarStyle.inkOnAccent : BarStyle.subtext; font.weight: tile.on ? Font.Bold : Font.Medium }
             }
             HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: tap; onTapped: Themes.pick(tile.modelData.id) }

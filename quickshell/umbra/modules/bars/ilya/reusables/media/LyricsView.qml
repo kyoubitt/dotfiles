@@ -191,7 +191,7 @@ Item {
         Behavior on y {
             enabled: root.animate
             NumberAnimation {
-                duration: 650
+                duration: 240
                 easing.type: Easing.OutCubic
                 onRunningChanged: {
                     if (!running && !root.userScrolling) {
@@ -278,7 +278,7 @@ Item {
                         // sizes step by whole pixels instead of scaling the text, so every line stays sharp
                         font.pixelSize: index === Lyrics.currentIndex ? root.baseActiveFont : Math.round(root.baseActiveFont * (Math.abs(index - Lyrics.currentIndex) === 1 ? 0.88 : 0.80))
                         font.hintingPreference: Font.PreferDefaultHinting
-                        Behavior on font.pixelSize { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+                        Behavior on font.pixelSize { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         color: (index === Lyrics.currentIndex && (!modelData.words || modelData.words.length === 0)) ? root.activeLineColor : root.inactiveLineColor
                         opacity: {
                             if (!lineDelegate.isWithinRange) return 0.0;
@@ -300,14 +300,14 @@ Item {
 
                         Behavior on color {
                             ColorAnimation {
-                                duration: 650
+                                duration: 240
                                 easing.type: Easing.OutCubic
                             }
                         }
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: 650
+                                duration: 240
                                 easing.type: Easing.OutCubic
                             }
                         }

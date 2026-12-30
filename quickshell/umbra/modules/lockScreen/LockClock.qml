@@ -13,6 +13,6 @@ Item {
 
     ClockFace { id: face; size: 150 * root.k; time: root.parts[0].split(":").slice(0, 2).join(":"); first: ScreenColors.text; second: ScreenColors.mid }
     LockText { id: half; visible: text !== ""; x: face.width + 16 * root.k; y: face.height - baselineOffset; text: root.parts[1] ?? ""; color: ScreenColors.mid; font.pixelSize: Math.round(32 * root.k) }
-    LockText { x: (face.width - width) / 2; y: 212 * root.k - baselineOffset; opacity: 1 - Math.min(1, root.hello * 2); text: Qt.locale().toString(DateTime.clock.date, "dddd, d MMMM"); font.pixelSize: Math.round(25 * root.k) }
-    LockText { x: (face.width - width) / 2; y: 212 * root.k - baselineOffset + 6 * (1 - root.hello); visible: opacity > 0; opacity: Math.max(0, root.hello * 2 - 1); text: root.greeting; font.pixelSize: Math.round(25 * root.k) }
+    LockText { x: Math.round((face.width - width) / 2); y: Math.round(212 * root.k - baselineOffset); opacity: 1 - Math.min(1, root.hello * 2); text: Qt.locale().toString(DateTime.clock.date, "dddd, d MMMM"); font.pixelSize: Math.round(25 * root.k) }
+    LockText { x: Math.round((face.width - width) / 2); y: Math.round(212 * root.k - baselineOffset + 6 * (1 - root.hello)); visible: opacity > 0; opacity: Math.max(0, root.hello * 2 - 1); text: root.greeting; font.pixelSize: Math.round(25 * root.k) }
 }
