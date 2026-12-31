@@ -340,6 +340,9 @@ Singleton {
                     property string pillEdge: "top"        // where they were left
                     property real pillAt: 0.27
                     property bool countdown: true
+                    property string recordMode: "screen"   // what the capture panel records: screen, window, area
+                    property bool replay: false            // keeps the last moments of the screen in memory (Alt+F10 saves them)
+                    property int replayLength: 120         // seconds
                     property string videoFolder: ""        // empty: where OBS saves, or Videos/Recordings
                 }
                 property JsonObject today: JsonObject {

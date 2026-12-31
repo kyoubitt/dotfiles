@@ -26,6 +26,7 @@ Scope {
     BarPopupHost {}
     TrayBase {}
     Sidebars {}
+    CapturePanel {}
     Osd {}
     AppSwitcher {}
     ScreenshotTool {}

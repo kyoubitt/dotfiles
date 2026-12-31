@@ -62,6 +62,8 @@ If a package fails, only the feature that needs it is missing, and the installer
 | `Mod+E`, `Mod+B` | files, browser |
 | `Mod+V` | clipboard history |
 | `Print` | screenshot or recording |
+| `Alt+Z` | capture panel: record, Instant Replay, clips |
+| `Alt+F10` | save the last moments |
 | `Mod+D`, `Mod+N` | left and right panel |
 | `Mod+Shift+Q`, `Mod+Shift+E` | lock, power menu |
 | `Mod+Shift+Escape` | the most important keys on one page |

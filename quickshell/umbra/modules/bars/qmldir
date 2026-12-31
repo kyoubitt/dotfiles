@@ -119,3 +119,8 @@ WidgetsTab 1.0 WidgetsTab.qml
 ShortcutsGrid 1.0 ShortcutsGrid.qml
 SoundApps 1.0 SoundApps.qml
 SoundOutputs 1.0 SoundOutputs.qml
+WideToggle 1.0 WideToggle.qml
+RoundToggle 1.0 RoundToggle.qml
+CapturePanel 1.0 CapturePanel.qml
+ClipStrip 1.0 ClipStrip.qml
+ClipsPlug 1.0 ClipsPlug.qml

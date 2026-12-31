@@ -138,6 +138,8 @@ QtObject {
                 { t: "toggle", icon: "mic", label: "Record the microphone", path: "bars.shots.mic", def: false },
                 { t: "slider", icon: "mic", label: "Loudness of the microphone", path: "bars.shots.micLevel", def: 1 } ].concat(pages.mics.length > 1 ? [
                 { t: "choice", icon: "settings_voice", label: "Which microphone", wrap: true, path: "bars.shots.micName", def: "", opts: [{ v: "", l: "The one in use" }].concat(pages.mics) }] : [], [
+                { t: "toggle", icon: "replay", label: "Instant Replay", hint: "Keeps the last moments of the screen in memory. Alt+F10 saves them", path: "bars.shots.replay", def: false },
+                { t: "choice", icon: "history", label: "How far back", path: "bars.shots.replayLength", def: 120, opts: [{ v: 30, l: "30 s" }, { v: 60, l: "1 min" }, { v: 120, l: "2 min" }, { v: 300, l: "5 min" }] },
                 { t: "toggle", icon: "arrow_selector_tool", label: "Show the pointer", path: "bars.shots.pointer", def: true },
                 { t: "toggle", icon: "timer_3_alt_1", label: "Count down before it starts", path: "bars.shots.countdown", def: true },
                 { t: "choice", icon: "high_quality", label: "Quality", hint: "Better means a larger file", path: "bars.shots.quality", def: "good", opts: [{ v: "small", l: "Small" }, { v: "good", l: "Good" }, { v: "very", l: "Very good" }, { v: "best", l: "Best" }] },

@@ -11,6 +11,10 @@ import qs.services
 Singleton {
     // "", "left" or "right": which side panel is open.
     property string sidebar: ""
+    // the capture panel (Alt+Z), on the left like the quick panel; never open together with the others
+    property bool capture: false
+    onCaptureChanged: { tipOwner = ""; if (capture) { sidebar = ""; GlobalStates.barPopup = null } }
+    onCloseOverlays: capture = false
     // While a tab is open its glass is drawn by the popup's window, in one piece, and the bar's icons sit above it: two
     // blurred windows side by side show a line where they meet. `taken` is the window saying it is on screen.
     property bool popupTaken: false
@@ -46,9 +50,9 @@ Singleton {
     property string tipOwner: ""
     // A click that opens a panel or popup takes the pointer away from the bar without a "leave",
     // so a label can stay claimed by the last item clicked. Any such change drops the label.
-    onSidebarChanged: tipOwner = ""
+    onSidebarChanged: { tipOwner = ""; if (sidebar !== "") capture = false }
     readonly property var openPopup: GlobalStates.barPopup
-    onOpenPopupChanged: { tipOwner = ""; if (openPopup) sidebar = "" }
+    onOpenPopupChanged: { tipOwner = ""; if (openPopup) { sidebar = ""; capture = false } }
     // Opened by a click or a command: stays until dismissed. Opened by the screen edge: leaves with the pointer.
     property bool pinned: true
     // How far the open side panel has grown (0 to 1); sections arrive in turn as it passes their share.
@@ -110,6 +114,7 @@ Singleton {
     signal settingsRow(id: string)          // "p1g0r2": a row of Settings, as the search names it
     function closeAll(): void {
         sidebar = ""
+        capture = false
         GlobalStates.barPopup = null
     }
 }
