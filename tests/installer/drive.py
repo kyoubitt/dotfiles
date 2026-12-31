@@ -82,11 +82,12 @@ def update():
 
 def without():
     """no Orbit, no Eclipse, and an update leaves it that way"""
-    i = Install(answers="orbit=no\nskip=eclipse rust cava\n"); i.until("done"); i.ended(); cfg = HOME + "/.config/umbra-shell/config.json"
+    i = Install(answers="orbit=no\nskip=eclipse rust cava\n", look="glass=clear\nfish=no\nlogin=no\n"); i.until("done"); i.ended(); cfg = HOME + "/.config/umbra-shell/config.json"
     is_("Orbit is off", json.load(open(cfg))["music"]["on"] is False and not os.path.exists(HOME + "/.local/share/applications/orbit.desktop"))
     is_("Eclipse is no step", "file_manager" not in [e["id"] for e in i.all("steps")[0]["list"]]); built = lambda: os.path.exists(HOME + "/.local/bin/eclipse") or any("cargo" in l or re.search(r"\brust\b", l) for l in calls())
     is_("Eclipse is not built", not built()); i = Install(answers="update=yes\n", look=None); i.until("done"); i.ended(); is_("nor by an update", not built())
     fake("nopass"); subprocess.run(["bash", REPO + "/install.sh", "--update"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL); is_("nor by one in a terminal", not built() and not any("-S " in l and "cava" in l for l in calls()))
+    is_("no login screen, also not later", not any("sddm" in l and "pacman" not in l and "yay" not in l for l in calls()))
     is_("Orbit stays off", json.load(open(cfg))["music"]["on"] is False); subprocess.run(["bash", REPO + "/install.sh", "--yes"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL); is_("--yes is everything", built())
 
 def offline():

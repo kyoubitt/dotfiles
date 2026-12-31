@@ -7,12 +7,11 @@ rm -rf "$ui"; mkdir -p "$ui/docs" && cp -r "$repo/installer/ui/." "$ui/" && cp -
   cp "$repo"/docs/{today,launcher,left,overview,lock,files,music,settings,power}.jpg "$repo/quickshell/umbra/assets/icons/orbit.svg" "$ui/docs/" && cp "$repo/apps/eclipse/assets/eclipse.svg" "$ui/docs/" ||
   { echo "The installer's files could not be copied to $ui"; exit 1; }
 export UMBRA_REPO="$repo" UMBRA_READY="$ui/ready" UMBRA_KIOSK="" QT_WAYLAND_DISABLE_WINDOWDECORATION=0
-log="$ui/window.log" run=(quickshell -p "$ui")
+log="$ui/window.log" run=(setsid quickshell -p "$ui") # on its own, so closing the terminal does not close it
 if [[ "${1:-}" == kiosk ]]; then
   export UMBRA_KIOSK=1 WLR_RENDERER_ALLOW_SOFTWARE=1 # a virtual machine may have no graphics card
-  run=(cage -s -- "${run[@]}")
+  run=(cage -s -- quickshell -p "$ui") # cage needs this console
 fi
-# on its own when there is a desktop, so closing the terminal doesn't close it. cage needs this console.
 "${run[@]}" > "$log" 2>&1 < /dev/null & window=$!
 for ((i = 0; i < 200; i++)); do
   [[ ! -e "$UMBRA_READY" ]] || break

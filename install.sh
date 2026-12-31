@@ -25,7 +25,7 @@ FAKE_QUICKSHELL="noctalia-qs"
 
 UPDATE=false ASSUME_YES=false
 WANT_FISH=false WANT_SDDM=false WANT_THEMES=false ALL_THEMES=false
-SKIP=()             # turned off in the app: optional packages, and eclipse
+SKIP=()             # turned off in the app: optional packages, eclipse and login
 WITHOUT="$HOME/.local/state/umbra/without" # remembered here, so an update does not bring them back
 NOTES=()            # warnings, listed again at the end
 SPINNER="" SUDO_LOOP=""
@@ -459,7 +459,7 @@ EOF
   step "Apps, fonts and extras" optional_packages
   step "Configs" link_configs
   step "Settings" settings
-  step "Login screen" login_screen
+  [[ " ${SKIP[*]} " == *" login "* ]] || step "Login screen" login_screen
   step "Colours from the wallpaper" colours
   [[ " ${SKIP[*]} " == *" eclipse "* ]] || step "File manager" file_manager
   step "Window pictures" window_pictures

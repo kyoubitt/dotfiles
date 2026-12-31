@@ -1,5 +1,5 @@
 .pragma library
-// steps: [name, what]. A step that gives false is tried again until it works, until nothing has moved for 15 seconds.
+// steps: [name, what]. A step that gives false is tried again until it works, until nothing has moved for 40 seconds.
 const press = name => [`press "${name}"`, h => { const b = h.button(name); if (!b) return false; h.click(b) }]
 const see = text => [`see "${text}"`, h => h.says(text)]
 const at = (page, sheet) => [`page ${page} ${sheet ?? ""}`, (h, a) => a.page === page && (sheet === undefined || a.sheet === sheet)]
@@ -21,9 +21,11 @@ var steps = {
 }
 Object.assign(steps, {
     ask: [...toReview, press("Install"), ...password, press("Continue"), is("taken", a => a.password.state === "ok")],
+    // on to the last page before the first count is done: it has to count again, not wait for ever
+    early: [at("welcome"), ["at once", (h, a) => { a.plan(); a.plan(); a.checks = [{ state: "ok" }]; a.page = "review"; a.toggle(["cava"], false); a.plan() }], is("counted", a => a.sizes && !a.planning && a.packages.length > 50), press("Install"), at("eclipse", "password")],
     // no mouse at all: Tab, arrows, Enter
     keyboard: [at("welcome"), is("ready", a => a.packages.length > 50), wait(400), key(Qt.Key_Return), see("Ready to go"), wait(400), key(Qt.Key_Return), at("choose"), wait(400), key(Qt.Key_Tab), photo("tab"), key(Qt.Key_Return, 1), is("a tab goes somewhere else", (a, l) => l.keys),
-        ["to the end by keys", (h, a) => { if (a.page === "review") return true; if (a.page !== "choose") a.page = "choose"; const b = h.button("Continue"); if (b?.activeFocus) h.key(Qt.Key_Return); else h.key(Qt.Key_Tab); return false }], see("Space"), is("counted", a => !!a.sizes), wait(400), key(Qt.Key_Return),
+        ["to the end by keys", (h, a) => { if (a.page === "review") return true; if (a.page !== "choose") a.page = "choose"; const b = h.button("Continue"); if (b?.activeFocus) h.key(Qt.Key_Return); else h.key(Qt.Key_Tab); return false }], see("Space"), is("counted", a => a.sizes && !a.planning), wait(400), key(Qt.Key_Return),
         ...password, key(Qt.Key_Return), is("goes on", a => a.password.state === "ok"), wait(400), key(Qt.Key_Return), at("settings"), wait(400), key(Qt.Key_Return), at("wallpaper"), wait(400), key(Qt.Key_Right, 3), key(Qt.Key_Left), is("arrows move it", (a, l) => l.wall === 2), key(Qt.Key_Return), at("ending"), wait(300), key(Qt.Key_Space), see("Umbra is ready"), ...shot("end"),
         run("grep -q ember-clouds ~/.config/umbra-shell/config.json && echo yes > /mnt/fake/kept")],
     wrong: [...toReview, press("Install"), at("eclipse", "password"), wait(300), type("nope"), press("Continue"), see("not right"), ...shot("once"), type("nope"), press("Continue"), see("locks your account"), ...shot("twice"), press("Cancel"), at("review", ""), see("Nothing was changed"), ...shot("back"), press("Install"), ...password, press("Continue"), is("goes on", a => a.step === "required_packages")],

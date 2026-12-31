@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Checks everything that can be checked without a desktop: ./tests/check.sh
+# Checks everything that can be checked without a desktop: ./tests/check.sh [--all]
 # The same runs on GitHub for every push (.github/workflows/check.yml).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+all="${1:-}" # --all: also every walk through the installer's window, some minutes longer
 bad=0
 fail() { printf '  ✗ %s\n' "$*"; bad=1; }
 step() { printf '%s\n' "$*"; }
@@ -14,7 +15,7 @@ while IFS= read -r -d '' f; do
     *bash*) bash -n "$f" || fail "$f" ;;
     '#!/bin/sh'* | *'env sh') sh -n "$f" || fail "$f" ;;
   esac
-done < <(files \( -name '*.sh' -o -path './local-bin/*' -o -path './scripts/*' -o -name umbra-audio \))
+done < <(files \( -name '*.sh' -o -path './local-bin/*' -o -path './scripts/*' -o -name umbra-audio -o -path './installer/open' -o -path './installer/run' -o -path './installer/askpass' -o -path './tests/installer/stub' \))
 
 step "Python"
 while IFS= read -r -d '' f; do
@@ -49,6 +50,24 @@ out="$(awk '/^#/ || !NF {next} /^\[/ {part = $0; seen[part]++; next}
 
 step "Wallpaper picker"
 python3 tests/wallpapers.py > /dev/null || { python3 tests/wallpapers.py; fail tests/wallpapers.py; }
+
+step "Installer"
+# each preview has its pictures, and a wallpaper that is really there
+while read -r _ _ file; do
+  name="$(basename "${file%.*}")"
+  [[ -f "installer/previews/$name.jpg" && -f "installer/previews/$name-soft.jpg" ]] || fail "installer/previews has no pictures of $name"
+  [[ ! -d wallpapers || -f "wallpapers/$file" ]] || fail "installer/previews/list names $file, which is missing"
+done < <(grep -E '^#[0-9A-Fa-f]{6} ' installer/previews/list)
+[[ ! -d wallpapers ]] || [[ "$(git ls-files -z wallpapers | xargs -0 stat -c %s | awk '{s += $1} END {printf "%d", s}')" == "$(sed -n 's/^# bytes //p' installer/previews/list)" ]] || fail "The wallpapers have changed: run installer/previews/make.sh"
+# the rest runs in a closed box (tests/installer/box.sh), where nothing can reach this computer
+if command -v bwrap > /dev/null && command -v script > /dev/null && bwrap --ro-bind / / --unshare-all true 2> /dev/null; then
+  names=(terminal.sh scenarios.sh start.sh window.sh) out="$(mktemp -d)"
+  for name in "${names[@]}"; do
+    walks=(); [[ $name != window.sh || "$all" == --all ]] || walks=(ask still)
+    tests/installer/$name "${walks[@]}" > "$out/$name" 2>&1 || { cat "$out/$name"; fail "tests/installer/$name"; } # one after the other
+  done
+  rm -rf "$out"
+else step "  · bubblewrap can't run here, so installing wasn't tried out"; fi
 
 step "README"
 while read -r f; do [[ -e "$f" ]] || fail "README.md points to $f, which is missing"; done < <(grep -oE '\]\([^)#:]+\)|src="[^":]+"' README.md | sed -E 's/^\]\(|\)$|^src="|"$//g')

@@ -24,7 +24,7 @@ Singleton {
     property var sizes: null
     property var checks: []
     readonly property bool checking: checker.running
-    readonly property bool planning: planner.running
+    readonly property bool planning: planner.running || planner.anew
     readonly property bool fine: !checking && checks.length > 0 && !checks.some(c => c.state === "bad")
     property string note: ""                // why you are back on a page
 
@@ -104,7 +104,7 @@ Singleton {
     // a beat later: Quickshell clears everything away at once, also the click that asked for it, and Qt ends in a crash then
     function quit(): void { Qt.callLater(Qt.quit) }
     function check(): void { checks = []; checker.running = true }
-    function plan(): void { answers.put(answered()); sizes = null; planner.running = true }
+    function plan(): void { answers.put(answered()); sizes = null; if (planner.running) planner.anew = true; else planner.running = true }
     function answered(): string {
         const unlock = checks.some(c => c.state === "unlock") ? "unlock=yes\n" : ""
         return (update ? "update=yes\n" : `themes=${themes}\norbit=${orbit ? "yes" : "no"}\nskip=${skipped.join(" ")}\n`) + unlock
@@ -151,6 +151,8 @@ Singleton {
     Lines { id: checker; command: ["bash", root.repo + "/install.sh", "--check"]; onLine: t => { const e = JSON.parse(t); if (e.t === "check") root.checks = root.checks.concat([e]) } }
     Lines {
         id: planner; property var found: []; property var moved: []
+        property bool anew: false           // asked for again before it was done: what it is counting is out of date
+        onExited: if (anew) { anew = false; root.sizes = null; Qt.callLater(() => { planner.running = true }) }
         command: ["bash", root.repo + "/install.sh", "--plan", root.dir + "/answers"]
         onRunningChanged: if (running) { found = []; moved = [] }
         onLine: t => {

@@ -4,16 +4,17 @@
 DIR=""        # the folder of this install: answers, look, events, stop, again
 STEP="" PART_FROM=0 PART_MUCH=1 PART_LAST="" PART_TOP=0
 
+# into REPLY, without starting anything: this runs for every line
 quote() {
   local s="${1//\\/\\\\}"
   s="${s//\"/\\\"}" s="${s//$'\n'/\\n}" s="${s//$'\t'/ }"
-  printf '"%s"' "${s//[[:cntrl:]]/}"
+  REPLY="\"${s//[[:cntrl:]]/}\""
 }
 # emit <kind> <key> <text>...: a key that ends in = holds a number, true, false or ready JSON
 emit() {
-  local out="{\"t\":\"$1\""; shift
+  local REPLY out="{\"t\":\"$1\""; shift
   while [[ $# -gt 1 ]]; do
-    if [[ "$1" == *= ]]; then out+=",\"${1%=}\":$2"; else out+=",\"$1\":$(quote "$2")"; fi
+    if [[ "$1" == *= ]]; then out+=",\"${1%=}\":$2"; else quote "$2"; out+=",\"$1\":$REPLY"; fi
     shift 2
   done
   printf '%s}\n' "$out" >&8
@@ -92,7 +93,8 @@ engine_plan() {
   [[ ! -f "$CONFIG/umbra-shell/config.json" || "$(readlink "$CONFIG/quickshell")" != "$REPO/quickshell" ]] || here=true
   emit about version "$VERSION" shell "$shell" login "$login" motion= $motion installed= $here session= "$(yes_no test -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}")" backups= "$(backups | wc -l)" user "$(id -un)"
 
-  mapfile -t names < <(missing_of $(listed required) $(listed optional))
+  local -A gone=(); local required missing
+  while read -r name; do gone["$name"]=1; done < <(missing_of $(listed required) $(listed optional))
   while read -r name rest; do
     case "$name" in
       "[required]" | "[optional]") part="$name" group="" ;;
@@ -100,11 +102,15 @@ engine_plan() {
       "##") group="$rest" ;;
       "" | "#"*) ;;
       *)
-        emit package name "$name" for "$rest" group "$group" required= "$(yes_no test "$part" = "[required]")" missing= "$(yes_no grep -qxF -- "$name" <(printf '%s\n' "${names[@]}"))" ;;
+        required=false missing=false
+        [[ "$part" != "[required]" ]] || required=true
+        [[ -z "${gone[$name]:-}" ]] || missing=true
+        emit package name "$name" for "$rest" group "$group" required= $required missing= $missing ;;
     esac
   done < "$REPO/packages.txt"
 
-  if ! $UPDATE; then mapfile -t names < <(missing_of $(listed required) $(listed optional | wanted)); fi
+  ! $UPDATE || read_without
+  mapfile -t names < <(missing_of $(listed required) $(listed optional | wanted))
   mapfile -t list < <(printf '%s\n' "${names[@]}" | grep -Fxf <(pacman -Slq))
   mapfile -t aur < <(printf '%s\n' "${names[@]}" | grep . | grep -vFxf <(pacman -Slq))
   sizes="0 0 0"
@@ -307,13 +313,13 @@ engine_answers() {
   read_answers "$1"; [[ ! -f "$DIR/look" ]] || read_answers "$DIR/look"
   rm -f "$DIR/stop" "$DIR/cancelled" "$DIR/again"
   # an update must not bring back what you turned off
-  if $UPDATE; then read_without; else mkdir -p "${WITHOUT%/*}"; echo "${SKIP[*]}" > "$WITHOUT"; fi
+  if $UPDATE; then read_without; [[ " ${SKIP[*]} " != *" login "* ]] || LOGIN=false; else mkdir -p "${WITHOUT%/*}"; echo "${SKIP[*]}" > "$WITHOUT"; fi
   window_mode
   shopt -s lastpipe # so follow_pacman can remember how far it is
   for row in "${STEPS[@]}"; do
     IFS='|' read -r id title weight need phase <<< "$row"
     wanted_step "$id" || continue
-    list+="${list:+,}{\"id\":\"$id\",\"title\":$(quote "$title"),\"weight\":$weight,\"optional\":$([[ $need == optional ]] && echo true || echo false),\"phase\":\"$phase\"}"
+    list+="${list:+,}{\"id\":\"$id\",\"title\":\"$title\",\"weight\":$weight,\"optional\":$([[ $need == optional ]] && echo true || echo false),\"phase\":\"$phase\"}"
   done
   emit steps list= "[$list]" log "$LOG" backup "$BACKUP" update= $UPDATE
 
@@ -330,6 +336,7 @@ engine_answers() {
       [[ -f "$DIR/look" ]] || emit waiting
       while [[ ! -f "$DIR/look" ]]; do halt_if_asked; sleep 0.3; done
       read_answers "$DIR/look"
+      $LOGIN || echo "${SKIP[*]} login" > "$WITHOUT"
       emit chosen
     fi
     case "$id" in

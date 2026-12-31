@@ -14,9 +14,18 @@ one() { # one <name> <what to pretend> <options>
   { echo "exit $?"; cat "$work/$1.out"; echo "--- asked for"; cat "$box/fake/calls"; echo "--- in home"; (cd "$box/home" && find . \( -type l -printf '%p -> %l\n' \) -o \( -type f -printf '%p\n' \) | sort); } |
     sed -E "s/[0-9]{8}_[0-9]{6}/DATE/g; s/$(id -un)/USER/g; s/$(id -gn)/USER/g; s/tmp\.[A-Za-z0-9]{10}/TMP/g; s/installer 5[.0-9]*/installer VERSION/; /\.before-umbra/d" > "$work/$1.txt"
 }
-one plain "" & one update "" --update & one yes "echo gdm.service > login" --yes & one themes "echo /usr/bin/fish > shell" --themes &
-one offline ": > offline" --yes & one broken "echo niri > broken" --yes & one optional "echo cava > broken" --yes & one help "" --help & one full "echo 1500 > free" --yes &
-one typed "echo gdm.service > login" "" $'n\ny\nn' &
+renice -n 19 $$ > /dev/null
+room() { while [[ $(jobs -rp | wc -l) -ge 2 ]]; do wait -n; done; } # two at a time
+room; one plain "" &
+room; one update "" --update &
+room; one yes "echo gdm.service > login" --yes &
+room; one themes "echo /usr/bin/fish > shell" --themes &
+room; one offline ": > offline" --yes &
+room; one broken "echo niri > broken" --yes &
+room; one optional "echo cava > broken" --yes &
+room; one help "" --help &
+room; one full "echo 1500 > free" --yes &
+room; one typed "echo gdm.service > login" "" $'n\ny\nn' &
 wait
 bad=0
 for f in "$work"/*.txt; do

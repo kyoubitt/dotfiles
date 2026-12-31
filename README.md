@@ -22,12 +22,22 @@ It runs on [niri](https://github.com/YaLTeR/niri), a window manager that lines w
 You need Arch Linux or a distro based on it, an internet connection, `sudo` and about 6 GB of free space.
 
 ```bash
-git clone https://github.com/kyoubitt/dotfiles.git ~/.dotfiles-umbra
-cd ~/.dotfiles-umbra
-./install.sh
+curl -fsSLO https://raw.githubusercontent.com/kyoubitt/dotfiles/main/setup.sh
+bash setup.sh
 ```
 
-It asks a few questions at the start and then works by itself, usually for 15 to 30 minutes. When it's done, restart and pick **niri** on the login screen.
+This opens the installer:
+
+![The installer: choosing apps, installing, picking a wallpaper and the end](docs/installer.jpg)
+
+1. It checks your computer, and says how to fix what is in the way.
+2. You choose what comes along: Orbit, Eclipse, the extra apps and the app themes.
+3. You see what gets installed, which of your configs are moved and how much space it takes. Nothing has been installed yet, except what the window itself needs.
+4. While it installs, you pick the glass, the shell, the login screen and a wallpaper.
+
+Installing usually takes 15 to 30 minutes. When it's done, restart and pick **niri** on the login screen. You can stop on the way: start it again and it carries on where it was.
+
+On a desktop it is a normal window. On a text console it fills the screen, for which it gets [cage](https://github.com/cage-kiosk/cage). If the window can't open, it says why and goes on in the terminal. Before the window opens, it downloads at most about 170 MB, mostly Quickshell and Qt, which Umbra needs anyway.
 
 **What it changes on your computer**
 
@@ -36,12 +46,18 @@ It asks a few questions at the start and then works by itself, usually for 15 to
 - It installs an SDDM login screen, and asks before it replaces another login manager.
 - It leaves your boot menu and boot screen alone. Those are [a separate step](#boot-screen).
 
-If a package fails, only the feature that needs it is missing, and the installer names it at the end. You can run it again at any time:
+If an extra package fails, only the feature that needs it is missing, and the installer names it at the end.
+
+**In the terminal**
+
+`~/.dotfiles-umbra/setup.sh` opens the installer again, to update or repair. The same works without a window:
 
 ```bash
+./install.sh            # install, with a few questions at the start
 ./install.sh --update   # repair or update, without questions
 ./install.sh --yes      # install everything and take every default
 ./install.sh --themes   # also the extra GTK themes: Colloid Grey, Rose Pine, Osaka
+./install.sh --restore  # put your old configs back, --list only shows them
 ```
 
 ## First steps
@@ -74,7 +90,7 @@ If a package fails, only the feature that needs it is missing, and the installer
 
 ## Features
 
-- **Colours from the wallpaper** for the desktop, terminal, GTK and Qt apps, LibreWolf, Firefox and Zen (browsers show new colours the next time they start). The glass comes clear, frosted or dark. More than 300 wallpapers are included.
+- **Colours from the wallpaper** for the desktop, terminal, GTK and Qt apps, LibreWolf, Firefox and Zen (browsers show new colours the next time they start). The glass comes clear, frosted or dark. 242 wallpapers are included.
 - **Wallpaper picker** with search, colour filters, ten animated transitions, video wallpapers, and new pictures from Wallhaven and Bing.
 - **Bar and dock** with panels for weather by the hour, Wi-Fi, Bluetooth, volume, battery, clipboard and music.
 - **Music** with lyrics that follow the song and a ten-band equaliser for all sound.
@@ -129,12 +145,11 @@ Still stuck? [Open an issue](https://github.com/kyoubitt/dotfiles/issues) and ad
 
 ## Going back
 
-There is no uninstaller. To get your old setup back:
-
 1. If you installed the boot screen, run `umbra-boot undo` first.
-2. Delete the links that point into `~/.dotfiles-umbra`. This lists them: `find ~/.config ~/.local ~/Pictures -lname "*dotfiles-umbra*"`
-3. Move your old files back from `~/.config_backup_<date>`.
-4. If you switched to SDDM, turn your old login manager back on, for example `sudo systemctl enable --force gdm`.
+2. Open the installer and choose **Restore my old configs**, or run `./install.sh --restore`. It shows what it puts back before it does anything: your configs, and your old shell and login screen if you want.
+3. Log out and in again.
+
+Anything newer that is in the way goes to a new backup. The installed packages stay, and so do links to things you had no config for. This lists those: `find ~/.config ~/.local ~/Pictures -lname "*dotfiles-umbra*"`
 
 ## For tinkerers
 
@@ -148,6 +163,7 @@ There is no uninstaller. To get your old setup back:
 | `wallust/`, `matugen/`, `scripts/theme-sync.sh` | colours from the wallpaper, for every app |
 | `browser/` | the look of LibreWolf, Firefox and Zen. A browser profile with its own look is left alone |
 | `sddm/umbra-login/`, `plymouth/` | login and boot screen |
+| `setup.sh`, `installer/` | the installer's window. The work is done by `install.sh`, see its [README](installer/README.md) |
 | `tests/check.sh` | checks scripts, QML, JSON and the niri config. GitHub runs it on every push |
 
 ## Credits and licences
@@ -159,6 +175,7 @@ Umbra is MIT ([LICENSE](LICENSE)), except for the parts that came from other peo
 | `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
 | `quickshell/umbra/modules/lockScreen/serp/` (ported and changed), `modules/bars/FingerReader.qml`, `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag`, the sounds in `modules/bars/ilya/assets/sounds/` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | [AGPL-3.0](quickshell/umbra/modules/lockScreen/serp/LICENSE) |
 | `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
+| `installer/ui/font/icons.ttf` | [Material Symbols](https://github.com/google/material-design-icons) by Google, cut down | [Apache-2.0](installer/ui/font/LICENCE.md) |
 | `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
 | `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording), the shapes of the password on the login screen (`sddm/umbra-login/LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
 | `apps/eclipse/`, the file manager | its authors are named in the licence; fonts and libraries in its [README](apps/eclipse/README.md) | [MIT](apps/eclipse/LICENSE) |

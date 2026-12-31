@@ -42,7 +42,7 @@ Item {
             hand.acting = true
             try { done = s[1](hand, App, Look) !== false; hand.acting = false } catch (e) { stop(); hand.end(1, "step " + s[0] + ": " + e); return }
             if (done) { hand.at++; hand.since = Date.now() }
-            else if (Date.now() - Math.max(hand.since, hand.moved) > 15000) { stop(); hand.photo("stuck"); hand.busy = false; Qt.callLater(() => {}); late.why = `stuck at ${s[0]} (page ${App.page}, sheet ${App.sheet}, step ${App.step}, keyboard on ${hand.win.activeFocusItem?.label ?? hand.win.activeFocusItem})`; late.start() }
+            else if (Date.now() - Math.max(hand.since, hand.moved) > 40000) { stop(); hand.photo("stuck"); hand.busy = false; Qt.callLater(() => {}); late.why = `stuck at ${s[0]} (page ${App.page}, sheet ${App.sheet}, step ${App.step}, planning ${App.planning}, sizes ${JSON.stringify(App.sizes)}, packages ${App.packages.length}, about ${JSON.stringify(App.about)}, keyboard on ${hand.win.activeFocusItem?.label ?? hand.win.activeFocusItem})`; late.start(); Quickshell.execDetached(["sh", "-c", "ps -eo pid,ppid,stat,wchan:22,etimes,args --forest > /mnt/fake/processes"]) }
         }
     }
     Timer { id: late; property string why; interval: 800; onTriggered: hand.end(1, why) }
