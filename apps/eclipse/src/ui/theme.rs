@@ -5,7 +5,7 @@ use std::sync::{OnceLock, RwLock};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct SerpantinumColorsRaw {
+pub struct ShellColorsRaw {
     pub base: Option<String>,
     pub mantle: Option<String>,
     pub crust: Option<String>,
@@ -24,7 +24,7 @@ pub struct SerpantinumColorsRaw {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SerpantinumTheme {
+pub struct ShellTheme {
     pub base: Color32,
     pub mantle: Color32,
     pub crust: Color32,
@@ -44,7 +44,7 @@ pub struct SerpantinumTheme {
     pub light: bool,
 }
 
-impl Default for SerpantinumTheme {
+impl Default for ShellTheme {
     fn default() -> Self {
         ThemeColors::default().to_theme()
     }
@@ -101,11 +101,11 @@ impl Default for ThemeColors {
 }
 
 impl ThemeColors {
-    pub fn to_theme(&self) -> SerpantinumTheme {
+    pub fn to_theme(&self) -> ShellTheme {
         let dark = Self::default();
         let col = |mine: &str, dark: &str| parse_hex(mine).or_else(|| parse_hex(dark)).unwrap_or(Color32::GRAY);
         let accent = col(&self.accent, &dark.accent);
-        SerpantinumTheme {
+        ShellTheme {
             base: col(&self.base, &dark.base),
             mantle: col(&self.mantle, &dark.mantle),
             crust: col(&self.crust, &dark.crust),
@@ -127,7 +127,7 @@ impl ThemeColors {
     }
 
     /// The palette of a finished theme, to start a custom one from.
-    pub fn from_theme(t: &SerpantinumTheme) -> Self {
+    pub fn from_theme(t: &ShellTheme) -> Self {
         Self {
             light: t.light,
             base: to_hex(t.base),
@@ -186,7 +186,7 @@ static USER_THEMES: RwLock<Vec<CustomTheme>> = RwLock::new(Vec::new());
 
 /// Where the user's themes are kept, a JSON file each: `~/.local/state/eclipse/themes`.
 pub fn user_themes_dir() -> Option<PathBuf> {
-    dirs::state_dir().or_else(dirs::data_local_dir).map(|dir| dir.join("eclipse").join("themes"))
+    crate::home::state_dir().or_else(crate::home::data_local_dir).map(|dir| dir.join("eclipse").join("themes"))
 }
 
 fn read_user_themes() -> Vec<CustomTheme> {
@@ -372,7 +372,7 @@ pub fn icon_colors(settings: &crate::settings::Settings) -> Vec<[u8; 3]> {
     if settings.theme != "system" {
         return Vec::new();
     }
-    let json = dirs::cache_dir().and_then(|c| fs::read_to_string(c.join("wallust/colors.json")).ok());
+    let json = crate::home::cache_dir().and_then(|c| fs::read_to_string(c.join("wallust/colors.json")).ok());
     json.map(|json| take_icon_colors(&json)).unwrap_or_default()
 }
 
@@ -382,7 +382,7 @@ fn take_icon_colors(json: &str) -> Vec<[u8; 3]> {
     colors.filter(|c| c.iter().max().unwrap() - c.iter().min().unwrap() >= 12).collect()
 }
 
-impl SerpantinumTheme {
+impl ShellTheme {
     /// The same palette with every surface one step down, for controls that sit straight on a
     /// popup instead of on a card.
     pub fn lowered(&self) -> Self {
@@ -438,7 +438,7 @@ impl SerpantinumTheme {
     }
 
     /// Takes the colors Serpantinum wrote, keeping this palette's for any that are missing.
-    fn take_colors(&mut self, raw: SerpantinumColorsRaw) {
+    fn take_colors(&mut self, raw: ShellColorsRaw) {
         if let Some(c) = raw.base.and_then(|s| parse_hex(&s)) { self.base = c; }
         if let Some(c) = raw.mantle.and_then(|s| parse_hex(&s)) { self.mantle = c; }
         if let Some(c) = raw.crust.and_then(|s| parse_hex(&s)) { self.crust = c; }
@@ -488,7 +488,7 @@ impl SerpantinumTheme {
         use super::material::lerp_color;
         let back = self.base.to_opaque();
         let toward = if self.light { Color32::BLACK } else { Color32::WHITE };
-        let json = dirs::cache_dir().filter(|_| wallpaper).and_then(|c| fs::read_to_string(c.join("wallust/colors.json")).ok());
+        let json = crate::home::cache_dir().filter(|_| wallpaper).and_then(|c| fs::read_to_string(c.join("wallust/colors.json")).ok());
         let json: serde_json::Value = json.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
         let bright = |c: Color32| lerp_color(c, toward, 0.2);
         let own = [self.surface2.to_opaque(), self.red, self.green, self.yellow, self.blue, self.mauve, lerp_color(self.blue, self.green, 0.5), self.subtext0];
@@ -530,23 +530,23 @@ impl SerpantinumTheme {
 
         // 1. Try to load colors from ~/.local/state/serpantinum/qs_colors.json
         let candidate_paths = [
-            dirs::home_dir().map(|h| h.join(".local/state/serpantinum/qs_colors.json")),
-            dirs::home_dir().map(|h| h.join(".config/serpantinum/qs_colors.json")),
+            crate::home::home_dir().map(|h| h.join(".local/state/serpantinum/qs_colors.json")),
+            crate::home::home_dir().map(|h| h.join(".config/serpantinum/qs_colors.json")),
         ];
 
-        let wallust = dirs::cache_dir().map(|c| c.join("wallust/colors.json"));
-        let mut serpantinum = wallust.and_then(|p| fs::read_to_string(p).ok()).is_some_and(|json| theme.take_wallust(&json));
-        for path in candidate_paths.into_iter().flatten().filter(|_| !serpantinum) {
+        let wallust = crate::home::cache_dir().map(|c| c.join("wallust/colors.json"));
+        let mut shell_colors = wallust.and_then(|p| fs::read_to_string(p).ok()).is_some_and(|json| theme.take_wallust(&json));
+        for path in candidate_paths.into_iter().flatten().filter(|_| !shell_colors) {
             if let Ok(content) = fs::read_to_string(&path)
-                && let Ok(raw) = serde_json::from_str::<SerpantinumColorsRaw>(&content) {
+                && let Ok(raw) = serde_json::from_str::<ShellColorsRaw>(&content) {
                     theme.take_colors(raw);
-                    serpantinum = true;
+                    shell_colors = true;
                     break;
                 }
         }
 
         // Without Serpantinum, the desktop's own light/dark preference and accent (GNOME, KDE, ...)
-        if !serpantinum {
+        if !shell_colors {
             let desktop = super::appearance::current();
             if desktop.light == Some(true)
                 && let Some(light) = preset("light") {
@@ -559,7 +559,7 @@ impl SerpantinumTheme {
         }
 
         // 2. Try to read borderRadius from ~/.config/serpantinum/settings.json
-        if let Some(home) = dirs::home_dir() {
+        if let Some(home) = crate::home::home_dir() {
             let settings_path = home.join(".config/serpantinum/settings.json");
             if let Ok(content) = fs::read_to_string(settings_path)
                 && let Ok(val) = serde_json::from_str::<serde_json::Value>(&content)
@@ -667,8 +667,8 @@ pub fn parse_hex(hex: &str) -> Option<Color32> {
 }
 
 /// Flat Material look: no strokes anywhere, state is shown by fills only.
-/// `popup` is the denser palette that menus and tooltips are drawn in (see `SerpantinumTheme::popup`).
-pub fn apply(ctx: &egui::Context, theme: &SerpantinumTheme, popup: &SerpantinumTheme) {
+/// `popup` is the denser palette that menus and tooltips are drawn in (see `ShellTheme::popup`).
+pub fn apply(ctx: &egui::Context, theme: &ShellTheme, popup: &ShellTheme) {
     super::material::set_radius_scale(theme.border_radius / BASE_RADIUS);
     let mut visuals = if theme.light { egui::Visuals::light() } else { egui::Visuals::dark() };
     visuals.window_corner_radius = egui::CornerRadius::same(super::material::radius_window());
@@ -732,7 +732,7 @@ mod tests {
         for preset in presets() {
             let id = preset.id;
             let settings = crate::settings::Settings { theme: id.to_owned(), ..Default::default() };
-            let t = SerpantinumTheme::from_settings(&settings);
+            let t = ShellTheme::from_settings(&settings);
             for bg in [t.base, t.mantle, t.surface0, t.surface1] {
                 assert!(contrast(t.text, bg) >= 5.5, "{id} text");
                 assert!(contrast(t.subtext1, bg) >= 3.5, "{id} subtext1");
@@ -744,9 +744,9 @@ mod tests {
     }
 
     #[test]
-    fn a_light_serpantinum_palette_keeps_its_dark_text() {
-        let raw: SerpantinumColorsRaw = serde_json::from_str(r##"{"base":"#f4eff4","mantle":"#ebe6eb","crust":"#e5e0e5","text":"#1c1b1f","subtext0":"#49454f","subtext1":"#79747e","surface0":"#e6e0e9","surface1":"#ddd8dd","surface2":"#d3ced3"}"##).unwrap();
-        let mut t = SerpantinumTheme::default();
+    fn a_light_shell_palette_keeps_its_dark_text() {
+        let raw: ShellColorsRaw = serde_json::from_str(r##"{"base":"#f4eff4","mantle":"#ebe6eb","crust":"#e5e0e5","text":"#1c1b1f","subtext0":"#49454f","subtext1":"#79747e","surface0":"#e6e0e9","surface1":"#ddd8dd","surface2":"#d3ced3"}"##).unwrap();
+        let mut t = ShellTheme::default();
         t.take_colors(raw);
         assert!(t.light);
         let text = t.text;
@@ -760,7 +760,7 @@ mod tests {
         let file: CustomTheme = serde_json::from_str(r##"{ "name": "Mine", "base": "#102030" }"##).unwrap();
         USER_THEMES.write().unwrap().push(CustomTheme { id: "test-mine".to_owned(), ..file });
         let settings = crate::settings::Settings { theme: "custom:test-mine".to_owned(), ..Default::default() };
-        let t = SerpantinumTheme::from_settings(&settings);
+        let t = ShellTheme::from_settings(&settings);
         assert_eq!(t.base, parse_hex("#102030").unwrap());
         // What the file leaves out keeps the Dark palette's
         assert_eq!(t.text, parse_hex(&ThemeColors::default().text).unwrap());

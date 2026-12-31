@@ -27,7 +27,7 @@ use crate::fs::trash;
 use crate::i18n::{tr, trf, trn};
 use crate::ui::icons;
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// Times this close count as equal.
 const TOLERANCE: Duration = Duration::from_secs(2);
@@ -64,7 +64,7 @@ impl Class {
         }
     }
 
-    fn color(self, theme: &SerpantinumTheme) -> egui::Color32 {
+    fn color(self, theme: &ShellTheme) -> egui::Color32 {
         match self {
             Class::OnlyLeft | Class::OnlyRight => theme.blue,
             Class::NewerLeft | Class::NewerRight => theme.green,
@@ -322,7 +322,7 @@ impl Default for Compare {
 
 fn expand(text: &str) -> PathBuf {
     let text = text.trim();
-    match (text.strip_prefix("~/"), dirs::home_dir()) {
+    match (text.strip_prefix("~/"), crate::home::home_dir()) {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(text),
     }
@@ -563,7 +563,7 @@ impl Plugin for Compare {
         }
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(view) = self.view.as_mut() else { return false };
         let (mut rescan, mut copy_right, mut copy_left, mut trash_left, mut trash_right, mut open) = (false, false, false, false, false, false);
 

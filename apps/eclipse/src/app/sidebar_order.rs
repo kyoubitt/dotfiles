@@ -54,7 +54,7 @@ pub(super) fn pick_up(ui: &egui::Ui, resp: &egui::Response, id: egui::Id, drag: 
 pub(super) type Lifted = std::ops::Range<usize>;
 
 /// Draws a row `way` from its slot. The one being dragged gets a card under it and is reported in `lifted`.
-pub(super) fn row(ui: &mut egui::Ui, theme: &SerpantinumTheme, way: egui::Vec2, held: bool, lifted: &mut Option<Lifted>, add: impl FnOnce(&mut egui::Ui) -> egui::Response) -> egui::Response {
+pub(super) fn row(ui: &mut egui::Ui, theme: &ShellTheme, way: egui::Vec2, held: bool, lifted: &mut Option<Lifted>, add: impl FnOnce(&mut egui::Ui) -> egui::Response) -> egui::Response {
     let end = |ui: &egui::Ui| ui.ctx().graphics(|g| g.get(ui.layer_id()).map_or(0, |list| list.next_idx().0));
     let first = end(ui);
     let resp = material::displaced(ui, way, egui::Pos2::ZERO, 1.0, 1.0, |ui| {
@@ -159,7 +159,7 @@ mod tests {
     fn app(name: &str) -> (EclipseApp, PathBuf) {
         let work = std::env::temp_dir().join(format!("eclipse_order_{name}_{}", std::process::id()));
         std::fs::create_dir_all(&work).unwrap();
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &egui::Context::default());
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &egui::Context::default());
         let place = |name: &str, group, id| Place { builtin: Some(id), ..Place::new(name, work.join(name), icons::FOLDER, group) };
         app.places = vec![
             place("Home", PlaceGroup::Main, SidebarPlace::Home),

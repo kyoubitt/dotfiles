@@ -12,7 +12,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use super::state::{App, Ask, Want};
 use super::view::{self, Ink};
 use crate::settings::Settings;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 struct Bench {
     dir: PathBuf,
@@ -98,7 +98,7 @@ impl Bench {
 
     fn screen(&mut self, w: u16, h: u16) -> String {
         let mut screen = Terminal::new(TestBackend::new(w, h)).unwrap();
-        let ink = Ink::new(&SerpantinumTheme::default());
+        let ink = Ink::new(&ShellTheme::default());
         screen.draw(|f| { view::draw(f, &mut self.app, &ink, Some((10.0, 20.0))); }).unwrap();
         let buffer = screen.backend().buffer();
         (0..h).map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n").collect()

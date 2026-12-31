@@ -107,10 +107,10 @@ impl Place {
         let mut places = Vec::new();
 
         // Where you are and were first, what you keep after the line
-        if let Some(home) = dirs::home_dir() {
+        if let Some(home) = crate::home::home_dir() {
             places.push(builtin(Place::new("Home", home, icons::HOME, Main), SidebarPlace::Home));
         }
-        if let Some(desktop) = dirs::desktop_dir().filter(|d| d.exists()) {
+        if let Some(desktop) = crate::home::desktop_dir().filter(|d| d.exists()) {
             places.push(builtin(Place::new("Desktop", desktop, icons::DESKTOP, Main), SidebarPlace::Desktop));
         }
         places.push(Place {
@@ -122,11 +122,11 @@ impl Place {
             ..builtin(Place::new("Favourites", PathBuf::from(BOOKMARKS_PATH), icons::HEART, Main), SidebarPlace::Bookmarks)
         });
         let user_dirs = [
-            ("Downloads", dirs::download_dir(), icons::DOWNLOAD, SidebarPlace::Downloads),
-            ("Documents", dirs::document_dir(), icons::DOCUMENTS, SidebarPlace::Documents),
-            ("Pictures", dirs::picture_dir(), icons::IMAGE, SidebarPlace::Pictures),
-            ("Videos", dirs::video_dir(), icons::VIDEO, SidebarPlace::Videos),
-            ("Music", dirs::audio_dir(), icons::AUDIO, SidebarPlace::Music),
+            ("Downloads", crate::home::download_dir(), icons::DOWNLOAD, SidebarPlace::Downloads),
+            ("Documents", crate::home::document_dir(), icons::DOCUMENTS, SidebarPlace::Documents),
+            ("Pictures", crate::home::picture_dir(), icons::IMAGE, SidebarPlace::Pictures),
+            ("Videos", crate::home::video_dir(), icons::VIDEO, SidebarPlace::Videos),
+            ("Music", crate::home::audio_dir(), icons::AUDIO, SidebarPlace::Music),
         ];
         for (name, dir, icon, id) in user_dirs {
             if let Some(dir) = dir.filter(|d| d.exists()) {
@@ -157,11 +157,11 @@ impl Place {
 
 /// Bookmarks are state rather than settings; platforms without a state directory use the data one.
 fn bookmarks_file() -> Option<PathBuf> {
-    dirs::state_dir().or_else(dirs::data_dir).map(|d| d.join("eclipse").join("bookmarks.json"))
+    crate::home::state_dir().or_else(crate::home::data_dir).map(|d| d.join("eclipse").join("bookmarks.json"))
 }
 
 pub(crate) fn pins_file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("pins.json"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("pins.json"))
 }
 
 /// Change a saved list as it is on disk, with what is not there right now still in it. A file that
@@ -355,7 +355,7 @@ pub fn move_folder_color(old: &std::path::Path, new: &std::path::Path) {
 }
 
 fn config_file(name: &str) -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join(name))
+    crate::home::config_dir().map(|d| d.join("eclipse").join(name))
 }
 
 #[cfg(test)]

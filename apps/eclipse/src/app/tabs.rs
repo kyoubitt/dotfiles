@@ -479,7 +479,7 @@ impl EclipseApp {
             (icons::RECENT, tr("Recent").to_owned())
         } else if trash::is_trash_folder(path) {
             (icons::TRASH, tr("Trash").to_owned())
-        } else if Some(path.as_path()) == dirs::home_dir().and_then(|h| h.canonicalize().ok()).as_deref() {
+        } else if Some(path.as_path()) == crate::home::home_dir().and_then(|h| h.canonicalize().ok()).as_deref() {
             (icons::HOME, tr("Home").to_owned())
         } else if let Some(mount) = crate::fs::network::mount_of(path).filter(|m| m.local == *path) {
             (icons::SERVER_NETWORK, self.server_label(&mount))
@@ -490,7 +490,7 @@ impl EclipseApp {
 
     /// A new tab starts at home, as in Windows' Explorer.
     pub(super) fn new_home_tab(&mut self) {
-        let home = dirs::home_dir().filter(|h| h.is_dir()).unwrap_or_else(|| self.current_path.clone());
+        let home = crate::home::home_dir().filter(|h| h.is_dir()).unwrap_or_else(|| self.current_path.clone());
         self.new_tab(home);
     }
 
@@ -838,7 +838,7 @@ mod tests {
             std::fs::create_dir_all(work.join(name)).unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.join("a"), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.join("a"), ShellTheme::default(), Settings::default(), &ctx);
         for name in ["b", "c", "d"] {
             app.new_tab(work.join(name));
         }
@@ -870,7 +870,7 @@ mod tests {
         for (tabs, pinned, pause) in [(1usize, 0usize, 1usize), (1, 0, 40), (3, 1, 7), (5, 0, 40), (12, 0, 7), (24, 2, 40)] {
             let ctx = egui::Context::default();
             crate::ui::fonts::install(&ctx, None);
-            let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+            let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &ctx);
             for _ in 1..tabs {
                 app.new_tab(work.clone());
             }
@@ -882,7 +882,7 @@ mod tests {
             let mut frame = |app: &mut EclipseApp, events: Vec<egui::Event>| {
                 time += 1.0 / 60.0;
                 let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 700.0))), time: Some(time), events, ..Default::default() };
-                let _ = ctx.run_ui(raw, |ui| app.render_tab_bar(ui));
+                ctx.run_ui(raw, |ui| app.render_tab_bar(ui)).textures_delta.clear();
             };
             let press = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
             let plus = |ctx: &egui::Context| ctx.data(|d| d.get_temp::<egui::Pos2>(egui::Id::unique("tab_plus"))).unwrap();
@@ -920,7 +920,7 @@ mod tests {
         for (tabs, pinned, first, clicks) in [(5usize, 0usize, 1usize, 4usize), (5, 0, 4, 4), (6, 2, 5, 4), (6, 2, 3, 4), (24, 0, 23, 20), (24, 0, 5, 20)] {
             let ctx = egui::Context::default();
             crate::ui::fonts::install(&ctx, None);
-            let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+            let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &ctx);
             for _ in 1..tabs {
                 app.new_tab(work.clone());
             }
@@ -933,7 +933,7 @@ mod tests {
             let mut frame = |app: &mut EclipseApp, events: Vec<egui::Event>| {
                 time += 1.0 / 60.0;
                 let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 700.0))), time: Some(time), events, ..Default::default() };
-                let _ = ctx.run_ui(raw, |ui| app.render_tab_bar(ui));
+                ctx.run_ui(raw, |ui| app.render_tab_bar(ui)).textures_delta.clear();
             };
             let press = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
             for _ in 0..120 {
@@ -964,7 +964,7 @@ mod tests {
         }
         let work = work.canonicalize().unwrap();
         let ctx = egui::Context::default();
-        let open = |settings: Settings, name: &str| EclipseApp::new(work.join(name), SerpantinumTheme::default(), settings, &ctx);
+        let open = |settings: Settings, name: &str| EclipseApp::new(work.join(name), ShellTheme::default(), settings, &ctx);
         let shown = |app: &EclipseApp| {
             let path = |i: usize| app.tabs[i].saved.as_ref().map_or(&app.current_path, |s| &s.current_path).file_name().unwrap().to_string_lossy().into_owned();
             (0..app.tabs.len()).map(|i| path(i) + if app.tabs[i].pinned.is_some() { "*" } else { "" }).collect::<Vec<_>>().join(" ")

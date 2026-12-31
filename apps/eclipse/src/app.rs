@@ -63,7 +63,7 @@ use crate::thumbs::Thumbnails;
 use crate::ui::{
     glass, icons,
     material::{self, chip, segmented, file_row, file_tile, icon_button, menu_item, nav_item, ButtonKind, Column, FooterSpec, CONTROL_HEIGHT},
-    theme::SerpantinumTheme,
+    theme::ShellTheme,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -672,9 +672,9 @@ pub struct EclipseApp {
     error_message: Option<String>,
 
     // Dynamic shell theme from Serpantinum
-    pub(crate) theme: SerpantinumTheme,
+    pub(crate) theme: ShellTheme,
     /// The same palette left solid, for menus, dialogs and popovers, which never fade with the window.
-    pub(crate) popup_theme: SerpantinumTheme,
+    pub(crate) popup_theme: ShellTheme,
 
     // Navigation history
     back_history: Vec<PathBuf>,
@@ -730,17 +730,17 @@ pub struct EclipseApp {
     pub(crate) saved_settings: Settings,
     /// True while the settings file on disk could not be read or parsed, so background sync does not overwrite it.
     pub(crate) settings_unreadable: bool,
-    pub(crate) system_theme: SerpantinumTheme,
+    pub(crate) system_theme: ShellTheme,
     /// Follows the files a theme comes from; `None` when none could be watched.
     theme_watch: Option<crate::theme_watch::ThemeWatch>,
     pub(crate) umbra: Option<crate::umbra::Umbra>,
     backdrop: Option<crate::backdrop::Backdrop>,
     /// Follows `settings.json`, so an edit by hand applies at once; `None` when it could not be watched.
     settings_watch: Option<crate::settings_watch::SettingsWatch>,
-    from_theme: SerpantinumTheme,
-    target_theme: SerpantinumTheme,
-    from_popup_theme: SerpantinumTheme,
-    target_popup_theme: SerpantinumTheme,
+    from_theme: ShellTheme,
+    target_theme: ShellTheme,
+    from_popup_theme: ShellTheme,
+    target_popup_theme: ShellTheme,
     theme_anim_start: Option<f64>,
     pub(crate) theme_dirty: bool,
     pub(crate) fonts_dirty: bool,
@@ -846,7 +846,7 @@ pub struct EclipseApp {
 }
 
 impl EclipseApp {
-    pub fn new(initial_path: PathBuf, theme: SerpantinumTheme, settings: Settings, ctx: &egui::Context) -> Self {
+    pub fn new(initial_path: PathBuf, theme: ShellTheme, settings: Settings, ctx: &egui::Context) -> Self {
         apps::preload();
         ctx.add_plugin(material::Popouts::default());
         crate::ui::fonts::preload();
@@ -859,7 +859,7 @@ impl EclipseApp {
         let mut umbra = None;
         crate::umbra::refresh(&mut umbra);
         let wishes = crate::umbra::Wishes::new(&settings, umbra.as_ref());
-        let theme = SerpantinumTheme { border_radius: crate::ui::theme::BASE_RADIUS * wishes.corners(), ..theme };
+        let theme = ShellTheme { border_radius: crate::ui::theme::BASE_RADIUS * wishes.corners(), ..theme };
         // Whether the blur is to be had is known once there is a window (`set_backdrop`)
         let (faded, popup) = theme.glass(wishes.look(true));
         crate::ui::theme::apply(ctx, &faded, &popup);
@@ -950,7 +950,7 @@ impl EclipseApp {
             saved_settings: settings.clone(),
             settings,
             settings_unreadable: false,
-            system_theme: SerpantinumTheme::load(),
+            system_theme: ShellTheme::load(),
             theme_watch: crate::theme_watch::ThemeWatch::new(ctx),
             umbra,
             backdrop: None,
@@ -1157,7 +1157,7 @@ impl EclipseApp {
         if self.in_recent() {
             self.go_back();
         } else if trash::is_trash_folder(&self.current_path) {
-            if let Some(home) = dirs::home_dir() {
+            if let Some(home) = crate::home::home_dir() {
                 self.navigate_to(home);
             }
         } else if let Some(parent) = self.current_path.parent() {
@@ -1167,7 +1167,7 @@ impl EclipseApp {
 
     pub fn refresh(&mut self) {
         // Also reload the theme from disk in case the wallpaper / Matugen theme changed
-        self.system_theme = SerpantinumTheme::load();
+        self.system_theme = ShellTheme::load();
         self.rebuild_theme();
         self.sizes.cancel_all();
         crate::fs::dirsize::clear();
@@ -1842,7 +1842,7 @@ impl EclipseApp {
 
     /// A generator rewrote the Serpantinum colors or a theme file of the user's.
     fn reload_external_theme(&mut self) {
-        self.system_theme = SerpantinumTheme::load();
+        self.system_theme = ShellTheme::load();
         crate::umbra::refresh(&mut self.umbra);
         crate::ui::theme::reload_user_themes();
         self.rebuild_theme();
@@ -1939,7 +1939,7 @@ impl EclipseApp {
 
     /// Settings and the folder picker are windows without a blur of their own, so while the main
     /// one is frosted they take the denser palette. Returns the palette to put back.
-    fn enter_side_window(&mut self) -> SerpantinumTheme {
+    fn enter_side_window(&mut self) -> ShellTheme {
         let main = self.theme;
         if self.wishes().look(self.backdrop.is_some()).blur {
             self.theme = self.popup_theme;
@@ -1950,7 +1950,7 @@ impl EclipseApp {
     pub(crate) fn rebuild_theme(&mut self) {
         self.forget_terminal_palette();
         crate::ui::system_icons::set_palette(crate::ui::theme::icon_colors(&self.settings));
-        let mut theme = SerpantinumTheme::from_settings(&self.settings);
+        let mut theme = ShellTheme::from_settings(&self.settings);
         if self.settings.theme == "system" {
             let accent = self.settings.accent.as_deref().and_then(crate::ui::theme::parse_hex);
             theme = self.system_theme;
@@ -2224,7 +2224,7 @@ impl EclipseApp {
                 self.resort_items();
                 return;
             }
-            let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+            let home = crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/"));
             let here = self.search_root.clone().filter(|p| p.is_dir() && !trash::contains(p));
             let root = if self.settings.search_scope == SearchScope::ThisFolder { here.unwrap_or(home) } else { home };
             let options = SearchOptions { match_case: self.settings.search_case, contents: self.settings.search_contents };
@@ -2648,7 +2648,7 @@ impl EclipseApp {
         }
 
         if self.is_act_pressed(ctx, crate::keymap::Action::GoHome) {
-            if let Some(home) = dirs::home_dir() {
+            if let Some(home) = crate::home::home_dir() {
                 self.navigate_to(home);
             }
             handled = true;
@@ -3016,7 +3016,7 @@ impl eframe::App for EclipseApp {
         if sidebar_t > 0.001 {
             let theme = self.theme;
             // Its sections stand on cards, so the column itself is the same glass as the rest
-            let plain = SerpantinumTheme { mantle: theme.base, ..theme };
+            let plain = ShellTheme { mantle: theme.base, ..theme };
             chrome::sidebar(ui, "sidebar_places", chrome::SIDEBAR_WIDTH * sidebar_t, &plain, |ui| {
                 ui.set_opacity(sidebar_t);
                 self.render_sidebar(ui);
@@ -3699,7 +3699,7 @@ impl EclipseApp {
         let canon = |p: PathBuf| p.canonicalize().unwrap_or(p);
         let path = &self.current_path;
         let trash_root = trash::files_dir().map(canon);
-        let home = dirs::home_dir().map(canon);
+        let home = crate::home::home_dir().map(canon);
         let server = network::mount_of(path).map(|m| (if m.is_device() { icons::CELLPHONE } else { icons::SERVER_NETWORK }, self.server_label(&m), m.local));
         let (root, icon, name) = if let Some(t) = trash_root.filter(|t| path.starts_with(t)) {
             (t, icons::TRASH, tr("Trash").to_owned())
@@ -4066,7 +4066,7 @@ impl EclipseApp {
             return None;
         }
         let parent = item.path.parent()?;
-        let home = dirs::home_dir();
+        let home = crate::home::home_dir();
         Some(match home.as_ref().and_then(|h| parent.strip_prefix(h).ok()) {
             Some(rel) if rel.as_os_str().is_empty() => "~".to_owned(),
             Some(rel) => format!("~/{}", rel.display()),
@@ -7410,7 +7410,7 @@ impl EclipseApp {
 }
 
 /// A plugin's badge: a small coloured disc with a letter, on the corner of a file's icon.
-fn paint_badge(ui: &egui::Ui, theme: &SerpantinumTheme, badge: Badge, center: egui::Pos2) {
+fn paint_badge(ui: &egui::Ui, theme: &ShellTheme, badge: Badge, center: egui::Pos2) {
     let color = match badge.tone {
         Tone::Good => theme.green,
         Tone::Warn => theme.yellow,
@@ -7425,7 +7425,7 @@ fn paint_badge(ui: &egui::Ui, theme: &SerpantinumTheme, badge: Badge, center: eg
 /// Resting on a file or folder shows a small card with its preview or icon, its full name, which a
 /// tile or row may have cut short, its type, size and when it was last changed. The card grows out
 /// of the spot where the pointer rests and shrinks back into it.
-fn item_tooltip(resp: egui::Response, item: &FileItem, theme: &SerpantinumTheme, thumb: Option<&egui::TextureHandle>) -> egui::Response {
+fn item_tooltip(resp: egui::Response, item: &FileItem, theme: &ShellTheme, thumb: Option<&egui::TextureHandle>) -> egui::Response {
     // Not over a menu or the command bar, which lie on top
     if resp.ctx.memory(|m| m.top_modal_layer().is_some()) {
         return resp;
@@ -7499,7 +7499,7 @@ pub(crate) fn app_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<&egui::TextureHandle>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());
@@ -7530,7 +7530,7 @@ pub(crate) fn app_row(
 
 /// Single-line name entry shared by the new-item and rename dialogs. On the first frame it takes
 /// focus and selects the name (without its extension when `stem_only`). Returns (changed, submitted).
-fn name_field(ui: &mut egui::Ui, theme: &SerpantinumTheme, text: &mut String, first_frame: &mut bool, stem_only: bool) -> (bool, bool) {
+fn name_field(ui: &mut egui::Ui, theme: &ShellTheme, text: &mut String, first_frame: &mut bool, stem_only: bool) -> (bool, bool) {
     let (mut changed, mut submitted) = (false, false);
     material::input_frame(theme).show(ui, |ui| {
         let output = egui::TextEdit::singleline(text)
@@ -7687,7 +7687,7 @@ mod tests {
         std::fs::create_dir_all(work.join("pinned")).unwrap();
         std::fs::write(work.join("pinned.txt"), "note").unwrap();
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), settings, &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), settings, &ctx);
         app.pins = vec![work.join("pinned"), work.join("pinned.txt")];
         (app, work)
     }
@@ -7789,7 +7789,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         let settings = Settings { folder_sizes: crate::settings::FolderSizeMode::Always, ..Settings::default() };
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), settings, &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), settings, &ctx);
         let big = work.join("big");
         for _ in 0..300 {
             app.tick_folder_sizes(&ctx);
@@ -7824,7 +7824,7 @@ mod tests {
         std::fs::write(work.join("place/inner/data.bin"), vec![0u8; 3000]).unwrap();
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.join("elsewhere"), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.join("elsewhere"), ShellTheme::default(), Settings::default(), &ctx);
         let place = work.join("place");
         app.calculate_sizes(std::slice::from_ref(&place));
         let toast = |app: &EclipseApp| app.status_toast.as_ref().map(|t| t.message.clone()).unwrap_or_default();
@@ -7856,7 +7856,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         let settings = Settings { folder_sizes: crate::settings::FolderSizeMode::Always, ..Settings::default() };
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), settings, &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), settings, &ctx);
         app.sort_by = SortBy::Size;
         app.sort_order = SortOrder::Descending;
         app.apply_sort();
@@ -7889,7 +7889,7 @@ mod tests {
         }
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &ctx);
         let names = |app: &EclipseApp| app.items.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
         assert_eq!(names(&app), ["sub", "a.txt", "taken.txt"]);
 
@@ -7965,7 +7965,7 @@ mod tests {
             std::fs::write(base.join(name), "x").unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), Settings::default(), &ctx);
         let selected = |app: &EclipseApp| app.selected_index.map(|i| app.items[i].name.clone());
 
         app.type_ahead("b");
@@ -7998,7 +7998,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut settings = Settings::default();
         settings.plugins = [("quick_look", true), ("git", true), ("actions", true)].map(|(id, on)| (id.to_owned(), on)).into();
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), settings, &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), settings, &ctx);
         assert!(app.plugins.is_enabled("quick_look") && app.plugins.is_enabled("git"));
         app.plugins.set_enabled("git", false);
         assert!(!app.plugins.is_enabled("git"));
@@ -8033,7 +8033,7 @@ mod tests {
         std::fs::write(two.join("c.txt"), "c").unwrap();
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(one.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(one.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.selection = BTreeSet::from([1, 2]);
         app.selected_index = Some(1);
         app.last_cursor = Some(1);
@@ -8070,7 +8070,7 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(a.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(a.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.new_tab(b.clone());
         app.new_tab(c.clone());
         app.switch_tab(1);
@@ -8085,7 +8085,7 @@ mod tests {
         let (kept, shown) = settings.restorable_session();
         assert_eq!(kept, vec![canon(&b), canon(&c)]);
         assert_eq!(shown, 0);
-        let mut again = EclipseApp::new(kept[0].clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut again = EclipseApp::new(kept[0].clone(), ShellTheme::default(), Settings::default(), &ctx);
         again.restore_tabs(&kept, shown);
         assert_eq!((again.tabs.len(), again.active_tab), (2, 0));
         assert_eq!(again.session().0, kept);
@@ -8106,7 +8106,7 @@ mod tests {
     #[test]
     fn connect_to_server_can_be_hidden() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         assert!(app.place_shown(SidebarPlace::ConnectToServer));
         assert!(app.place_shown(SidebarPlace::Home));
         app.settings.hidden_places.push(SidebarPlace::ConnectToServer);
@@ -8128,7 +8128,7 @@ mod tests {
         std::fs::write(b.join("y.txt"), "y").unwrap();
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(a.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(a.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.new_tab(b.clone());
         app.new_tab(c.clone());
         app.switch_tab(1);
@@ -8160,7 +8160,7 @@ mod tests {
         }
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.view_mode = ViewMode::Grid;
 
         let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
@@ -8223,7 +8223,7 @@ mod tests {
         let mut settings = Settings::default();
         settings.type_to_filter = true;
         settings.vim_keys = true;
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), settings, &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), settings, &ctx);
         let frame = |app: &mut EclipseApp, key: Option<&str>| {
             let mut raw = egui::RawInput::default();
             raw.screen_rect = Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(900.0, 600.0)));
@@ -8261,7 +8261,7 @@ mod tests {
         std::fs::write(work.join("a.txt"), "1").unwrap();
         std::fs::write(work.join("c.txt"), "1").unwrap();
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.selected_index = app.items.iter().position(|i| i.name == "c.txt");
         app.sync_selection(true);
         let names = |app: &EclipseApp| app.items.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
@@ -8312,7 +8312,7 @@ mod tests {
             std::fs::write(inner.join(format!("{n}.txt")), "x").unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), Settings::default(), &ctx);
         crate::ui::fonts::install(&ctx, None);
         let mut time = 0.0;
         let mut frames = |app: &mut EclipseApp| {
@@ -8361,7 +8361,7 @@ mod tests {
             std::fs::write(a.join(n), "x").unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(a.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(a.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.new_tab(b.clone());
         app.switch_tab(0);
         app.selection = app.items.iter().enumerate().filter(|(_, i)| i.name != "one.txt").map(|(n, _)| n).collect();
@@ -8446,7 +8446,7 @@ mod tests {
             std::fs::write(work.join(name), name).unwrap();
         }
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.bookmarks.clear();
         let (a, b, album) = (work.join("a.txt"), work.join("b.txt"), work.join("album"));
 

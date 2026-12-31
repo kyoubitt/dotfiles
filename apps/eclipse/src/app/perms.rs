@@ -17,7 +17,7 @@ const KINDS: [(&str, u32); 3] = [("Read", 4), ("Write", 2), ("Execute", 1)];
 
 /// The "Permissions" card: a grid of tick boxes, a switch for running the file as a program, and
 /// for folders a button that hands the same permissions to everything inside.
-pub(super) fn permission_card(ui: &mut egui::Ui, theme: &SerpantinumTheme, full: f32, mode: u32, is_dir: bool, can_edit: bool) -> PermAction {
+pub(super) fn permission_card(ui: &mut egui::Ui, theme: &ShellTheme, full: f32, mode: u32, is_dir: bool, can_edit: bool) -> PermAction {
     let mut action = PermAction::default();
     let mut mode = mode & 0o7777;
     material::section_label(ui, tr("Permissions"), theme);

@@ -383,7 +383,7 @@ impl EclipseApp {
 mod tests {
     use super::*;
     use crate::settings::Settings;
-    use crate::ui::theme::SerpantinumTheme;
+    use crate::ui::theme::ShellTheme;
 
     #[test]
     fn drops_need_a_different_folder_that_is_not_inside_the_items() {
@@ -394,7 +394,7 @@ mod tests {
         std::fs::write(base.join("a/file.txt"), "x").unwrap();
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(base.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(base.clone(), ShellTheme::default(), Settings::default(), &ctx);
         let items = vec![base.join("a/file.txt")];
         assert!(app.accepts(&base.join("b"), &items));
         assert!(!app.accepts(&base.join("a"), &items), "already there");
@@ -426,7 +426,7 @@ mod tests {
         std::fs::write(there.join("n.txt"), "x").unwrap();
 
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(here.clone(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(here.clone(), ShellTheme::default(), Settings::default(), &ctx);
         app.reload_items();
         app.select_path(&here.join("a.txt"));
         let wait = |paths: &[&str], app: &EclipseApp| Arrivals {

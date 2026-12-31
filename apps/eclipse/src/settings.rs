@@ -688,7 +688,7 @@ pub const SCROLL_SPEED_SLIDER: std::ops::RangeInclusive<f32> = 0.25..=2.25;
 pub const SCROLL_SPEED_RANGE: std::ops::RangeInclusive<f32> = 0.1..=5.0;
 
 pub(crate) fn file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("settings.json"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("settings.json"))
 }
 
 /// Settings fixed from outside, next to `settings.json`: the home-manager module writes them

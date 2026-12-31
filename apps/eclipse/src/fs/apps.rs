@@ -36,7 +36,7 @@ pub fn mime_of(path: &Path) -> String {
 
 fn application_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(data) = dirs::data_dir() {
+    if let Some(data) = crate::home::data_dir() {
         dirs.push(data.join("applications"));
     }
     let system = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
@@ -416,7 +416,7 @@ pub fn run_program(path: &Path) -> std::io::Result<()> {
 
 /// Per-file "always open with" choices: file path -> desktop entry id.
 fn overrides_file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("open_with.json"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("open_with.json"))
 }
 
 pub fn load_overrides() -> HashMap<PathBuf, String> {
@@ -438,7 +438,7 @@ pub fn save_overrides(map: &HashMap<PathBuf, String>) {
 
 /// The application a folder was last opened with from "Open with", listed first next time.
 fn last_folder_app_file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("open_with_folder"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("open_with_folder"))
 }
 
 pub fn last_folder_app() -> Option<String> {

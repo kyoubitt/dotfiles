@@ -105,7 +105,7 @@ impl EclipseApp {
                     match result {
                         Ok(()) => {
                             if self.current_path.starts_with(&local) {
-                                self.navigate_to(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
+                                self.navigate_to(crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/")));
                             }
                             self.set_toast(trf("Disconnected from “{}”", &[&name]));
                         }
@@ -284,7 +284,7 @@ impl EclipseApp {
         }
         // Nothing may hold the folder open: leave it first
         if self.current_path.starts_with(&mount.local) {
-            self.navigate_to(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
+            self.navigate_to(crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/")));
         }
         let (tx, ctx) = (self.net.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -840,7 +840,7 @@ mod tests {
         let ctx = egui::Context::default();
         for remember_setting in [false, true] {
             let settings = Settings { remember_passwords: remember_setting, ..Settings::default() };
-            let mut app = EclipseApp::new(dir.clone(), SerpantinumTheme::default(), settings, &ctx);
+            let mut app = EclipseApp::new(dir.clone(), ShellTheme::default(), settings, &ctx);
             let (tx, _rx) = mpsc::channel();
             app.net.pending.push(Pending {
                 id: 1,

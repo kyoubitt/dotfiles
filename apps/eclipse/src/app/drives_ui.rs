@@ -59,7 +59,7 @@ impl EclipseApp {
                     match result {
                         Ok(()) => {
                             if self.current_path.starts_with(&mount) {
-                                self.navigate_to(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
+                                self.navigate_to(crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/")));
                             }
                             self.set_toast(if eject { trf("“{}” can be removed safely", &[&name]) } else { trf("Unmounted “{}”", &[&name]) });
                             self.request_drive_listing(ctx, true);
@@ -140,7 +140,7 @@ impl EclipseApp {
 }
 
 /// Small round button at the right end of a sidebar row, shown on hover; true when clicked.
-pub(super) fn row_button(ui: &mut egui::Ui, row: egui::Rect, row_hovered: bool, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, tip: &str, theme: &SerpantinumTheme) -> bool {
+pub(super) fn row_button(ui: &mut egui::Ui, row: egui::Rect, row_hovered: bool, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, tip: &str, theme: &ShellTheme) -> bool {
     let size = 28.0;
     let rect = egui::Rect::from_center_size(egui::pos2(row.right() - 8.0 - size / 2.0, row.center().y), egui::vec2(size, size));
     let resp = ui.interact(rect, ui.make_persistent_id(id), egui::Sense::click());

@@ -29,7 +29,7 @@ pub struct Preview {
 }
 
 pub enum Body {
-    Text { text: String, numbers: String, lines: usize, words: usize, cut: bool, coloured: Option<(crate::ui::theme::SerpantinumTheme, Arc<egui::text::LayoutJob>)> },
+    Text { text: String, numbers: String, lines: usize, words: usize, cut: bool, coloured: Option<(crate::ui::theme::ShellTheme, Arc<egui::text::LayoutJob>)> },
     /// A picture or a document page, drawn from the thumbnail; the size is the original's, if known.
     Picture { dimensions: Option<(u32, u32)> },
     /// The contents of an archive, read on a worker.

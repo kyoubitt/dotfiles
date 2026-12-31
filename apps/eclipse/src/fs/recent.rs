@@ -5,11 +5,11 @@ use std::path::PathBuf;
 const HISTORY_LIMIT: usize = 200;
 
 fn history_file() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join("eclipse").join("recent.json"))
+    crate::home::data_dir().map(|d| d.join("eclipse").join("recent.json"))
 }
 
 fn shared_file() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join("recently-used.xbel"))
+    crate::home::data_dir().map(|d| d.join("recently-used.xbel"))
 }
 
 /// The files the Recent view is made from: Eclipse's own history and the desktop-wide list.
@@ -78,7 +78,7 @@ pub fn record(path: &std::path::Path) {
 /// Most recently used first, by when each path was last used in Eclipse or any other app.
 pub fn load() -> Vec<PathBuf> {
     let history = load_history().into_iter().map(|e| (e.at, e.path)).collect();
-    let shared = dirs::data_dir()
+    let shared = crate::home::data_dir()
         .and_then(|_| shared_file())
         .and_then(|f| std::fs::read_to_string(f).ok())
         .map(|xml| parse_xbel(&xml))

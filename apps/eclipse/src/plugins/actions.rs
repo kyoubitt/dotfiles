@@ -27,7 +27,7 @@ use crate::fs::file_item::FileItem;
 use crate::i18n::{tr, trf};
 use crate::ui::icons;
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// How often the folder is checked for changes while the window is being drawn.
 const CHECK_EVERY: Duration = Duration::from_millis(1000);
@@ -82,7 +82,7 @@ pub struct Actions {
 }
 
 pub fn dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("actions"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("actions"))
 }
 
 impl Actions {
@@ -254,7 +254,7 @@ impl Plugin for Actions {
         self.refresh(false)
     }
 
-    fn settings(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) {
+    fn settings(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) {
         if self.entries.is_empty() && self.failures.is_empty() {
             material::hint_label_inset(ui, tr("No actions yet. Choose New action to start from a template."), theme, 14);
         }

@@ -14,7 +14,7 @@ use crate::ui::fonts::SystemFont;
 use crate::ui::icon_style::{self, IconStyle};
 use crate::ui::icons;
 use crate::ui::material::{self, button, chip, choice_row, filled_icon_button, group_card, nav_item_roving, switch_row_with, ButtonKind, Column};
-use crate::ui::theme::{self, SerpantinumTheme, ACCENTS};
+use crate::ui::theme::{self, ShellTheme, ACCENTS};
 
 const CATEGORY_COUNT: i32 = 9;
 /// The widest the settings column grows in a wide window.
@@ -260,7 +260,7 @@ fn complete_layout(kind: MenuKind, saved: &Layout, plugins: &PluginEntries) -> L
 
 /// A row of the menu editor as the menu paints its entries, with the eye that hides it at the right.
 #[allow(clippy::too_many_arguments)]
-fn paint_edit_row(painter: &egui::Painter, theme: &SerpantinumTheme, rect: egui::Rect, icon: &str, label: &str, chevron: bool, pencil: bool, eye: Option<bool>, shown: bool, fill: Option<egui::Color32>, fade: f32) {
+fn paint_edit_row(painter: &egui::Painter, theme: &ShellTheme, rect: egui::Rect, icon: &str, label: &str, chevron: bool, pencil: bool, eye: Option<bool>, shown: bool, fill: Option<egui::Color32>, fade: f32) {
     if let Some(fill) = fill {
         painter.rect_filled(rect, egui::CornerRadius::same(material::radius_lg()), fill);
     }
@@ -290,7 +290,7 @@ struct EditRow {
 /// One row of the menu editor: dragged by its body, hidden or shown by its eye. `slot` paints it
 /// faded, as the place the dragged row would take; `indent` is for a submenu's entries.
 #[allow(clippy::too_many_arguments)]
-fn edit_row(ui: &mut egui::Ui, theme: &SerpantinumTheme, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, label: &str, chevron: bool, shown: bool, indent: f32, slot: bool, eye: bool, pencil: bool) -> EditRow {
+fn edit_row(ui: &mut egui::Ui, theme: &ShellTheme, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, label: &str, chevron: bool, shown: bool, indent: f32, slot: bool, eye: bool, pencil: bool) -> EditRow {
     let (full, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), material::ENTRY_HEIGHT), egui::Sense::hover());
     let rect = egui::Rect::from_min_max(egui::pos2(full.left() + indent, full.top()), full.right_bottom());
     let id = ui.make_persistent_id(id);
@@ -601,7 +601,7 @@ impl EclipseApp {
 
     /// Theme cards five to a row; clicking one switches to that palette. A theme of the user's has
     /// an edit button beside its preview, and the "+" card opens the editor on a new one.
-    fn theme_cards(&mut self, ui: &mut egui::Ui, choices: Vec<(String, String, SerpantinumTheme)>) {
+    fn theme_cards(&mut self, ui: &mut egui::Ui, choices: Vec<(String, String, ShellTheme)>) {
         let theme = self.theme;
         let gap = 8.0;
         let per_row = 5usize;
@@ -675,7 +675,7 @@ impl EclipseApp {
             });
         });
         let needle = query.trim().to_lowercase();
-        let matching = |light: bool| -> Vec<(String, String, SerpantinumTheme)> {
+        let matching = |light: bool| -> Vec<(String, String, ShellTheme)> {
             theme::presets()
                 .iter()
                 .filter(|p| p.more && p.colors.light == light && (needle.is_empty() || p.name.to_lowercase().contains(&needle) || p.id.contains(&needle)))
@@ -715,7 +715,7 @@ impl EclipseApp {
         basics.push((NEW_THEME.to_owned(), tr("New theme").to_owned(), self.theme));
         self.theme_cards(ui, basics);
         material::divider(ui, &theme);
-        let mut others: Vec<(String, String, SerpantinumTheme)> =
+        let mut others: Vec<(String, String, ShellTheme)> =
             theme::user_themes().iter().filter(|c| !c.id.is_empty()).map(|c| (format!("custom:{}", c.id), c.name.clone(), c.colors.to_theme())).collect();
         others.extend(main.iter().skip(2).map(|p| (p.id.to_owned(), tr(p.name).to_owned(), preset_preview(p.id))));
         // A palette picked from the full list shows here too, so the choice stays visible
@@ -950,7 +950,7 @@ impl EclipseApp {
     }
 
     /// The "Sort by" row of the Files & View tab: a title like the rows around it, the fields as chips below.
-    fn sort_field_chips(&self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> Option<SortBy> {
+    fn sort_field_chips(&self, ui: &mut egui::Ui, theme: &ShellTheme) -> Option<SortBy> {
         let (head, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), material::ENTRY_HEIGHT), egui::Sense::hover());
         material::paint_icon(ui.painter(), head.left_center() + egui::vec2(material::INSET_ICON + 2.0, 0.0), icons::SORT_VARIANT, material::ICON_MD, theme.subtext0);
         material::paint_label(ui, head.left() + material::INSET_LABEL + 2.0, head.center().y, tr("Sort by"), material::FONT_BODY, theme.text, head.width() - material::INSET_LABEL - 12.0);
@@ -2008,7 +2008,7 @@ fn keycap_pill(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     text: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     capturing: bool,
     can_remove: bool,
 ) -> (egui::Response, bool) {
@@ -2061,8 +2061,8 @@ fn pick_icon_card_samples() -> [usize; 2] {
     [a, (a + 1 + roll() % (n - 1)) % n]
 }
 
-fn preset_preview(id: &str) -> SerpantinumTheme {
-    SerpantinumTheme::from_settings(&Settings { theme: id.to_owned(), accent: None, ..Settings::default() })
+fn preset_preview(id: &str) -> ShellTheme {
+    ShellTheme::from_settings(&Settings { theme: id.to_owned(), accent: None, ..Settings::default() })
 }
 
 /// What a theme of the user's is wider than the others by: the gap and the edit button beside its preview.
@@ -2085,8 +2085,8 @@ fn theme_card(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     width: f32,
     label: &str,
-    preview: &SerpantinumTheme,
-    theme: &SerpantinumTheme,
+    preview: &ShellTheme,
+    theme: &ShellTheme,
     selected: bool,
     kind: CardKind,
 ) -> (egui::Response, bool) {
@@ -2146,7 +2146,7 @@ fn icon_style_card(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     width: f32,
     style: IconStyle,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     samples: &[FileItem; 2],
 ) -> egui::Response {
@@ -2183,7 +2183,7 @@ fn category_row(
     icon: &str,
     label: &str,
     value: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     open: bool,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());

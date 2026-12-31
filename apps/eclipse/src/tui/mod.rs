@@ -18,7 +18,7 @@ use ratatui::crossterm::{cursor, execute};
 
 use crate::i18n::{tr, trf};
 use crate::settings::Settings;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 use state::{App, Want};
 
 type Screen = Terminal<CrosstermBackend<io::Stdout>>;
@@ -62,7 +62,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let settings = Settings::load();
     crate::i18n::set_language(crate::i18n::resolve(&settings.language));
-    let cwd = std::env::current_dir().unwrap_or_else(|_| dirs::home_dir().unwrap_or_else(|| "/".into()));
+    let cwd = std::env::current_dir().unwrap_or_else(|_| crate::home::home_dir().unwrap_or_else(|| "/".into()));
     let start = args.folder.map_or(cwd.clone(), |f| cwd.join(f));
     let start = start.canonicalize().map_err(|err| format!("{}: {err}", start.display()))?;
     // A file: its folder. One day it could be selected too, but a folder is what was asked for
@@ -112,13 +112,13 @@ fn cell() -> (f32, f32) {
 
 fn follow(screen: &mut Screen, app: &mut App) -> io::Result<()> {
     let mut colours = crate::theme_watch::ThemeWatch::new(&app.ctx);
-    let mut ink = view::Ink::new(&SerpantinumTheme::from_settings(&app.settings));
+    let mut ink = view::Ink::new(&ShellTheme::from_settings(&app.settings));
     let pictures = picture::supported();
     let mut picture = picture::Screen::default();
     let mut stale = true;
     while !app.done {
         if colours.as_mut().is_some_and(|c| c.changed(&app.ctx)) {
-            ink = view::Ink::new(&SerpantinumTheme::from_settings(&app.settings));
+            ink = view::Ink::new(&ShellTheme::from_settings(&app.settings));
             stale = true;
         }
         stale |= app.tick();

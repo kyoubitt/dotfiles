@@ -156,7 +156,7 @@ impl EclipseApp {
 }
 
 /// A section's label, on the left edge of what it labels and `GAP` above it.
-fn section(ui: &egui::Ui, theme: &SerpantinumTheme, rect: egui::Rect, text: &str) {
+fn section(ui: &egui::Ui, theme: &ShellTheme, rect: egui::Rect, text: &str) {
     let galley = ui.painter().layout_no_wrap(text.to_owned(), egui::FontId::proportional(material::FONT_SECTION), theme.subtext1);
     ui.painter().galley(egui::pos2(rect.left(), rect.bottom() - GAP - galley.size().y), galley, theme.subtext1);
 }
@@ -175,7 +175,7 @@ fn strip_height() -> f32 {
 /// The folder at every size it is shown at, all standing on one line with their size under them,
 /// in columns laid out like the file tiles' (six across with `GAP` between), so where the tiles
 /// run six to a row each folder sits over a column of them.
-fn folders(ui: &egui::Ui, theme: &SerpantinumTheme, rect: egui::Rect, style: IconStyle) {
+fn folders(ui: &egui::Ui, theme: &ShellTheme, rect: egui::Rect, style: IconStyle) {
     let painter = ui.painter().with_clip_rect(rect);
     painter.rect_filled(rect, egui::CornerRadius::same(material::radius_md()), theme.surface0);
     let n = FOLDER_SIZES.len() as f32;
@@ -197,7 +197,7 @@ fn folders(ui: &egui::Ui, theme: &SerpantinumTheme, rect: egui::Rect, style: Ico
 }
 
 /// One file's icon over its name; the plain icon of a type is named after the type.
-fn file_tile(ui: &egui::Ui, theme: &SerpantinumTheme, tile: egui::Rect, style: IconStyle, name: &str, kind: FileType) {
+fn file_tile(ui: &egui::Ui, theme: &ShellTheme, tile: egui::Rect, style: IconStyle, name: &str, kind: FileType) {
     ui.painter().rect_filled(tile, egui::CornerRadius::same(material::radius_md()), theme.surface0);
     let item = FileItem::sample(name, kind);
     let stage = egui::Rect::from_min_max(tile.min, egui::pos2(tile.right(), tile.bottom() - CAPTION));

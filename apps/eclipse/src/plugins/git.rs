@@ -13,7 +13,7 @@ use super::{Badge, MenuItem, Plugin, Reaction, Status, Tone, intern};
 use crate::fs::file_item::FileItem;
 use crate::i18n::{tr, trf, trn};
 use crate::ui::icons;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// Reloads of the same folder closer together than this share one `git status`.
 const THROTTLE: Duration = Duration::from_millis(400);
@@ -274,7 +274,7 @@ impl Plugin for Git {
         900.0
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(view) = &self.diff else { return false };
         ui.label(egui::RichText::new(&view.title).size(crate::ui::material::FONT_CAPTION).color(theme.subtext1));
         if view.binary {

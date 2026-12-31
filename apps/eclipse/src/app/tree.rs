@@ -123,7 +123,7 @@ impl EclipseApp {
 
     fn tree_roots(&self) -> Vec<Folder> {
         let folder = |path: &Path, name: String| Folder { path: path.to_path_buf(), name, hidden: false };
-        let home = dirs::home_dir().map(|h| h.canonicalize().unwrap_or(h));
+        let home = crate::home::home_dir().map(|h| h.canonicalize().unwrap_or(h));
         let mut roots: Vec<Folder> = home.iter().map(|h| folder(h, tr("Home").to_owned())).collect();
         roots.push(folder(Path::new("/"), tr("Computer").to_owned()));
         for place in self.places.iter().filter(|p| p.drive.as_ref().is_some_and(|d| d.mounted && d.removable)) {

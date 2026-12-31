@@ -17,7 +17,7 @@ use crate::fs::file_item::{FileItem, format_bytes};
 use crate::i18n::{tr, trf};
 use crate::ui::icons;
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// A worker gives up when Properties has not asked for its file this long, so closing the dialog
 /// stops the hashing of a multi-gigabyte image.
@@ -765,7 +765,7 @@ impl Plugin for Checksum {
         480.0
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(report) = &self.report else { return false };
         let summary = trf("{}: {} OK, {} failed, {} missing", &[&report.source, &report.ok, &report.failed.len(), &report.missing.len()]);
         let clean = report.failed.is_empty() && report.missing.is_empty();

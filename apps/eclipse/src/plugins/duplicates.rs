@@ -28,7 +28,7 @@ use crate::fs::trash;
 use crate::i18n::{tr, trf, trn};
 use crate::ui::icons;
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// How much of the start and the end of a file the quick comparison reads.
 const SAMPLE: usize = 4096;
@@ -479,7 +479,7 @@ impl Duplicates {
 }
 
 fn short(path: &Path) -> String {
-    match dirs::home_dir().and_then(|h| path.strip_prefix(h).ok().map(Path::to_path_buf)) {
+    match crate::home::home_dir().and_then(|h| path.strip_prefix(h).ok().map(Path::to_path_buf)) {
         Some(rest) => format!("~/{}", rest.display()),
         None => path.display().to_string(),
     }
@@ -580,7 +580,7 @@ impl Plugin for Duplicates {
         if self.view.as_ref().is_some_and(|v| v.phase != Phase::Scanning && v.error.is_none() && !v.cancelled && !v.groups.is_empty()) { 780.0 } else { 460.0 }
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(view) = self.view.as_mut() else { return false };
         let roots = view.roots.iter().map(|r| short(r)).collect::<Vec<_>>().join(", ");
         ui.label(egui::RichText::new(roots).size(material::FONT_CAPTION).color(theme.subtext1));

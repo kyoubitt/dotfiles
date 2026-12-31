@@ -369,7 +369,7 @@ impl Mount {
 
 /// `$XDG_RUNTIME_DIR`, or the folder systemd would make for it.
 fn runtime_dir() -> PathBuf {
-    dirs::runtime_dir().unwrap_or_else(|| {
+    crate::home::runtime_dir().unwrap_or_else(|| {
         // SAFETY: `getuid` has no preconditions.
         PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))
     })
@@ -389,7 +389,7 @@ fn helper_root() -> PathBuf {
 /// The addresses of the servers Eclipse mounted with a helper, kept beyond a restart so a pinned folder
 /// on one can still be reconnected.
 fn helper_records() -> Option<PathBuf> {
-    dirs::state_dir().or_else(dirs::data_dir).map(|d| d.join("eclipse").join("mounts"))
+    crate::home::state_dir().or_else(crate::home::data_dir).map(|d| d.join("eclipse").join("mounts"))
 }
 
 /// Whether files on servers get previews and folder counts, which reads them over the network.
@@ -1116,7 +1116,7 @@ impl Session {
         let message = format!("The identity of the remote computer ({}) is unknown.\nThe identity sent by the remote computer is {print}.", root.host);
         match self.ask(Prompt::Question { message, choices: vec!["Log In Anyway".into(), "Cancel Login".into()] }) {
             Reply::Choice(0) => {
-                let dir = dirs::home_dir().map(|h| h.join(".ssh")).ok_or(Failure::Cancelled)?;
+                let dir = crate::home::home_dir().map(|h| h.join(".ssh")).ok_or(Failure::Cancelled)?;
                 {
                     use std::os::unix::fs::DirBuilderExt;
                     let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir);
@@ -1357,7 +1357,7 @@ fn rclone_remote(root: &Address, user: Option<&str>, domain: Option<&str>) -> St
                     String::new()
                 }
                 Scheme::Sftp => {
-                    if let Some(known) = dirs::home_dir().map(|h| h.join(".ssh").join("known_hosts")).filter(|k| k.is_file()) {
+                    if let Some(known) = crate::home::home_dir().map(|h| h.join(".ssh").join("known_hosts")).filter(|k| k.is_file()) {
                         put("known_hosts_file", &known.to_string_lossy());
                     }
                     "/".to_owned()
@@ -1555,7 +1555,7 @@ const RECENT_KEPT: usize = 8;
 
 impl Servers {
     fn file() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("eclipse").join("servers.json"))
+        crate::home::config_dir().map(|d| d.join("eclipse").join("servers.json"))
     }
 
     pub fn load() -> Servers {

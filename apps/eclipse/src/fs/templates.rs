@@ -37,7 +37,7 @@ impl Template {
 
 /// The folder user templates live in.
 pub fn user_dir(custom: Option<&Path>) -> Option<PathBuf> {
-    custom.map(Path::to_path_buf).or_else(dirs::template_dir).or_else(|| dirs::home_dir().map(|h| h.join("Templates")))
+    custom.map(Path::to_path_buf).or_else(crate::home::template_dir).or_else(|| crate::home::home_dir().map(|h| h.join("Templates")))
 }
 
 fn builtin() -> Vec<Template> {

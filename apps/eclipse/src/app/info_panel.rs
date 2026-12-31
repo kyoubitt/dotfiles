@@ -216,7 +216,7 @@ impl EclipseApp {
 }
 
 /// A label on the left and its value on the right, on as many lines as it needs.
-fn info_row(ui: &mut egui::Ui, theme: &SerpantinumTheme, label: &str, value: &str) {
+fn info_row(ui: &mut egui::Ui, theme: &ShellTheme, label: &str, value: &str) {
     const LABEL_W: f32 = 92.0;
     let font = egui::FontId::proportional(material::FONT_CAPTION);
     let width = ui.available_width();
