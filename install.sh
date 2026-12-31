@@ -153,8 +153,8 @@ get_repo() {
     [[ ! -e "$REPO" ]] || mv "$REPO" "$REPO.backup.$STAMP"
     busy "Downloading Umbra (it includes the wallpapers)"
     download git clone --depth=1 "$REPO_URL" "$REPO" || die "Could not download $REPO_URL."
-  elif [[ -z "$(git -C "$REPO" status --porcelain 2>&1)" ]]; then
-    quiet git -C "$REPO" pull --ff-only # only without changes of your own in there
+  else # git never writes over a file that was changed here, by you or by the colours: then it takes nothing, and that is said
+    try "The newest Umbra could not be fetched, so this is still the old one. What is in the way: git -C $REPO pull" git -C "$REPO" pull --ff-only
   fi
   if no_wallpapers; then
     busy "Downloading the wallpapers"
@@ -398,8 +398,9 @@ services() {
 start_shell() {
   try "niri reports a problem in its config: run niri validate" niri validate
   [[ -n "${NIRI_SOCKET:-}" && -n "${WAYLAND_DISPLAY:-}" ]] || return
-  quiet "$REPO/niri/scripts/shell.sh" restart
   local shell_log="$HOME/.cache/quickshell-umbra.log" _
+  rm -f "$shell_log" # or the last one's log is read
+  quiet "$REPO/niri/scripts/shell.sh" restart
   for _ in {1..60}; do grep -qs 'Configuration Loaded\|Failed to load' "$shell_log" && break; sleep 0.25; done
   grep -qs 'Configuration Loaded' "$shell_log" || warn "The shell did not start: umbra log"
 }

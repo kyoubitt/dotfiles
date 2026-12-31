@@ -7,7 +7,7 @@ exit 1
 
   Your password is needed for packages and the login screen.
   · Files
-  ✓ Files
+  ! The newest Umbra could not be fetched, so this is still the old one. What is in the way: git -C /mnt/umbra pull
   · System update
   ! System update failed, continuing with what is there
   · What the desktop needs

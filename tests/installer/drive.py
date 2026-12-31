@@ -79,7 +79,7 @@ def update():
     i = Install(); i.until("done"); i.ended(); cfg = HOME + "/.config/umbra-shell/config.json"; before = get(cfg); fake("calls"); backs = BACK()
     is_("it sees that it is there", [e for e in lines("--plan") if e["t"] == "about"][0]["installed"])
     os.unlink(HOME + "/.config/fish"); i = Install(answers="update=yes\n", look=None); i.until("done"); i.ended()
-    is_("repaired", linked("fish")); is_("settings stay", get(cfg) == before); is_("no questions", not i.all("waiting")); is_("no system update", not any("-Syu" in l for l in calls())); is_("no new backup", BACK() == backs)
+    is_("repaired", linked("fish")); is_("settings stay", get(cfg) == before); is_("no questions", not i.all("waiting")); is_("no system update", not any("-Syu" in l for l in calls())); is_("no new backup", BACK() == backs); is_("the newest is fetched", any("pull --ff-only" in l for l in calls()))
 
 def without():
     """no Orbit, no Eclipse, and an update leaves it that way"""
