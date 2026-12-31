@@ -126,6 +126,7 @@ Boot menu, boot screen and shutdown screen can match your wallpaper too. This is
 ```bash
 umbra-boot preview   # see it in a window, nothing changes
 umbra-boot install   # put it in, or renew it after changing the wallpaper
+umbra-boot follow    # the boot menu follows the wallpaper by itself from now on (unfollow stops it)
 umbra-boot undo      # back to how it was
 umbra-boot status
 ```

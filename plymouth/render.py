@@ -21,7 +21,9 @@ glow = light * max(1, 225 / max(light.max(), 1))      # a dark colour still has 
 hot = glow + (255 - glow) * .82
 rng = np.random.default_rng(1)
 pool, jobs = ThreadPoolExecutor(), []      # packing the pictures is what takes the time
-def store(im, name): jobs.append(pool.submit(im.save, f"{out}/{name}.png", optimize=True))
+ONLY = os.environ.get("UMBRA_ONLY")        # umbra-boot sync: just this picture
+def store(im, name):
+    if not ONLY or name == ONLY: jobs.append(pool.submit(im.save, f"{out}/{name}.png", optimize=True))
 
 def grid(w, h, cx=None, cy=None, ss=1):    # pixels from the middle, and how far
     y, x = np.mgrid[0:h * ss, 0:w * ss].astype(np.float32)

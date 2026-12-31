@@ -132,4 +132,6 @@ wants enableVesktop && kinds+=(discord)
     fi
 ) &
 "$here/apply-brave-theme.sh" &
+# the boot menu, once umbra-boot follow was run
+[[ ! -x "$HOME/.local/bin/umbra-boot" ]] || "$HOME/.local/bin/umbra-boot" sync > /dev/null 2>&1 &
 "$here/terminals.sh"

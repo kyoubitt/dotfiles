@@ -2,6 +2,7 @@
 # Umbra from the power button to the login: boot menu (Limine), boot and shutdown screen (Plymouth), login screen (SDDM).
 #   umbra-boot preview   look at it in a window, nothing is changed
 #   umbra-boot install   put it in, or bring it up to the colours of the current wallpaper (asks for your password)
+#   umbra-boot follow    from now on the boot menu follows the wallpaper by itself (asks for your password once); unfollow stops it
 #   umbra-boot undo      back to what was there before
 #   umbra-boot status    none, current, or outdated when the wallpaper or its colour has changed since
 # It keeps a copy of everything it changes, never touches a boot entry, and puts things back by itself when a step fails.
@@ -9,6 +10,8 @@ set -uo pipefail
 self="$(readlink -f "${BASH_SOURCE[0]}")"
 repo="$(dirname "$(dirname "$self")")"
 state=/var/lib/umbra-boot themes=/usr/share/plymouth/themes conf=/etc/plymouth/plymouthd.conf keep=/var/lib/umbra-boot/keep
+# umbra-boot follow: the copy root runs (never the one in your home, which any program of yours could change), and its units
+rootcopy=/usr/local/lib/umbra-boot/umbra-boot units=/etc/systemd/system
 B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'
 step() { printf '%s\n' "$B$*$N"; }
 ok() { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
@@ -166,7 +169,13 @@ if m: print("none" if set(m[1]) == {48} else m[1].decode().lower())
 P
 }
 sum_of() { b2sum "$1" | cut -d' ' -f1; }
-limine_change() { # limine_change install|undo
+limine_change() { # limine_change install|undo. The lock comes before the copy, or going back could undo what others wrote meanwhile
+  # shellcheck disable=SC1091
+  if [[ -f /usr/lib/limine/limine-mutex ]]; then source /usr/lib/limine/limine-mutex && mutex_lock umbra-boot || { warn "Something else is changing the boot menu right now. Try again later"; return 0; }; fi
+  limine_change_locked "$1"
+  if declare -F mutex_unlock > /dev/null; then mutex_unlock; fi
+}
+limine_change_locked() {
   local f was=() any=false enrol=false sum
   [[ -f "$esp/limine.conf" ]] || { warn "No limine.conf in $esp: the boot menu stays as it is"; return 0; }
   grep -qsE '^ENABLE_ENROLL_LIMINE_CONFIG="?yes"?' /etc/default/limine && command -v limine-enroll-config > /dev/null && enrol=true
@@ -180,8 +189,6 @@ limine_change() { # limine_change install|undo
   local back; back="$(mktemp -d "$state/menu.XXXXXX")"
   cp -a "$esp/limine.conf" "$back"/ && cp -r "$esp/EFI" "$back"/ || { warn "No room for a copy: the boot menu stays as it is"; rm -rf "$back"; return 0; }
   revert() { cp "$back/limine.conf" "$esp/limine.conf"; [[ ! -d "$back/EFI" ]] || cp -r "$back/EFI/." "$esp/EFI/"; sync; warn "$1. The boot menu is back as it was"; }
-  # shellcheck disable=SC1091
-  if [[ -f /usr/lib/limine/limine-mutex ]]; then source /usr/lib/limine/limine-mutex && mutex_lock umbra-boot || { warn "Something else is changing the boot menu right now. Try again later"; rm -rf "$back"; return 0; }; fi
   local good=true why=""
   why="$(limine_look "$1" "$esp" "$state" "${colour:-ffa620}" "$(letters_ok && echo own)" "${card:-}" 2>&1)" || good=false
   if ! $good; then revert "${why:-Could not change limine.conf}"
@@ -194,7 +201,6 @@ limine_change() { # limine_change install|undo
     if $good; then ok "$([[ $1 == install ]] && echo "Boot menu: new look, the entries are byte for byte the same" || echo "Boot menu: back to its old look")"
     else revert "The checksum could not be renewed"; fi
   fi
-  if declare -F mutex_unlock > /dev/null; then mutex_unlock; fi
   sync; rm -rf "$back"
 }
 
@@ -252,7 +258,94 @@ root_undo() {
   ok "Back to ${was:-the default}"
 }
 
+# The boot menu alone, from what `umbra-boot sync` left in your home. Read as you, not as root, and checked before it is used
+root_menu() {
+  local from="$1" who group tmp; root_common menu
+  grep -qs "^# Umbra's look" "$esp/limine.conf" || { ok "Umbra's boot menu isn't in, nothing to do"; return 0; }
+  [[ -d "$from" ]] || return 0
+  who="$(stat -c %u "$from")"; group="$(stat -c %g "$from")"; tmp="$(mktemp -d)"; trap "rm -rf '$tmp'" EXIT
+  yours() { timeout 20 setpriv --reuid "$who" --regid "$group" --clear-groups --inh-caps=-all head -c "$2" "$from/$1" 2> /dev/null; }
+  yours menu.png 30000000 > "$tmp/menu.png"; colour="$(yours colour 6)"; card="$(yours card 5)"
+  [[ -s "$tmp/menu.png" ]] || return 0
+  [[ "$colour" =~ ^[0-9a-f]{6}$ ]] || die "That is no colour, the boot menu stays as it is"
+  [[ "$card" =~ ^[0-9]*$ ]] || die "That is no height, the boot menu stays as it is"
+  python3 -I - "$tmp/menu.png" <<'P' || die "The picture isn't whole, the boot menu stays as it is"
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+w, h = struct.unpack(">II", b[16:24]) if len(b) > 40 else (0, 0)
+sys.exit(not (b[:8] == b"\x89PNG\r\n\x1a\n" and b[12:16] == b"IHDR" and b[-8:-4] == b"IEND" and 0 < w <= 8192 and 0 < h <= 8192))
+P
+  if cmp -s "$tmp/menu.png" "$esp/umbra/menu.png" && [[ "$(cat "$state/menu-now" 2> /dev/null)" == "$colour $card" ]]; then ok "The boot menu matches already"; return 0; fi
+  local free; free="$(df -Pm "$esp" | awk 'NR==2 {print $4}')"; [[ "$free" -ge 100 ]] || die "Only $free MB free on $esp"
+  # next to the old one first, so there is a whole picture at any moment
+  cp "$tmp/menu.png" "$esp/umbra/menu.new" && sync && cmp -s "$tmp/menu.png" "$esp/umbra/menu.new" && mv -f "$esp/umbra/menu.new" "$esp/umbra/menu.png" ||
+    { rm -f "$esp/umbra/menu.new"; die "The picture could not be copied, the old one stays"; }
+  limine_change install
+  if grep -q "^term_palette: 000000;ff8a80;$colour;" "$esp/limine.conf"; then echo "$colour $card" > "$state/menu-now"; else die "The colours could not be changed"; fi
+}
+root_follow() { # root_follow <folder umbra-boot sync writes to>
+  root_common follow
+  grep -qs "^# Umbra's look" "$esp/limine.conf" || die "Umbra's boot menu isn't in yet. First: umbra-boot install"
+  command -v systemctl > /dev/null || die "This needs systemd"
+  [[ "$1" =~ ^/[A-Za-z0-9._/@-]+$ ]] || die "The path of your home has letters systemd can't take: $1"
+  install -D -m 755 -o root -g root "$self" "$rootcopy" || die "Could not write $rootcopy"
+  cat > "$units/umbra-boot-menu.service" <<U
+[Unit]
+Description=Umbra: boot menu from the current wallpaper
+RequiresMountsFor=$esp $1
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash $rootcopy __menu $1
+TimeoutStartSec=5min
+Nice=10
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=read-only
+# not full: that keeps /boot read-only whatever ReadWritePaths says
+ProtectSystem=strict
+ReadWritePaths=$esp $state /run/lock
+
+[Install]
+WantedBy=multi-user.target
+U
+  cat > "$units/umbra-boot-menu.path" <<U
+[Unit]
+Description=Umbra: watches for a new boot menu picture
+
+[Path]
+PathChanged=$1/made-from
+
+[Install]
+WantedBy=multi-user.target
+U
+  systemctl daemon-reload && systemctl enable --quiet umbra-boot-menu.service umbra-boot-menu.path && systemctl restart umbra-boot-menu.path || die "systemd did not take it"
+  systemctl start umbra-boot-menu.service || die "The first time went wrong: journalctl -u umbra-boot-menu"
+  ok "The boot menu follows your wallpaper"
+}
+root_unfollow() {
+  [[ $EUID -eq 0 ]] || die "This part runs with sudo"
+  if [[ -e "$units/umbra-boot-menu.path" ]]; then
+    systemctl disable --quiet --now umbra-boot-menu.path; systemctl disable --quiet umbra-boot-menu.service
+    rm -f "$units"/umbra-boot-menu.{path,service}; systemctl daemon-reload
+  fi
+  rm -rf "${rootcopy%/*}" "$state/menu-now"
+}
+
 # ---------- as you ----------
+
+following() { [[ -e "$units/umbra-boot-menu.path" ]]; }
+drop="${HOME:-}/.local/state/umbra/boot-menu"
+sync_menu() { # draws the menu's picture when the wallpaper or its colour is another one, and leaves it for root
+  local want tmp colour
+  mkdir -p "$drop"; exec 9> "$drop/lock"; flock 9          # one at a time; whoever waited looks again
+  want="$(made_from)"; [[ "$want" != "$(cat "$drop/made-from" 2> /dev/null)" ]] || return 0
+  tmp="$(mktemp -d "$drop/new.XXXXXX")"; colour="$(accent)"
+  if ! UMBRA_ONLY=menu nice -n 19 python3 "$repo/plymouth/render.py" "$colour" "$tmp" "$(paper)" || [[ ! -s "$tmp/menu.png" ]]; then rm -rf "$tmp"; warn "Could not draw it, the boot menu stays as it is"; return 1; fi
+  printf '%s' "$colour" > "$tmp/colour"; echo "$want" > "$tmp/made-from"
+  mv -f "$tmp"/{menu.png,colour,card} "$drop"/ && mv -f "$tmp/made-from" "$drop"/       # this one last: it is what root waits for
+  rm -rf "$tmp"
+}
 
 case "${1:-}" in
   preview)
@@ -265,6 +358,7 @@ case "${1:-}" in
     step "Pictures"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; draw "$tmp"
     sudo -v || die "Without your password nothing is changed"
     sudo bash "$self" __install "$tmp" || exit 1
+    if following; then sync_menu && sudo bash "$self" __follow "$drop"; fi      # and root's copy is this one again
     if command -v sddm > /dev/null; then
       step "Login screen"
       if bash "$repo/sddm/umbra-login/install.sh" "$(paper)" > /dev/null; then ok "Umbra's login screen"; else warn "The login screen could not be installed, the old one stays"; fi
@@ -273,8 +367,17 @@ case "${1:-}" in
   status)
     if [[ "$(theme_now)" != umbra || ! -d "$themes/umbra" ]]; then echo none
     elif [[ "$(cat "$themes/umbra/made-from" 2> /dev/null)" == "$(made_from)" ]]; then echo current; else echo outdated; fi ;;
+  follow)
+    [[ $EUID -ne 0 ]] || die "Run it as yourself, it asks for your password when needed"
+    step "Boot menu"; echo "  Drawing the picture"; sync_menu || exit 1
+    sudo bash "$self" __follow "$drop" ;;
+  unfollow) sudo bash "$self" __unfollow && ok "The boot menu stays as it is now" ;;
+  sync) following || exit 0; sleep 2; sync_menu ;;      # switchwall.sh calls this after every change
   undo) sudo bash "$self" __undo ;;
   __install) root_install "$2" ;;
-  __undo) root_undo ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$self"; [[ -z "${1:-}" ]] || exit 2 ;;
+  __undo) root_unfollow; root_undo ;;
+  __menu) root_menu "$2" ;;
+  __follow) root_follow "$2" ;;
+  __unfollow) root_unfollow ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$self"; [[ -z "${1:-}" ]] || exit 2 ;;
 esac
