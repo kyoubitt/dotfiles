@@ -26,8 +26,8 @@ Variants {
 
         // Wallpaper source
         readonly property string wallpaperSource: {
-            if (wBg.useMainWallpaper ?? true) return Config.options.background.wallpaperPath;
-            return wBg.wallpaperPath || Config.options.background.wallpaperPath;
+            if (wBg.useMainWallpaper ?? true) return WallpaperState.still;
+            return wBg.wallpaperPath || WallpaperState.still;
         }
 
         readonly property string wallpaperUrl: {
@@ -108,6 +108,7 @@ Variants {
                 id: wallpaper
                 anchors.fill: parent
                 source: panelRoot.wallpaperUrl
+                ahead: WallpaperState.ahead === "" ? "" : "file://" + WallpaperState.ahead
                 video: (panelRoot.wBg.useMainWallpaper ?? true) && (WallpaperState.options.video ?? true) ? WallpaperState.video : ""
                 paused: !panelRoot.visible || GlobalStates.screenLocked || GameMode.active || WallpaperState.picking || ((WallpaperState.options.battery ?? true) && UPower.onBattery)
 

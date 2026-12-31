@@ -93,7 +93,7 @@ Singleton {
         if (!path || path.length === 0) return
         // colours seen before are shown at once, the script brings the rest. It keeps the order itself when several are picked in a row
         Palettes.show(Palettes.keyOf(Config.options?.bars?.theme ?? "", root.stillOf(path), Config.options?.colours?.accent ?? ""), null)
-        Quickshell.execDetached(["bash", "-c", 'exec "$1" --image "$2" --mode "$3" > "${XDG_RUNTIME_DIR:-/tmp}/umbra-colours.log" 2>&1', "_", Directories.wallpaperSwitchScriptPath, path, darkMode ? "dark" : "light"])
+        Quickshell.execDetached(["nice", "-n", "10", "bash", "-c", 'exec "$1" --image "$2" --mode "$3" > "${XDG_RUNTIME_DIR:-/tmp}/umbra-colours.log" 2>&1', "_", Directories.wallpaperSwitchScriptPath, path, darkMode ? "dark" : "light"])
         root.changed()
     }
 

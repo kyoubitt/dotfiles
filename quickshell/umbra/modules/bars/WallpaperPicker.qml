@@ -74,6 +74,10 @@ Scope {
     function mod(a: int, b: int): int { return b > 0 ? (a % b + b) % b : 0 }
     readonly property var item: view.length > 0 ? view[mod(index, view.length)] : null
     function jump(i: int): void { root.glide = false; root.index = i; root.pos = Qt.binding(() => root.index); root.glide = true; root.mark() }
+    // once it rests on one, that one is loaded in full, so Enter shows it at once
+    readonly property string resting: root.open && root.item && !root.item.video && (!root.online || root.item.have) ? root.item.path : ""
+    onRestingChanged: { WallpaperState.ahead = ""; if (resting !== "") rest.restart(); else rest.stop() }
+    Timer { id: rest; interval: 200; onTriggered: WallpaperState.ahead = root.resting }
     function mark(): void { root.focused = root.item?.path ?? "" }
     function move(by: int): void {
         if (root.view.length < 2) return

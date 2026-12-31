@@ -22,8 +22,15 @@ Singleton {
     readonly property var fancy: [{ v: "sand", l: "Sand" }, { v: "ripple", l: "Ripple" }, { v: "burn", l: "Burn" }, { v: "ink", l: "Ink" }, { v: "curl", l: "Page curl" }, { v: "shatter", l: "Shatter" }, { v: "pixelate", l: "Pixelate" }, { v: "glitch", l: "Glitch" }, { v: "slats", l: "Slats" }, { v: "swirl", l: "Swirl" }]
     readonly property var simple: [{ v: "fade", l: "Fade" }, { v: "zoom", l: "Zoom" }, { v: "circle", l: "Circle" }, { v: "blinds", l: "Blinds" }, { v: "open", l: "From the middle" }, { v: "wipe-l", l: "From the left" }, { v: "wipe-r", l: "From the right" }, { v: "wipe-u", l: "From the top" }, { v: "wipe-d", l: "From the bottom" }]
     readonly property var kinds: fancy.concat(simple).map(k => k.v)
-    readonly property string still: Config.options?.background?.wallpaperPath ?? ""      // always a picture
-    readonly property string video: Config.options?.background?.videoPath ?? ""
+    readonly property string saved: Config.options?.background?.wallpaperPath ?? ""
+    readonly property string still: coming || saved                                      // always a picture
+    readonly property string video: coming !== "" ? "" : Config.options?.background?.videoPath ?? ""
+    // A picked picture is shown at once; switchwall.sh writes it to the settings a moment later.
+    property string coming: ""
+    property var asked: []                 // picked just now: one of these being saved is no reason to go back to it
+    onSavedChanged: if (root.coming !== "" && (root.saved === root.coming || !root.asked.includes(root.saved))) root.coming = ""
+    Timer { id: late; interval: 15000; onTriggered: { root.coming = ""; root.asked = [] } }      // never saved: show what is
+    property string ahead: ""              // the picker rests on this one: the stages load it already
     readonly property string current: video || still                                     // what was picked
     property bool picking: false           // the picker is open
 
@@ -63,6 +70,10 @@ Singleton {
     function apply(path: string, kind: string, ox: real, oy: real): void {
         if (!path || path === root.current) return
         root.change = { url: String(Qt.resolvedUrl("file://" + Wallpapers.stillOf(path))), kind: kind && kind.length > 0 && root.fixedKind === "random" ? kind : root.pickKind(), x: ox, y: oy, seed: Math.random() * 9 }
+        const still = Wallpapers.stillOf(path)
+        root.asked = root.asked.concat([still])
+        if (still === path) root.coming = path             // a video's picture may not be made yet
+        late.restart()
         Wallpapers.apply(path)
         root.history = [path].concat(root.history.filter(h => h !== path)).slice(0, 40)
         root.save()

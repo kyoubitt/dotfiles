@@ -46,7 +46,7 @@ def main():
         sys.exit(1)
     img_path = args[0]
     try:
-        img = np.asarray(Image.open(img_path).convert("RGB")).astype("float")
+        img = np.asarray(Image.open(img_path).convert("RGB"))[::4, ::4].astype("float")      # one pixel in 16 says the same, ten times as fast
     except OSError:
         print("scheme-tonal-spot")
         sys.exit(1)

@@ -66,6 +66,10 @@ Item {
         settle.restart()
     }
 
+    // Kept ready for `probe`, which asks for the same file in the same size and so has it at once.
+    property url ahead
+    Image { visible: false; asynchronous: true; source: root.ahead; sourceSize: Qt.size(root.width, root.height) }
+
     // Loads the incoming picture before anything moves, so a transition never starts on a blank.
     Image {
         id: probe
