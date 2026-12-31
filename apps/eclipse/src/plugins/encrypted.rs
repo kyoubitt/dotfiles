@@ -17,7 +17,7 @@ use crate::fs::drives::{MOUNT_ROOTS, mount_points};
 use crate::i18n::{tr, trf};
 use crate::ui::icons;
 use crate::ui::material::{self, FooterSpec};
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// How often the list of volumes is read again, to see drives plugged in or unlocked elsewhere.
 const REFRESH: Duration = Duration::from_secs(4);
@@ -332,7 +332,7 @@ impl Plugin for Encrypted {
                             if let (Some(mount), Some(dir)) = (&mount, &self.dir)
                                 && dir.starts_with(mount)
                             {
-                                self.reaction = Some(Reaction::Open(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))));
+                                self.reaction = Some(Reaction::Open(crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/"))));
                             }
                         }
                         Err(err) => self.messages.push(trf("Could not lock “{}”: {}", &[&name, &err])),
@@ -412,7 +412,7 @@ impl Plugin for Encrypted {
         self.prompt = None;
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(mut prompt) = self.prompt.take() else { return false };
         let mut submit = false;
         ui.label(egui::RichText::new(tr("This drive is encrypted. Enter its passphrase to unlock it.")).size(material::FONT_BODY).color(theme.subtext0));

@@ -78,6 +78,8 @@ If an extra package fails, only the feature that needs it is missing, and the in
 | `Mod+E`, `Mod+B` | files, browser |
 | `Mod+V` | clipboard history |
 | `Print` | screenshot or recording |
+| `Alt+Z` | capture panel: record, Instant Replay, clips |
+| `Alt+F10` | save the last moments |
 | `Mod+D`, `Mod+N` | left and right panel |
 | `Mod+Shift+Q`, `Mod+Shift+E` | lock, power menu |
 | `Mod+Shift+Escape` | the most important keys on one page |
@@ -168,22 +170,6 @@ Anything newer that is in the way goes to a new backup. The installed packages s
 
 ## Credits and licences
 
-Umbra is MIT ([LICENSE](LICENSE)), except for the parts that came from other people. Those keep their own licence:
+Umbra by kyoubitt, with parts from serpantinum by ilyamiro. Everything else is in [CREDITS.md](CREDITS.md).
 
-| Part | From | Licence |
-| --- | --- | --- |
-| `quickshell/umbra/modules/bars/ilya/` | serpantinum by ilyamiro, ported and changed | [AGPL-3.0](quickshell/umbra/modules/bars/ilya/LICENSE) |
-| `quickshell/umbra/modules/lockScreen/serp/` (ported and changed), `modules/bars/FingerReader.qml`, `modules/sessionScreen/` (hold to confirm), `modules/bars/EqSliders.qml`, `EqPresets.qml`, `shaders/eq_lightning.frag`, the sounds in `modules/bars/ilya/assets/sounds/` | [serpantinum](https://github.com/ilyamiro/serpantinum) by ilyamiro | [AGPL-3.0](quickshell/umbra/modules/lockScreen/serp/LICENSE) |
-| `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
-| `installer/ui/font/icons.ttf` | [Material Symbols](https://github.com/google/material-design-icons) by Google, cut down | [Apache-2.0](installer/ui/font/LICENCE.md) |
-| `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
-| `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording), the shapes of the password on the login screen (`sddm/umbra-login/LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
-| `apps/eclipse/`, the file manager | its authors are named in the licence; fonts and libraries in its [README](apps/eclipse/README.md) | [MIT](apps/eclipse/LICENSE) |
-| `cursors/Future-cursors-Black/` | [Future Cursors](https://github.com/yeyushengfan258/Future-cursors) by yeyushengfan258, drawn again in more sizes | [GPL-3.0](cursors/Future-cursors-Black/LICENSE) |
-| `fonts/sumi-maple/` | the letters of [Maple Mono](https://github.com/subframe7536/maple-font), everything else from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), icons from [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | [OFL-1.1](fonts/sumi-maple/OFL.txt) |
-| `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |
-| `quickshell/umbra/modules/common/widgets/shapes/` | | [its own](quickshell/umbra/modules/common/widgets/shapes/LICENSE) |
-
-Orbit's icons are from [Lucide](https://lucide.dev) (ISC).
-
-The shell runs as one program, so if you share it whole, the AGPL-3.0 terms apply to it. The wallpapers belong to their artists.
+Umbra's own code is MIT ([LICENSE](LICENSE)). The borrowed parts keep their own licences, and if you share the shell whole, the AGPL-3.0 terms apply to it.

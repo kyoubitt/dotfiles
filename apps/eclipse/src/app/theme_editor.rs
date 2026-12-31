@@ -43,7 +43,7 @@ impl EclipseApp {
         self.theme_draft = Some(match saved {
             Some(c) => ThemeDraft { id: Some(c.id), name: c.name, colors: c.colors, focus_name: false },
             None => {
-                let current = if self.settings.theme == "system" { self.system_theme } else { SerpantinumTheme::from_settings(&self.settings) };
+                let current = if self.settings.theme == "system" { self.system_theme } else { ShellTheme::from_settings(&self.settings) };
                 ThemeDraft { id: None, name: String::new(), colors: ThemeColors::from_theme(&current), focus_name: true }
             }
         });
@@ -308,7 +308,7 @@ fn unique_id(name: &str, taken: &[CustomTheme]) -> String {
 }
 
 /// A miniature window in the palette being edited: sidebar, list, selected row and the accents.
-fn preview(ui: &mut egui::Ui, t: &SerpantinumTheme) {
+fn preview(ui: &mut egui::Ui, t: &ShellTheme) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 150.0), egui::Sense::hover());
     let painter = ui.painter();
     let round = |r: u8| egui::CornerRadius::same(r);
@@ -348,7 +348,7 @@ fn preview(ui: &mut egui::Ui, t: &SerpantinumTheme) {
 
 /// Every palette there is, searchable, to copy into the custom theme; the one that matches the
 /// current colors is lit.
-fn start_from(ui: &mut egui::Ui, theme: &SerpantinumTheme, system: &SerpantinumTheme, current: &ThemeColors) -> Option<ThemeColors> {
+fn start_from(ui: &mut egui::Ui, theme: &ShellTheme, system: &ShellTheme, current: &ThemeColors) -> Option<ThemeColors> {
     let memory = ui.make_persistent_id("theme_start_query");
     let mut query = ui.data_mut(|d| d.get_temp::<String>(memory)).unwrap_or_default();
     material::input_frame(theme).show(ui, |ui| {
@@ -402,7 +402,7 @@ struct Row {
 }
 
 /// One color: its swatch, its name and its hex code, on a row of fixed height so every row lines up.
-fn color_row(ui: &mut egui::Ui, key: &'static str, label: &str, value: &mut String, theme: &SerpantinumTheme, open: bool) -> Row {
+fn color_row(ui: &mut egui::Ui, key: &'static str, label: &str, value: &mut String, theme: &ShellTheme, open: bool) -> Row {
     let ctx = ui.ctx().clone();
     let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::hover());
     let mut out = Row { changed: false, toggled: false, swatch: egui::Rect::NOTHING };
@@ -453,7 +453,7 @@ fn color_row(ui: &mut egui::Ui, key: &'static str, label: &str, value: &mut Stri
 
 /// The floating color picker: a square for saturation and brightness, a bar for the hue and the
 /// code of the result. Returns whether the color changed, and whether a click outside closed it.
-fn color_picker_popup(ctx: &egui::Context, theme: &SerpantinumTheme, key: &str, anchor: egui::Rect, value: &mut String) -> (bool, bool) {
+fn color_picker_popup(ctx: &egui::Context, theme: &ShellTheme, key: &str, anchor: egui::Rect, value: &mut String) -> (bool, bool) {
     let current = theme::parse_hex(value).unwrap_or(Color32::GRAY);
     let rgb = [current.r(), current.g(), current.b()];
     // The hue is kept between frames: grey and black have none to read back from the code

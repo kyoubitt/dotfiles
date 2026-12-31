@@ -47,7 +47,7 @@ Item {
                 id: tank
                 width: 148; height: 148
                 Rectangle { anchors.fill: parent; radius: width / 2; color: BarStyle.card }
-                Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; moving: root.plugged && !root.full }
+                Tank { anchors.fill: parent; visible: root.ready; level: root.shown; tone: root.tone; stirred: root.plugged && !root.full }
                 // the number twice: light over the glass, dark where the liquid is
                 component Figure: Column {
                     property color ink

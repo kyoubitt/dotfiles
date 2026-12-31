@@ -71,7 +71,7 @@ doctor() {
   for item in niri awww wallust matugen jq swayidle wlsunset cliphist wl-copy cava playerctl brightnessctl notify-send; do
     if command -v "$item" > /dev/null; then ok "$item"; else no "$item" "run install.sh --update"; fi
   done
-  if python3 -c 'import materialyoucolor, PIL, numpy' 2> /dev/null; then ok "python colour libraries"; else no "python colour libraries" "run install.sh --update"; fi
+  if python3 -c 'import PIL, numpy' 2> /dev/null; then ok "python colour libraries"; else no "python colour libraries" "run install.sh --update"; fi
 
   echo "Colours"
   for item in "$HOME/.cache/wallust/colors.json" "$state/quickshell/user/generated/colors.json" "$conf/ghostty/colors"; do

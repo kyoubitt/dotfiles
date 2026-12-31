@@ -1,103 +1,35 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
 
+// What happens when nobody is there: the screen goes dark, the lock comes, the computer sleeps. swayidle keeps the time.
 Singleton {
     id: root
 
-    property bool inhibit: false
-    readonly property int screenOffTimeout: Config.options?.idle?.screenOffTimeout ?? 300
-    readonly property int lockTimeout: Config.options?.idle?.lockTimeout ?? 600
-    readonly property int suspendTimeout: Config.options?.idle?.suspendTimeout ?? 0
+    readonly property var options: Config.options?.idle ?? null
+    readonly property bool inhibit: Persistent.states.idle.inhibit
+    function toggleInhibit(on = null): void { Persistent.states.idle.inhibit = on ?? !inhibit }
 
-    onScreenOffTimeoutChanged: _restartSwayidle()
-    onLockTimeoutChanged: _restartSwayidle()
-    onSuspendTimeoutChanged: _restartSwayidle()
-    onInhibitChanged: _restartSwayidle()
-
-    function toggleInhibit(active = null) {
-        if (active !== null) {
-            inhibit = active;
-        } else {
-            inhibit = !inhibit;
-        }
-        Persistent.states.idle.inhibit = inhibit;
+    readonly property var command: {
+        const { screenOffTimeout: dark, lockTimeout: lock, suspendTimeout: sleep, lockBeforeSleep: first } = options ?? {}
+        const locks = "qs ipc --pid " + Quickshell.processId + " call lockScreen lock", list = []
+        if (dark > 0) list.push("timeout", dark, "niri msg action power-off-monitors", "resume", "niri msg action power-on-monitors")
+        // locked before it sleeps, whatever the lock's own time says
+        const at = sleep > 0 && first ? Math.min(lock > 0 ? lock : Infinity, Math.max(1, sleep - 5)) : lock
+        if (at > 0) list.push("timeout", at, locks)
+        if (sleep > 0) list.push("timeout", sleep, "systemctl suspend -i")
+        if (first) list.push("before-sleep", locks + "Now")
+        // Our own child, so that only this one is ever stopped: another session has its own. It goes when the shell goes,
+        // also when that crashes.
+        return ["setpriv", "--pdeathsig", "TERM", "swayidle", "-w", ...list.map(String)]
     }
-
-    function _restartSwayidle() {
-        _stopSwayidle()
-        if (!inhibit) _startSwayidleDelayed.start()
-    }
-
-    function _stopSwayidle() { watcher.running = false }
-
-    // Our own child, so that only this one is ever stopped: another session has its own. It goes when the shell goes,
-    // also when that crashes.
+    readonly property bool wanted: Config.ready && Persistent.ready && !inhibit
+    onCommandChanged: again.restart()
+    onWantedChanged: again.restart()
+    // several settings may change at once
+    Timer { id: again; interval: 200; onTriggered: { watcher.running = false; watcher.command = root.command; watcher.running = root.wanted } }
     Process { id: watcher }
-
-    function _startSwayidle() {
-        if (inhibit) return
-
-        const cmd = ["/usr/bin/setpriv", "--pdeathsig", "TERM", "/usr/bin/swayidle", "-w"]
-        const lockBeforeSleep = Config.options?.idle?.lockBeforeSleep !== false
-        // Native WlSessionLock+PAM lock screen (modules/lockScreen/LockScreen.qml)
-        // is the only lock screen now - gtklock has been removed.
-        const lockCommand = "/usr/bin/qs ipc --pid " + Quickshell.processId + " call lockScreen lock"
-
-        if (screenOffTimeout > 0) {
-            cmd.push("timeout", screenOffTimeout.toString(), "/usr/bin/niri msg action power-off-monitors", "resume", "/usr/bin/niri msg action power-on-monitors")
-        }
-
-        // Determine effective lock timeout
-        // If suspend is configured and lockBeforeSleep is enabled, ensure lock happens before suspend
-        let effectiveLockTimeout = lockTimeout
-        if (suspendTimeout > 0 && lockBeforeSleep) {
-            // Lock should happen before suspend - use 5 seconds before suspend if lockTimeout is 0 or > suspendTimeout
-            const lockBeforeSuspendTime = Math.max(1, suspendTimeout - 5)
-            if (lockTimeout <= 0 || lockTimeout > lockBeforeSuspendTime) {
-                effectiveLockTimeout = lockBeforeSuspendTime
-            }
-        }
-
-        if (effectiveLockTimeout > 0) {
-            cmd.push("timeout", effectiveLockTimeout.toString(), lockCommand)
-        }
-
-        if (suspendTimeout > 0) {
-            cmd.push("timeout", suspendTimeout.toString(), "/usr/bin/systemctl suspend -i")
-        }
-
-        if (lockBeforeSleep) {
-            cmd.push("before-sleep", lockCommand + "Now")
-        }
-
-        watcher.command = cmd
-        watcher.running = true
-    }
-
-    Timer {
-        id: _startSwayidleDelayed
-        interval: 200
-        onTriggered: root._startSwayidle()
-    }
-
-    Connections {
-        target: Config
-        function onReadyChanged() {
-            if (Config.ready) root._restartSwayidle()
-        }
-    }
-
-    Connections {
-        target: Persistent
-        function onReadyChanged() {
-            if (Persistent.ready && Persistent.states?.idle?.inhibit)
-                root.inhibit = true
-        }
-    }
-
 }

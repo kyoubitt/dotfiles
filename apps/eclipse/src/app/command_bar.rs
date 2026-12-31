@@ -341,7 +341,7 @@ mod tests {
         let work = std::env::temp_dir().join(format!("eclipse_command_bar_{}", std::process::id()));
         std::fs::create_dir_all(work.join("in")).unwrap();
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(work.join("in"), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(work.join("in"), ShellTheme::default(), Settings::default(), &ctx);
         app.open_command_bar();
         let runs = |app: &EclipseApp, a| app.command_bar.entries.iter().any(|e| e.go == Go::Run(a));
         assert!(runs(&app, Action::NewFolder) && runs(&app, Action::ParentFolder));
@@ -351,7 +351,7 @@ mod tests {
         app.run_command(&ctx, Go::Run(Action::ParentFolder));
         assert!(!app.command_bar.open);
         assert!(app.is_act_pressed(&ctx, Action::ParentFolder) && !app.is_act_pressed(&ctx, Action::Trash));
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| app.handle_keyboard_inputs(ui.ctx()));
+        ctx.run_ui(egui::RawInput::default(), |ui| app.handle_keyboard_inputs(ui.ctx())).textures_delta.clear();
         assert_eq!(app.current_path, work.canonicalize().unwrap());
         assert!(!app.is_act_pressed(&ctx, Action::ParentFolder), "it runs once");
         let _ = std::fs::remove_dir_all(&work);

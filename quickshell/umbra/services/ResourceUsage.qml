@@ -40,6 +40,31 @@ Singleton {
     }
     function releaseKeepAlive(): void { _keepers = Math.max(0, _keepers - 1) }
 
+    property var _plug: null
+    Component.onCompleted: {
+        if (Quickshell.env("UMBRA_WINDOWS") !== "1") return
+        const c = Qt.createComponent("VitalsPlug.qml")
+        if (c.status === Component.Ready) _plug = c.createObject(root)
+    }
+    function sample(): void {
+        if (!_plug) { if (!sampler.running) sampler.running = true; return }
+        const v = _plug.read()
+        if (_prevTotal >= 0 && v.total > _prevTotal) cpuUsage = Math.max(0, Math.min(1, 1 - (v.idle - _prevIdle) / (v.total - _prevTotal)))
+        _prevIdle = v.idle; _prevTotal = v.total
+        cpuUsageHistory = _push(cpuUsageHistory, cpuUsage)
+        memoryUsedPercentage = v.memTotal > 0 ? 1 - v.memFree / v.memTotal : 0
+        memoryUsageHistory = _push(memoryUsageHistory, memoryUsedPercentage)
+        memoryUsedGb = (v.memTotal - v.memFree) / 1048576
+        diskUsedPercentage = v.diskPart; diskTotalGb = v.diskTotal / 1048576; diskUsedGb = v.diskUsed / 1048576
+        gpuAvailable = v.gpu >= 0
+        if (gpuAvailable) {
+            const g = Math.min(1, v.gpu / 100)
+            gpuUsage = gpuUsageHistory.length ? gpuUsage * 0.88 + g * 0.12 : g
+            gpuUsageHistory = _push(gpuUsageHistory, gpuUsage)
+        }
+        if (v.temp >= 0) { cpuTemp = v.temp / 1000; cpuTempHistory = _push(cpuTempHistory, tempPercentage) }
+    }
+
     function _push(list: var, value: real): var {
         const next = list.concat([value])
         return next.length > 60 ? next.slice(next.length - 60) : next
@@ -47,6 +72,7 @@ Singleton {
 
     Process {
         id: sampler
+        // the slow way, for when there is no plugin
         command: ["sh", "-c", "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; df -P / | tail -1; echo GPU:$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo TEMP:$(for d in /sys/class/hwmon/hwmon*; do case $(cat $d/name 2>/dev/null) in k10temp|coretemp) cat $d/temp1_input; break;; esac; done)"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -90,12 +116,12 @@ Singleton {
         }
     }
     // right after the first reading, take the second one quickly so the number shows at once
-    Timer { id: firstGap; interval: 400; onTriggered: if (!sampler.running) sampler.running = true }
+    Timer { id: firstGap; interval: 400; onTriggered: root.sample() }
     Timer {
         interval: 1000
         running: root._keepers > 0
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!sampler.running) sampler.running = true
+        onTriggered: root.sample()
     }
 }

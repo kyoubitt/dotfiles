@@ -1,69 +1,32 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
-import qs.modules.common.functions
-import qs.services
 import QtCore
 import QtQuick
 import Quickshell
 
+// Where things are, as plain paths.
 Singleton {
-    // XDG Dirs, with "file://"
-    readonly property string home: StandardPaths.standardLocations(StandardPaths.HomeLocation)[0]
-    readonly property string config: StandardPaths.standardLocations(StandardPaths.ConfigLocation)[0]
-    readonly property string state: StandardPaths.standardLocations(StandardPaths.StateLocation)[0]
-    readonly property string cache: StandardPaths.standardLocations(StandardPaths.CacheLocation)[0]
-    readonly property string genericCache: StandardPaths.standardLocations(StandardPaths.GenericCacheLocation)[0]
-    readonly property string documents: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-    readonly property string downloads: StandardPaths.standardLocations(StandardPaths.DownloadLocation)[0]
-    readonly property string pictures: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
-    readonly property string music: StandardPaths.standardLocations(StandardPaths.MusicLocation)[0]
-    readonly property string videos: StandardPaths.standardLocations(StandardPaths.MoviesLocation)[0]
+    readonly property string home: Quickshell.env("HOME")
+    function xdg(name: string, usual: string): string { return Quickshell.env(name) || home + usual }
+    readonly property string genericCache: xdg("XDG_CACHE_HOME", "/.cache")
+    readonly property string pictures: String(StandardPaths.writableLocation(StandardPaths.PicturesLocation)).replace("file://", "")
+    // the shell's own: what it remembers, and what it can make again
+    readonly property string state: xdg("XDG_STATE_HOME", "/.local/state") + "/quickshell"
+    readonly property string cache: genericCache + "/quickshell"
+    readonly property string shellConfig: xdg("XDG_CONFIG_HOME", "/.config") + "/umbra-shell"
+    readonly property string shellConfigPath: shellConfig + "/config.json"
+    readonly property string todoPath: state + "/user/todo.json"
+    readonly property string notificationsPath: state + "/user/notifications.json"
+    readonly property string shadesPath: state + "/user/generated/colors.json"
+    // and the parts of its folder that are used from outside QML
+    readonly property string assetsPath: Quickshell.shellPath("assets")
+    readonly property string wallpaperSwitchScriptPath: Quickshell.shellPath("scripts/colors/switchwall.sh")
 
-    // Other dirs used by the shell, without "file://"
-    property string assetsPath: Quickshell.shellPath("assets")
-    property string scriptPath: Quickshell.shellPath("scripts")
-    property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
-    // User avatar paths
-    property string userAvatarPathAccountsService: FileUtils.trimFileProtocol(`/var/lib/AccountsService/icons/${SystemInfo.username}`)
-    property string userAvatarPathRicersAndWeirdSystems: FileUtils.trimFileProtocol(`${Directories.home}/.face`)
-    property string userAvatarPathRicersAndWeirdSystems2: FileUtils.trimFileProtocol(`${Directories.home}/.face.icon`)
-    property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
-    property string tempImages: "/tmp/quickshell/media/images"
-    property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/umbra-shell`)
-    property string shellConfigName: "config.json"
-    property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
-    property string todoPath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo.json`)
-    property string notificationsPath: FileUtils.trimFileProtocol(`${Directories.state}/user/notifications.json`)
-    property string generatedMaterialThemePath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/colors.json`)
-    property string generatedWallpaperCategoryPath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/wallpaper/category.txt`)
-    property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
-    property string wallpaperSwitchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/colors/switchwall.sh`)
-    property string userActions: FileUtils.trimFileProtocol(`${Directories.shellConfig}/actions`)
-    // Cleanup on init
-    Component.onCompleted: {
-        Quickshell.execDetached(["mkdir", "-p", `${shellConfig}`])
-        Quickshell.execDetached(["mkdir", "-p", FileUtils.trimFileProtocol(`${state}/user`)])
-        Quickshell.execDetached(["mkdir", "-p", `${favicons}`])
-        Quickshell.execDetached(["rm", "-rf", `${coverArt}`])
-        Quickshell.execDetached(["mkdir", "-p", `${coverArt}`])
-        Quickshell.execDetached(["rm", "-rf", `${cliphistDecode}`])
-        Quickshell.execDetached(["mkdir", "-p", `${cliphistDecode}`])
-        Quickshell.execDetached(["mkdir", "-p", `${userActions}`])
-        Quickshell.execDetached(["rm", "-rf", `${tempImages}`])
-    }
+    // your picture: the one from the settings, else the one the login screen has, else the old ways
+    readonly property string loginPicture: "/var/lib/AccountsService/icons/" + Quickshell.env("USER")
+    readonly property string face: home + "/.face"
+    readonly property string faceIcon: home + "/.face.icon"
+    readonly property var avatars: [Config.options?.account?.avatar ?? "", loginPicture, face, faceIcon].filter(p => p !== "")
 
-    // For the vendored iRiS cards (modules/iris): profile picture lookup and
-    // a cache folder for their generated files.
-    readonly property string stateUserPath: `${FileUtils.trimFileProtocol(Directories.genericCache)}/iris`
-    readonly property var userAvatarPaths: [
-        Config.options?.account?.avatar ?? "",
-        userAvatarPathAccountsService,
-        userAvatarPathRicersAndWeirdSystems,
-        userAvatarPathRicersAndWeirdSystems2,
-    ].filter(p => p && p.length > 0)
-    readonly property string userAvatarSourcePrimary: userAvatarPaths.length > 0 ? userAvatarPaths[0] : ""
-    function avatarSourceAt(index: int): string {
-        return index >= 0 && index < userAvatarPaths.length ? "file://" + userAvatarPaths[index] : ""
-    }
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", shellConfig, state + "/user/generated", cache + "/media"])
 }

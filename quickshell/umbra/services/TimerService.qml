@@ -1,171 +1,60 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
-import qs.services
+import QtQuick
+import Quickshell
 import qs.modules.common
 
-import Quickshell
-import Quickshell.Io
-import QtQuick
-
-/**
- * Countdown and stopwatch. Focus has its own service (Focus.qml).
- */
+// A stopwatch and a countdown. Both only remember when they began, so they are right after a restart too; a pause turns that
+// into how long they had run. Focus has a service of its own.
 Singleton {
     id: root
 
-    property bool stopwatchRunning: Persistent.states?.timer?.stopwatch?.running ?? false
-    property bool stopwatchPaused: Persistent.states?.timer?.stopwatch?.paused ?? false
+    readonly property var watch: Persistent.states.timer.stopwatch
+    readonly property var count: Persistent.states.timer.countdown
+    // what an older version has left behind counts from another day
+    function ran(it: var, now: real): real { const t = it.paused ? it.start : now - it.start; return !it.running || t < 0 || t > 3e8 ? 0 : t }
+    function flip(it: var, now: real): void { const t = ran(it, now); it.start = it.paused ? now - t : t; it.paused = !it.paused }
+    readonly property bool ready: Persistent.ready
+    onReadyChanged: { lookWatch(); lookCount() }
+
+    // ---- the stopwatch, in hundredths
+    readonly property bool stopwatchRunning: watch.running
+    readonly property bool stopwatchPaused: watch.paused
+    readonly property var stopwatchLaps: watch.laps
     property int stopwatchTime: 0
-    property int stopwatchStart: Persistent.states?.timer?.stopwatch?.start ?? 0
-    property var stopwatchLaps: Persistent.states?.timer?.stopwatch?.laps ?? []
-
-    // Countdown Timer
-    property bool countdownRunning: Persistent.states?.timer?.countdown?.running ?? false
-    property bool countdownPaused: Persistent.states?.timer?.countdown?.paused ?? false
-    property int countdownDuration: Persistent.states?.timer?.countdown?.duration ?? 300
-    property int countdownSecondsLeft: countdownDuration
-
-    // Initialize when Persistent is ready
-    Connections {
-        target: Persistent
-        function onReadyChanged() {
-            if (Persistent.ready) {
-                // Reset local state if not running (don't write to Persistent, just sync local vars)
-                if (!root.stopwatchRunning) {
-                    root.stopwatchTime = 0
-                }
-                if (!root.countdownRunning) {
-                    root.countdownSecondsLeft = root.countdownDuration
-                }
-            }
-        }
+    function hundredths(): real { return Math.floor(Date.now() / 10) }
+    function lookWatch(): void { stopwatchTime = ran(watch, hundredths()) }
+    Timer { interval: 33; repeat: true; running: root.stopwatchRunning && !root.stopwatchPaused; onTriggered: root.lookWatch() }
+    function toggleStopwatch(): void {
+        if (watch.running) flip(watch, hundredths())
+        else { watch.laps = []; watch.paused = false; watch.start = hundredths(); watch.running = true }
+        lookWatch()
     }
+    function stopwatchRecordLap(): void { watch.laps = [...watch.laps, stopwatchTime] }
+    function stopwatchReset(): void { watch.running = false; watch.paused = false; watch.laps = []; lookWatch() }
 
-    function getCurrentTimeInSeconds() {
-        return Math.floor(Date.now() / 1000);
+    // ---- the countdown, in seconds
+    readonly property bool countdownRunning: count.running
+    readonly property bool countdownPaused: count.paused
+    readonly property int countdownDuration: count.duration
+    property int countdownSecondsLeft: 0
+    function seconds(): real { return Math.floor(Date.now() / 1000) }
+    function lookCount(): void {
+        countdownSecondsLeft = Math.max(0, count.duration - ran(count, seconds()))
+        if (count.running && countdownSecondsLeft === 0) ring()
     }
-
-    function getCurrentTimeIn10ms() {  // Stopwatch uses 10ms
-        return Math.floor(Date.now() / 10);
+    function ring(): void {
+        resetCountdown()
+        Quickshell.execDetached(["notify-send", "-a", "Shell", "-i", "alarm-symbolic", "Timer", "Time's up!"])
+        if (Config.options?.sounds?.timer ?? false) Audio.playSystemSound("alarm-clock-elapsed")
     }
-
-    function refreshSecondTimers(): void {
-        if (!Persistent.ready) return;
-        if (root.countdownRunning && !root.countdownPaused) root.refreshCountdown();
-    }
-
-    SystemClock {
-        precision: SystemClock.Seconds
-        enabled: Persistent.ready && root.countdownRunning && !root.countdownPaused
-        // Let start/resume finish writing its timestamp before the first refresh.
-        onDateChanged: Qt.callLater(root.refreshSecondTimers)
-    }
-
-    // Stopwatch
-    function refreshStopwatch() {  // Stopwatch stores time in 10ms
-        stopwatchTime = getCurrentTimeIn10ms() - stopwatchStart;
-    }
-
-    Timer {
-        id: stopwatchTimer
-        interval: 33
-        running: root.stopwatchRunning && !root.stopwatchPaused
-        repeat: true
-        onTriggered: refreshStopwatch()
-    }
-
-    function toggleStopwatch() {
-        if (root.stopwatchRunning) {
-            Persistent.states.timer.stopwatch.paused = !stopwatchPaused;
-            if (!stopwatchPaused) {
-                // Resuming - adjust start time
-                Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
-            }
-        } else {
-            if (stopwatchTime === 0) Persistent.states.timer.stopwatch.laps = [];
-            Persistent.states.timer.stopwatch.running = true;
-            Persistent.states.timer.stopwatch.paused = false;
-            Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
-        }
-    }
-
-    function stopwatchReset() {
-        stopwatchTime = 0;
-        Persistent.states.timer.stopwatch.laps = [];
-        Persistent.states.timer.stopwatch.running = false;
-        Persistent.states.timer.stopwatch.paused = false;
-    }
-
-    function stopwatchRecordLap() {
-        const laps = (Persistent.states?.timer?.stopwatch?.laps ?? []).slice(0)
-        laps.push(stopwatchTime)
-        Persistent.states.timer.stopwatch.laps = laps
-    }
-
-    // Countdown Timer
-    function refreshCountdown() {
-        const elapsed = getCurrentTimeInSeconds() - Persistent.states.timer.countdown.start;
-        countdownSecondsLeft = Math.max(0, countdownDuration - elapsed);
-        
-        if (countdownSecondsLeft <= 0 && countdownRunning) {
-            Persistent.states.timer.countdown.running = false;
-            Persistent.states.timer.countdown.paused = false;
-            Quickshell.execDetached(["/usr/bin/notify-send", "Timer", Translation.tr("Time's up!"), "-a", "Shell", "-i", "alarm-symbolic"]);
-            if (Config.options?.sounds?.timer ?? false) {
-                Audio.playEvent("timerDone");
-            }
-        }
-    }
-
+    SystemClock { precision: SystemClock.Seconds; enabled: root.countdownRunning && !root.countdownPaused; onDateChanged: root.lookCount() }
     function toggleCountdown(): void {
-        if (countdownRunning) {
-            Persistent.states.timer.countdown.paused = !countdownPaused;
-            if (!countdownPaused) {
-                // Resuming - adjust start time
-                Persistent.states.timer.countdown.start = getCurrentTimeInSeconds() - (countdownDuration - countdownSecondsLeft);
-            }
-        } else {
-            Persistent.states.timer.countdown.running = true;
-            Persistent.states.timer.countdown.paused = false;
-            Persistent.states.timer.countdown.start = getCurrentTimeInSeconds() - (countdownDuration - countdownSecondsLeft);
-        }
+        if (count.running) flip(count, seconds())
+        else { count.paused = false; count.start = seconds(); count.running = true }
+        lookCount()
     }
-
-    function resetCountdown(): void {
-        Persistent.states.timer.countdown.running = false;
-        Persistent.states.timer.countdown.paused = false;
-        countdownSecondsLeft = countdownDuration;
-        Persistent.states.timer.countdown.start = getCurrentTimeInSeconds();
-    }
-
-    function adjustCountdownDuration(deltaSeconds: int): void {
-        if (!Persistent.ready || deltaSeconds === 0)
-            return;
-
-        const previousDuration = root.countdownDuration;
-        const nextDuration = Math.max(60, Math.min(24 * 60 * 60,
-            previousDuration + deltaSeconds));
-        const appliedDelta = nextDuration - previousDuration;
-        if (appliedDelta === 0)
-            return;
-
-        Persistent.states.timer.countdown.duration = nextDuration;
-        root.countdownDuration = nextDuration;
-
-        if (!root.countdownRunning) {
-            // Editing an idle/expired countdown establishes a fresh duration.
-            root.countdownSecondsLeft = nextDuration;
-            Persistent.states.timer.countdown.start = root.getCurrentTimeInSeconds();
-            return;
-        }
-
-        root.countdownSecondsLeft = Math.max(0, Math.min(nextDuration,
-            root.countdownSecondsLeft + appliedDelta));
-        if (!root.countdownPaused) {
-            // Preserve elapsed time while extending/shortening a live timer.
-            Persistent.states.timer.countdown.start = root.getCurrentTimeInSeconds()
-                - (nextDuration - root.countdownSecondsLeft);
-        }
-    }
+    function resetCountdown(): void { count.running = false; count.paused = false; lookCount() }
+    // longer or shorter, from a minute to a day; one that runs goes on from where it is
+    function adjustCountdownDuration(by: int): void { count.duration = Math.max(60, Math.min(86400, count.duration + by)); lookCount() }
 }

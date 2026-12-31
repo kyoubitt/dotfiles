@@ -4,7 +4,7 @@ import QtQuick.Effects
 
 // The login screen of serpantinum (github.com/ilyamiro/serpantinum), made by Darkkal44, MIT: its clock, movements, power menu and
 // sun and moon button. Umbra sets it on one grid: field and buttons share their edges, 8 between them, no box that says nothing. Umbra's part: your wallpaper instead of the two pictures, every colour from the
-// wallpaper's, a veil that keeps the clock readable on it, iNiR's shapes for the letters
+// wallpaper's, a veil that keeps the clock readable on it, shapes for the letters
 // of the password, a name to type when SDDM lists nobody, and a word about caps lock.
 // Colours and picture come from theme.conf, which scripts/theme-sync.sh rewrites with every wallpaper.
 

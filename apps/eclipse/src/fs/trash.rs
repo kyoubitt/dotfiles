@@ -8,7 +8,7 @@ use super::ops::{move_path, remove_tree, unique_path};
 use crate::i18n::tr;
 
 pub fn root() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join("Trash"))
+    crate::home::data_dir().map(|d| d.join("Trash"))
 }
 
 /// The folder trashed items live in, as the file manager shows it.

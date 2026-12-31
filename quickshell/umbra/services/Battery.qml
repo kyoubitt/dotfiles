@@ -1,106 +1,37 @@
 pragma Singleton
 
-import qs.services
-import qs.modules.common
+import QtQuick
 import Quickshell
 import Quickshell.Services.UPower
-import QtQuick
-import Quickshell.Io
+import qs.modules.common
 
+// The laptop's battery, and a word when it runs low, is nearly gone or is full. At the very end the computer goes to sleep.
 Singleton {
     id: root
-    property bool available: UPower.displayDevice.isLaptopBattery
-    property var chargeState: UPower.displayDevice.state
-    property bool isCharging: chargeState == UPowerDeviceState.Charging
-    property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge
-    property real percentage: UPower.displayDevice?.percentage ?? 1
-    readonly property bool allowAutomaticSuspend: Config.options?.battery?.automaticSuspend ?? false
-    readonly property bool soundEnabled: Config.options?.sounds?.battery ?? true
 
-    property bool isLow: available && (percentage <= ((Config.options?.battery?.low ?? 20) / 100))
-    property bool isCritical: available && (percentage <= ((Config.options?.battery?.critical ?? 10) / 100))
-    property bool isSuspending: available && (percentage <= ((Config.options?.battery?.suspend ?? 5) / 100))
-    property bool isFull: available && (percentage >= ((Config.options?.battery?.full ?? 95) / 100))
+    readonly property var cell: UPower.displayDevice
+    readonly property var options: Config.options?.battery ?? null
+    readonly property bool available: cell?.isLaptopBattery ?? false
+    readonly property real percentage: cell?.percentage ?? 1
+    readonly property bool isCharging: cell?.state === UPowerDeviceState.Charging
+    readonly property bool isPluggedIn: isCharging || cell?.state === UPowerDeviceState.PendingCharge
+    readonly property real timeToEmpty: cell?.timeToEmpty ?? 0
+    readonly property real timeToFull: cell?.timeToFull ?? 0
+    readonly property bool isLowAndNotCharging: under(options?.low ?? 20)
+    function under(percent: real): bool { return available && !isCharging && percentage <= percent / 100 }
 
-    property bool isLowAndNotCharging: isLow && !isCharging
-    property bool isCriticalAndNotCharging: isCritical && !isCharging
-    property bool isSuspendingAndNotCharging: allowAutomaticSuspend && isSuspending && !isCharging
-    property bool isFullAndCharging: isFull && isCharging
+    readonly property bool nearlyGone: under(options?.critical ?? 5)
+    readonly property bool gone: (options?.automaticSuspend ?? false) && under(options?.suspend ?? 3)
+    readonly property bool full: available && isCharging && percentage >= (options?.full ?? 101) / 100
+    onIsLowAndNotChargingChanged: if (isLowAndNotCharging) tell("Low battery", "Consider plugging in your device", "dialog-warning", true)
+    onNearlyGoneChanged: if (nearlyGone) tell("Critically low battery", options?.automaticSuspend ? `Please charge! It goes to sleep at ${options.suspend}%` : "Please charge!", "suspend-error", true)
+    onFullChanged: if (full) tell("Battery full", "Please unplug the charger", "complete", false)
+    onIsPluggedInChanged: if (available) chime(isPluggedIn ? "power-plug" : "power-unplug")
+    onGoneChanged: if (gone) Quickshell.execDetached(["sh", "-c", "systemctl suspend || loginctl suspend"])
 
-    property real energyRate: UPower.displayDevice.changeRate
-    property real timeToEmpty: UPower.displayDevice.timeToEmpty
-    property real timeToFull: UPower.displayDevice.timeToFull
-
-    onIsLowAndNotChargingChanged: {
-        if (!root.available || !isLowAndNotCharging) return;
-        Quickshell.execDetached([
-            "/usr/bin/notify-send", 
-            Translation.tr("Low battery"), 
-            Translation.tr("Consider plugging in your device"), 
-            "-u", "critical",
-            "-a", "Shell",
-            "--hint=int:transient:1",
-        ])
-
-        if (root.soundEnabled) Audio.playSystemSound("dialog-warning");
-    }
-
-    onIsCriticalAndNotChargingChanged: {
-        if (!root.available || !isCriticalAndNotCharging) return;
-        Quickshell.execDetached([
-            "/usr/bin/notify-send", 
-            Translation.tr("Critically low battery"), 
-            Translation.tr("Please charge!\nAutomatic suspend triggers at %1%").arg(Config.options?.battery?.suspend ?? 5), 
-            "-u", "critical",
-            "-a", "Shell",
-            "--hint=int:transient:1",
-        ]);
-
-        if (root.soundEnabled) Audio.playSystemSound("suspend-error");
-    }
-
-    onIsSuspendingAndNotChargingChanged: {
-        if (root.available && isSuspendingAndNotCharging) {
-            if (!suspendSystemctl.running && !suspendLoginctl.running) {
-                suspendSystemctl.running = true
-            }
-        }
-    }
-
-    Process {
-        id: suspendSystemctl
-        command: ["/usr/bin/systemctl", "suspend"]
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                suspendLoginctl.running = true
-            }
-        }
-    }
-
-    Process {
-        id: suspendLoginctl
-        command: ["/usr/bin/loginctl", "suspend"]
-    }
-
-    onIsFullAndChargingChanged: {
-        if (!root.available || !isFullAndCharging) return;
-        Quickshell.execDetached([
-            "/usr/bin/notify-send",
-            Translation.tr("Battery full"),
-            Translation.tr("Please unplug the charger"),
-            "-a", "Shell",
-            "--hint=int:transient:1",
-        ]);
-
-        if (root.soundEnabled) Audio.playSystemSound("complete");
-    }
-
-    onIsPluggedInChanged: {
-        if (!root.available || !root.soundEnabled) return;
-        if (isPluggedIn) {
-            Audio.playSystemSound("power-plug")
-        } else {
-            Audio.playSystemSound("power-unplug")
-        }
+    function chime(name: string): void { if (Config.options?.sounds?.battery ?? false) Audio.playSystemSound(name) }
+    function tell(title: string, words: string, sound: string, urgent: bool): void {
+        Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", urgent ? "critical" : "normal", "-h", "int:transient:1", title, words])
+        chime(sound)
     }
 }

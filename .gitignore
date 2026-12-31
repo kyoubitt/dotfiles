@@ -45,7 +45,7 @@ temp.md
 *.bak[0-9]*
 *.bak-*
 
-# Generated from the wallpaper (scripts/colors/applycolor.sh)
+# Generated from the wallpaper (scripts/colors/terminals.sh)
 ghostty/colors
 
 # Local tooling, caches

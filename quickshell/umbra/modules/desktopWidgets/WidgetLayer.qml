@@ -4,12 +4,6 @@ import qs
 import qs.modules.common
 import qs.services
 import qs.modules.bars
-import qs.modules.iris.host
-import qs.modules.iris.widgets
-import qs.modules.iris.style
-import qs.modules.background.widgets.clock
-import qs.modules.background.widgets.shape
-import qs.modules.background.widgets.visualizer
 
 // Floating desktop cards, drawn inside the wallpaper window so they sit under
 // every app. Each card is placed from its config: a corner anchor plus pixel
@@ -31,7 +25,7 @@ Item {
 
         sourceComponent: Component {
             CardView {
-                name: placed.name; screenRef: root.screenRef
+                name: placed.name; screenRef: root.screenRef; wall: soft; at: Qt.point(placed.x, placed.y)
                 // right-click a card: the widget menu (edit, remove)
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -46,12 +40,10 @@ Item {
             : anchorName.startsWith("top") ? (cfg.my ?? 0) : (root.height - height * cs) / 2 + (cfg.my ?? 0))
     }
 
+    SoftWallpaper { id: soft; screen: Qt.size(root.width, root.height); on: BarStyle.blur && root.visible && DesktopWidgets.names.some(n => Config.options?.desktopWidgets?.[n]?.enable ?? false) }
+
     readonly property var screenRef: QsWindow.window?.screen ?? null
 
-    // iNiR's iRiS cards (modules/iris), each inside a small host that answers
-    // the settings they read.
-    // Clocks and shapes from iNiR's desktop-widget set (modules/background/widgets).
-    // Notes: the iRiS card is just the frame; the text box sits on top of it.
     Repeater {
         model: DesktopWidgets.names
         delegate: Placed { required property string modelData; name: modelData }

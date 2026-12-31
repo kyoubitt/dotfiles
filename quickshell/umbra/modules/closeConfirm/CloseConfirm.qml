@@ -1,173 +1,101 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import qs
-import qs.services
-import qs.modules.common
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.modules.bars
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.services
 
+// Mod+Q with "ask before closing" on (scripts/close-window.sh): a window of an app on the list, or with unsaved work, is only
+// closed after a yes. Enter closes it, Shift+Enter ends an app that is stuck, Escape or a click beside the card leaves it.
 Scope {
     id: root
+    readonly property var options: Config.options?.closeConfirm ?? null
+    property var asked: null                // the window in question, as it was when the keys were pressed
 
-    // Window captured at the moment of trigger (prevents race condition)
-    property var targetWindow: null
-    property bool dialogVisible: false
-
-    // Startup grace period - ignore IPC calls for the first moments after QS starts
-    // This prevents accidental window closes when QS restarts after a crash
-    property bool _startupGrace: true
-    Timer {
-        id: startupGraceTimer
-        interval: 600
-        running: true
-        onTriggered: root._startupGrace = false
-    }
-
-    // Debounce to prevent double-trigger
-    property bool _busy: false
-    Timer {
-        id: debounce
-        interval: 600
-        onTriggered: root._busy = false
-    }
-
-    // Config state
-    readonly property bool confirmEnabled: Config.options?.closeConfirm?.enabled ?? false
-
-    // Fallback: get focused window directly from niri when activeWindow is stale
-    Process {
-        id: focusedWindowProc
-        command: ["niri", "msg", "-j", "focused-window"]
-        stdout: SplitParser {
-            onRead: line => {
-                if (!line?.trim()) return
-                try {
-                    const win = JSON.parse(line)
-                    if (win?.id) root.processWindow(win)
-                } catch (e) {}
-            }
-        }
-    }
-
-    // Worth asking about: games, terminals, editors, browsers and the like, or a window with unsaved work.
-    function isImportant(win): bool {
-        const id = String(win?.app_id ?? "").toLowerCase()
-        const title = String(win?.title ?? "").trim()
-        if (/^[*•●]/.test(title)) return true
-        const apps = Config.options?.closeConfirm?.apps ?? []
-        return apps.some(a => id.includes(String(a).toLowerCase()))
-    }
-
-    function processWindow(win): void {
-        if (root.confirmEnabled && root.isImportant(win)) {
-            root.targetWindow = win
-            root.dialogVisible = true
-        } else {
-            root.closeWindowFast(win)
-        }
-    }
-
+    // One press is one question. It also runs at the start: a press meant for a shell that just crashed closes nothing.
+    Timer { id: deaf; interval: 600; running: true }
     IpcHandler {
         target: "closeConfirm"
-
         function trigger(): void {
-            // Not asking: niri closes its own focused window, at once and as often as it is pressed.
-            if (!root.confirmEnabled) {
-                Quickshell.execDetached(["niri", "msg", "action", "close-window"])
-                return
+            if (!(root.options?.enabled ?? false)) { Quickshell.execDetached(["niri", "msg", "action", "close-window"]); return }
+            if (deaf.running) return
+            deaf.start()
+            if (NiriService.activeWindow?.id) root.consider(NiriService.activeWindow); else lookup.running = true
+        }
+        function close(): void { root.asked = null }
+    }
+    Process {
+        id: lookup
+        command: ["niri", "msg", "-j", "focused-window"]
+        stdout: StdioCollector { onStreamFinished: { let w = null; try { w = JSON.parse(text) } catch (e) {} if (w?.id) root.consider(w) } }
+    }
+
+    function consider(w: var): void {
+        const app = (w.app_id ?? "").toLowerCase()
+        const unsaved = "*•●".includes((w.title ?? "").trim().charAt(0) || " ")
+        if (unsaved || [...(options?.apps ?? [])].some(a => app.includes(a.toLowerCase()))) asked = w; else shut(w)
+    }
+    function shut(w: var): void { Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(w.id)]); asked = null }
+    function end(w: var): void {
+        // a process with more windows would take them all along
+        if (!w.pid || NiriService.windows.some(o => o.pid === w.pid && o.id !== w.id)) return shut(w)
+        Quickshell.execDetached(["kill", "-9", String(w.pid)]); asked = null
+    }
+
+    Variants {
+        model: root.asked ? Quickshell.screens : []
+        PanelWindow {
+            id: win
+            required property var modelData
+            property var w: null
+            property bool up: false
+            Component.onCompleted: { w = root.asked; up = true }
+            screen: modelData
+            color: "transparent"; exclusionMode: ExclusionMode.Ignore
+            anchors { left: true; right: true; top: true; bottom: true }
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.namespace: "quickshell:closeConfirm"
+
+            Rectangle {
+                anchors.fill: parent
+                focus: true
+                color: Qt.rgba(0, 0, 0, win.up ? 0.34 : 0)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Keys.onEscapePressed: root.asked = null
+                Keys.onReturnPressed: e => e.modifiers & Qt.ShiftModifier ? root.end(win.w) : root.shut(win.w)
+                Keys.onEnterPressed: e => e.modifiers & Qt.ShiftModifier ? root.end(win.w) : root.shut(win.w)
+                TapHandler { onTapped: p => { if (!card.contains(card.mapFromItem(null, p.position))) root.asked = null } }
             }
-            // Asking: not in the first moments after a restart, and not twice for one press.
-            if (root._startupGrace || root._busy) return
-            root._busy = true
-            debounce.restart()
+            Rectangle {
+                id: card
+                anchors.centerIn: parent
+                width: 380; height: 194; radius: 28
+                color: BarStyle.surface
+                opacity: win.up ? 1 : 0; scale: win.up ? 1 : 0.94
+                Behavior on opacity { NumberAnimation { duration: 140 } }
+                Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
-            // Confirm-dialog path still needs the actual window object to
-            // show in the dialog, so it keeps using the cached/queried
-            // window data.
-            const win = NiriService.activeWindow
-            if (win?.id) {
-                root.processWindow(win)
-            } else {
-                focusedWindowProc.running = true
-            }
-        }
-
-        function close(): void {
-            root.dialogVisible = false
-            root.targetWindow = null
-        }
-    }
-
-    function closeWindowFast(win): void {
-        if (!win?.id) return
-        // Use niri msg directly - more reliable than socket IPC for some apps
-        Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(win.id)])
-    }
-
-    function confirmClose(): void {
-        if (targetWindow) {
-            closeWindowFast(targetWindow)
-        }
-        dialogVisible = false
-        targetWindow = null
-    }
-
-    // For an app that ignores the close request: end its process.
-    function forceQuit(): void {
-        const pid = targetWindow?.pid
-        // One process can own several windows (ghostty runs as a single instance): killing it would end them all,
-        // so with sibling windows only this one is closed.
-        const siblings = (NiriService.windows ?? []).filter(w => w.pid === pid && w.id !== targetWindow?.id).length
-        if (pid && siblings === 0) Quickshell.execDetached(["kill", "-9", String(pid)])
-        else if (targetWindow) closeWindowFast(targetWindow)
-        dialogVisible = false
-        targetWindow = null
-    }
-
-    function cancel(): void {
-        dialogVisible = false
-        targetWindow = null
-    }
-
-    // Dialog UI
-    Loader {
-        active: root.dialogVisible
-
-        sourceComponent: Variants {
-            model: Quickshell.screens
-            delegate: PanelWindow {
-                required property var modelData
-                screen: modelData
-
-                anchors {
-                    top: true
-                    left: true
-                    right: true
-                    bottom: true
+                AppIcon { id: icon; x: 24; y: 24; iconSize: 52; icon: AppSearch.lookupDesktopEntry(win.w?.app_id ?? "")?.icon || AppSearch.guessIcon(win.w?.app_id ?? "") }
+                Column {
+                    x: 90; width: card.width - x - 24; spacing: 2
+                    anchors.verticalCenter: icon.verticalCenter
+                    BarText { text: "Close this window?"; font.pixelSize: 16; font.weight: Font.DemiBold }
+                    BarText { width: parent.width; elide: Text.ElideRight; text: win.w?.title || (win.w?.app_id ?? ""); font.pixelSize: 12; color: BarStyle.subtext }
                 }
-
-                color: "transparent"
-                WlrLayershell.namespace: "quickshell:closeConfirm"
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-                WlrLayershell.layer: WlrLayer.Overlay
-                exclusionMode: ExclusionMode.Ignore
-
-                Loader {
-                    id: contentLoader
-                    anchors.fill: parent
-                    focus: true
-                    sourceComponent: waffleContent
-                    onLoaded: if (item) item.forceActiveFocus()
-
-                    Component {
-                        id: waffleContent
-                        CloseConfirmCard {
-                            targetWindow: root.targetWindow
-                            onConfirm: root.confirmClose()
-                            onCancel: root.cancel()
-                            onForce: root.forceQuit()
-                        }
-                    }
+                Answer { x: 24; text: "Cancel"; onGiven: root.asked = null }
+                Answer { x: 195; text: "Close"; yes: true; onGiven: root.shut(win.w) }
+                BarText {
+                    y: 148; width: parent.width; height: 22
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    text: "Force quit  (Shift+Enter)"; font.pixelSize: 11
+                    color: stuck.containsMouse ? "#e07a6e" : BarStyle.subtext
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                    MouseArea { id: stuck; anchors.fill: parent; anchors.leftMargin: 24; anchors.rightMargin: 24; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.end(win.w) }
                 }
             }
         }

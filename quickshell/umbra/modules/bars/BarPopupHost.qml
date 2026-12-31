@@ -9,7 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.desktopWidgets
-import "ilya" as Ilya
+import qs.modules.sounds
 
 // One popup at a time, grown out of a bar tab (GlobalStates.barPopup): today, media, volume, wifi, bt, battery and
 // system details. Click outside or Escape closes it. The desktop menu is the one popup that opens at the pointer.
@@ -170,8 +170,8 @@ Scope {
             Connections {
                 target: root
                 function onPopupChanged() {
-                    if (root.popup && !root.wasOpen) Ilya.Sounds.popupOpened()
-                    else if (!root.popup && root.wasOpen) Ilya.Sounds.popupClosed()
+                    if (root.popup && !root.wasOpen) Sounds.play("open")
+                    else if (!root.popup && root.wasOpen) Sounds.play("close")
                     root.wasOpen = !!root.popup
                     if (root.spec) {
                         root.lastSpec = root.spec
@@ -226,10 +226,10 @@ Scope {
                     id: dm
                     spacing: 6
                     readonly property string widget: root.popup?.widget ?? ""
-                    function run(f) { Ilya.Sounds.tap("press"); root.close(); f() }
+                    function run(f) { Sounds.tap("press"); root.close(); f() }
                     readonly property var icons: [
                         { i: "shuffle", t: "Shuffle", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"]) },
-                        { i: "bedtime", t: Hyprsunset.active ? "Night on" : "Night", on: Hyprsunset.active, f: () => Hyprsunset.toggle() },
+                        { i: "bedtime", t: NightLight.active ? "Night on" : "Night", on: NightLight.active, f: () => NightLight.toggle() },
                         { i: "refresh", t: "Reload", f: () => Quickshell.reload(false) },
                         { i: "lock", t: "Lock", f: () => Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "lockScreen", "lock"]) }
                     ]

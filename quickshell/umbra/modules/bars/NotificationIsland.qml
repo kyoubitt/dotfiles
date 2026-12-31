@@ -120,7 +120,7 @@ Scope {
                     if (mouse.button === Qt.MiddleButton) { root.throwAway(); return }
                     const n = root.current
                     if (n.actions.some(a => a.identifier === "default")) Notifications.attemptInvokeAction(n.notificationId, "default", true)
-                    else { if (n.notification) Notifications._focusOrLaunchFromNotifServerNotif(n.notification); Notifications.timeoutNotification(n.notificationId) }
+                    else { if (n.notification) Notifications.openApp(n.notification); Notifications.timeoutNotification(n.notificationId) }
                 }
             }
 

@@ -12,7 +12,7 @@ if [[ "${1:-}" == --new ]]; then
   mkdir -p "$2"/{home,fake,bin}
   : > "$2/fake/calls"; echo right-password > "$2/fake/password"; echo /bin/bash > "$2/fake/shell"
   printf '%s\n' git base-devel jq python > "$2/fake/installed"
-  awk '/^\[/ {next} NF && !/^#/ {print $1}' "$repo/packages.txt" | grep -vxE 'wallust|python-materialyoucolor|ttf-material-symbols-variable-git|maplemono-nf-cn|ttf-roboto-flex|ttf-gabarito-git|ttf-google-sans-flex-variable' > "$2/fake/repo"
+  awk '/^\[/ {next} NF && !/^#/ {print $1}' "$repo/packages.txt" | grep -vxE 'wallust|ttf-material-symbols-variable-git|maplemono-nf-cn|ttf-roboto-flex|ttf-gabarito-git|ttf-google-sans-flex-variable' > "$2/fake/repo"
   exit 0
 fi
 box="$(cd "$1" && pwd)"; shift

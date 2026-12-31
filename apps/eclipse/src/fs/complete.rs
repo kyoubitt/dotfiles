@@ -40,7 +40,7 @@ pub fn expand_tilde(input: &str) -> String {
         Some(rest) if rest.is_empty() || rest.starts_with('/') => rest,
         _ => return input.to_owned(),
     };
-    match dirs::home_dir() {
+    match crate::home::home_dir() {
         Some(home) => format!("{}{rest}", home.to_string_lossy()),
         None => input.to_owned(),
     }

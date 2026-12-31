@@ -28,7 +28,7 @@ pub struct Look {
 
 /// Where Umbra keeps its settings, and where it tells other programs about its glass.
 pub fn folders() -> Vec<PathBuf> {
-    [dirs::config_dir().map(|c| c.join("umbra-shell")), dirs::home_dir().map(|h| h.join(".local/state/umbra"))].into_iter().flatten().collect()
+    [crate::home::config_dir().map(|c| c.join("umbra-shell")), crate::home::home_dir().map(|h| h.join(".local/state/umbra"))].into_iter().flatten().collect()
 }
 
 /// The pictures Umbra can put on the desktop.
@@ -39,7 +39,7 @@ pub fn is_wallpaper(path: &Path) -> bool {
 
 /// Asks Umbra to use `picture` as the wallpaper, and waits for its answer.
 pub fn set_wallpaper(picture: &Path) -> Result<(), String> {
-    let script = dirs::config_dir().ok_or("no config folder")?.join("scripts/umbra");
+    let script = crate::home::config_dir().ok_or("no config folder")?.join("scripts/umbra");
     let answer = std::process::Command::new(script).args(["ipc", "wallpaper", "set"]).arg(picture).stdin(std::process::Stdio::null()).output().map_err(|e| e.to_string())?;
     if answer.status.success() {
         return Ok(());

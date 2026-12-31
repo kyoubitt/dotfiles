@@ -20,7 +20,6 @@ Singleton {
     readonly property bool quiet: active && (options.quiet ?? true)                    // messages wait, urgent ones don't
     readonly property bool disableAnimations: options.disableAnimations ?? true
     readonly property bool disableEffects: options.disableEffects ?? true
-    readonly property bool minimalMode: false
     readonly property bool plain: active && disableEffects
     readonly property bool still: active && disableAnimations
     readonly property bool visualizersSuppressed: plain
@@ -52,7 +51,6 @@ Singleton {
     // ---- is it a game?
     // shops and starters call themselves games too
     readonly property var starters: /^(steam|steamwebhelper|lutris|net\.lutris|heroic|com\.heroicgameslauncher|com\.usebottles|bottles|org\.prismlauncher|prismlauncher|minecraft-?launcher|itch|io\.itch|gamehub|cartridges|page\.kramo|faugus|protonup|net\.davidotek|goverlay|mangojuice|es-de)/i
-    readonly property int _marginThreshold: 4   // a full screen window covers the whole output; a maximised one leaves the bar
     readonly property var named: /^(steam_app_|steam_proton|gamescope|minecraft|net\.minecraft|cs2$|dota2$|hl2_linux|retroarch|org\.libretro|osu!?$|factorio|love$|scummvm|dosbox)|\.exe$|\.x86(_64)?$/i
     function isGame(window: var): bool {
         const id = String(window?.app_id ?? "")
@@ -60,56 +58,13 @@ Singleton {
         const own = (options.apps ?? []).some(a => a !== "" && id.toLowerCase().includes(String(a).toLowerCase()))
         return own || !starters.test(id) && (named.test(id) || [...(DesktopEntries.heuristicLookup(id)?.categories ?? [])].includes("Game"))
     }
-    // Check if a window is fullscreen by comparing to output size
-    function isWindowFullscreen(window) {
-        if (!window) return false
-        if (!CompositorService.isNiri) return false
-
-        // Get window size from layout
-        const layout = window.layout
-        if (!layout) return false
-        
-        const windowSize = layout.window_size
-        if (!windowSize || windowSize.length < 2) return false
-        
-        const windowWidth = windowSize[0]
-        const windowHeight = windowSize[1]
-
-        // Get output for this window's workspace
-        const workspaceId = window.workspace_id
-        const workspace = NiriService.allWorkspaces.find(ws => ws.id === workspaceId)
-        if (!workspace || !workspace.output) return false
-
-        const output = NiriService.outputs[workspace.output]
-        if (!output) return false
-        
-        // Try logical first, then mode
-        let outputWidth, outputHeight
-        if (output.logical) {
-            outputWidth = output.logical.width
-            outputHeight = output.logical.height
-        } else if (output.current_mode !== undefined && output.modes) {
-            const mode = output.modes[output.current_mode]
-            outputWidth = mode?.width
-            outputHeight = mode?.height
-        }
-        
-        if (!outputWidth || !outputHeight) return false
-
-        // Window is fullscreen if it covers most of the output
-        const widthMatch = windowWidth >= (outputWidth - _marginThreshold)
-        const heightMatch = windowHeight >= (outputHeight - _marginThreshold)
-
-        return widthMatch && heightMatch
+    // niri does not say it, but a full screen window is as large as its screen; a maximised one leaves the bar
+    function isWindowFullscreen(window: var): bool {
+        const size = window?.layout?.window_size, screen = NiriService.outputs[NiriService.workspaces[window?.workspace_id]?.output]?.logical
+        return !!size && !!screen && size[0] >= screen.width - 4 && size[1] >= screen.height - 4
     }
-    
+
     property bool hasAnyFullscreenWindow: false
-    // for the dock: only the focused window counts
-    function hasFullscreenOnOutput(outputName: string): bool {
-        void NiriService.windows
-        return root.isWindowFullscreen(NiriService.activeWindow)
-    }
-
     function look(): void {
         hasAnyFullscreenWindow = (NiriService.windows ?? []).some(w => root.isWindowFullscreen(w))
         const all = NiriService.windows ?? []

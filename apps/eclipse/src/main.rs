@@ -3,6 +3,7 @@ mod chooser;
 mod clipboard;
 mod fs;
 mod i18n;
+mod home;
 mod instance;
 mod keymap;
 mod plugins;
@@ -24,7 +25,7 @@ mod x11_parent;
 use std::env;
 use std::path::PathBuf;
 use app::EclipseApp;
-use ui::theme::SerpantinumTheme;
+use ui::theme::ShellTheme;
 
 fn main() -> eframe::Result {
     // SAFETY: geteuid has no preconditions
@@ -73,7 +74,7 @@ fn open_window(mut request: instance::Request) -> eframe::Result {
     let (settings, settings_error) = settings::Settings::load_or_report();
     i18n::set_language(i18n::resolve(&settings.language));
     ui::theme::reload_user_themes();
-    let theme = SerpantinumTheme::from_settings(&settings);
+    let theme = ShellTheme::from_settings(&settings);
     let mut umbra = None;
     umbra::refresh(&mut umbra);
     let start_location = umbra::Wishes::new(&settings, umbra.as_ref()).start();
@@ -116,12 +117,12 @@ fn open_window(mut request: instance::Request) -> eframe::Result {
     } else {
         match start_location {
             settings::StartLocation::Launch => request.cwd.clone(),
-            settings::StartLocation::Home => dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")),
+            settings::StartLocation::Home => crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/")),
             settings::StartLocation::LastVisited => settings
                 .last_dir
                 .clone()
                 .filter(|p| p.is_dir())
-                .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))),
+                .unwrap_or_else(|| crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/"))),
             settings::StartLocation::RestoreTabs => {
                 let (paths, active) = settings.restorable_session();
                 match paths.first().cloned() {
@@ -136,7 +137,7 @@ fn open_window(mut request: instance::Request) -> eframe::Result {
                 .start_path
                 .clone()
                 .filter(|p| p.is_dir())
-                .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))),
+                .unwrap_or_else(|| crate::home::home_dir().unwrap_or_else(|| PathBuf::from("/"))),
         }
     };
 

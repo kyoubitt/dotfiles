@@ -9,7 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.bars.ilya as Ilya
+import qs.modules.sounds
 
 // Screenshots as quick as grim and slurp: the screen freezes, you drag a box, and letting go copies and saves it. A click takes
 // the window under it, Enter the whole screen. Afterwards the shot waits in the corner for a moment (ShotCard): click it to draw
@@ -149,7 +149,11 @@ Scope {
     RecordOverlay {}
     RecordPill {}
     RecordCard { id: taped }
-    Connections { target: BarTools; function onRecorded(file, ok, why) { taped.show(file, ok, why) } }
+    Connections {
+        target: BarTools
+        function onRecorded(file, ok, why) { taped.show(file, ok, why) }
+        function onShotTool(word, file) { if (word === "clip") taped.show(file, true, ""); else root.begin(word === "videoWindow" ? "window" : "region", word !== "region") }
+    }
     function go(): void { if (root.video) root.record(); else root.run(root.quick ? root.letGo : root.usual) }        // Space, Enter, a click on a window
 
     // Every script below starts with this: the folder exists, and a step that fails says so.
@@ -158,7 +162,7 @@ Scope {
     // action: copy | save | edit (edit is for window shots: they open in the editor window)
     function run(action: string): void {
         if (!root.ready || root.busy || root.exporting) return
-        Ilya.Sounds.shot("shutter")
+        Sounds.shot("shutter")
         const ts = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss")
         const savePath = root.shotsDir + "/" + ts + ".png"
         const tmp = root.runtime + "/umbra-shot-last-" + root.seq + ".png"
@@ -244,6 +248,7 @@ Scope {
         function screen(): void { root.start("screen") }
         // the same bar, on its Video half
         function video(): void { root.begin("region", true) }
+        function videoWindow(): void { root.begin("window", true) }
         function pause(): void { BarTools.pauseRecording() }
         // the card of a finished video again
         function clip(path: string): void { taped.show(path, true, "") }
@@ -474,7 +479,7 @@ Scope {
                             Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } }
                             Rectangle {
                                 width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: BarStyle.surface
-                                SmartAppIcon { visible: !pic.ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
+                                AppIcon { visible: !pic.ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
                                 WindowShot { id: pic; anchors.fill: parent; win: one.modelData.id; radius: parent.radius }
                             }
                             Rectangle { width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: "transparent"; border.width: one.picked ? 3 : 0; border.color: BarStyle.accent }

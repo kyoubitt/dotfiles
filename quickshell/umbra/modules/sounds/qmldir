@@ -1,0 +1,2 @@
+module qs.modules.sounds
+singleton Sounds 1.0 Sounds.qml

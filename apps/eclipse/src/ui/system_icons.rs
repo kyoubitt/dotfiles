@@ -32,7 +32,7 @@ pub fn theme_name() -> String {
 }
 
 fn from_config_files() -> Option<String> {
-    let config = dirs::config_dir()?;
+    let config = crate::home::config_dir()?;
     let ini = |file: &str, section: &str, key: &str| -> Option<String> {
         let text = std::fs::read_to_string(config.join(file)).ok()?;
         let mut inside = false;
@@ -56,7 +56,7 @@ fn base_dirs() -> &'static [PathBuf] {
     static DIRS: OnceLock<Vec<PathBuf>> = OnceLock::new();
     DIRS.get_or_init(|| {
         let mut out = Vec::new();
-        if let Some(home) = dirs::home_dir() {
+        if let Some(home) = crate::home::home_dir() {
             out.push(home.join(".icons"));
         }
         out.extend(data_dirs().into_iter().map(|d| d.join("icons")));
@@ -69,7 +69,7 @@ fn base_dirs() -> &'static [PathBuf] {
 
 /// `$XDG_DATA_HOME` and then `$XDG_DATA_DIRS`, with the spec's defaults.
 fn data_dirs() -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = dirs::data_dir().into_iter().collect();
+    let mut out: Vec<PathBuf> = crate::home::data_dir().into_iter().collect();
     let system = std::env::var("XDG_DATA_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
     out.extend(system.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
     out
@@ -325,15 +325,15 @@ fn type_icon_names(kind: FileType) -> &'static [&'static str] {
 /// The theme's name for a folder: the desktop's special folders have their own.
 fn folder_icon_names(path: &Path) -> Vec<&'static str> {
     let special: [(Option<PathBuf>, &'static str); 9] = [
-        (dirs::home_dir(), "user-home"),
-        (dirs::desktop_dir(), "user-desktop"),
-        (dirs::document_dir(), "folder-documents"),
-        (dirs::download_dir(), "folder-download"),
-        (dirs::audio_dir(), "folder-music"),
-        (dirs::picture_dir(), "folder-pictures"),
-        (dirs::video_dir(), "folder-videos"),
-        (dirs::template_dir(), "folder-templates"),
-        (dirs::public_dir(), "folder-publicshare"),
+        (crate::home::home_dir(), "user-home"),
+        (crate::home::desktop_dir(), "user-desktop"),
+        (crate::home::document_dir(), "folder-documents"),
+        (crate::home::download_dir(), "folder-download"),
+        (crate::home::audio_dir(), "folder-music"),
+        (crate::home::picture_dir(), "folder-pictures"),
+        (crate::home::video_dir(), "folder-videos"),
+        (crate::home::template_dir(), "folder-templates"),
+        (crate::home::public_dir(), "folder-publicshare"),
     ];
     let mut out: Vec<&'static str> = special.into_iter().filter(|(dir, _)| dir.as_deref() == Some(path)).map(|(_, name)| name).collect();
     out.extend(["folder", "inode-directory"]);

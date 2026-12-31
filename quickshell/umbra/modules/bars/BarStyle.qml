@@ -4,16 +4,12 @@ import QtQuick
 import Quickshell
 import qs.modules.common
 import qs.services
-import qs.modules.iris.style
 
 // Sizes and colours shared by the bars. Colours come straight from the
 // wallust palette, so a wallpaper change re-tints every bar.
 Singleton {
-    // The shell's one set of colours: iNiR's Material 3 layers and text (Appearance.colors, from the wallpaper), with the
-    // accent from the wallpaper's palette or the one picked in Settings. Everything else reads these.
-    readonly property var c: Appearance.colors
     // One typeface for the whole shell. Clocks and titles are the same face, heavier.
-    readonly property string displayFont: Appearance.font.family.expressive
+    readonly property string displayFont: Appearance.face
     readonly property var axes: displayFont === "Google Sans Flex" ? ({ "ROND": 100 }) : ({})
     // The bar's tabs hang from the screen's edge and flare into it; `gutter` is the gap round the few things that float.
     readonly property bool strip: Config.options?.bars?.top?.look === "strip"
@@ -92,23 +88,23 @@ Singleton {
     // a tab is as clear as the bar and gets the popup's tint as it grows into one
     function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); const a = barShade, b = ground; return Qt.rgba(a.r + (b.r - a.r) * q, a.g + (b.g - a.g) * q, a.b + (b.b - a.b) * q, baseTint * thin * (1 - q) + glassTint * q) }
     readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
-    // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
-    // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
-    readonly property bool schemed: ["dark", "ink", "light"].includes(String(Config.options?.iris?.appearance?.scheme ?? "auto"))
+    // Settings > Look > Scheme: Auto is the wallpaper's own shade; the others bring their ground and ink, with a breath of the accent
+    readonly property var schemes: ({ dark: ["#17171b", "#eeeef2"], ink: ["#050506", "#e4e4e9"], light: ["#f2f2f6", "#1b1b20"] })
+    readonly property var scheme: schemes[Config.options?.iris?.appearance?.scheme ?? "auto"] ?? null
     readonly property color plate: surface
-    readonly property color surface: schemed ? IrisStyle.surfaceOpaque : shade
-    readonly property color card: schemed ? Qt.alpha(IrisStyle.text, 0.07) : Qt.alpha(ice, 0.075)
-    readonly property color cardHigh: schemed ? Qt.alpha(IrisStyle.text, 0.13) : Qt.alpha(ice, 0.14)
+    readonly property color surface: scheme ? Qt.tint(scheme[0], Qt.alpha(WallustTheme.accent, 0.05)) : shade
+    readonly property color card: Qt.alpha(text, 0.075)
+    readonly property color cardHigh: Qt.alpha(text, 0.14)
     // the same two without glass, for what floats on its own
     readonly property color cardSolid: Qt.tint(surface, card)
     readonly property color cardHighSolid: Qt.tint(surface, cardHigh)
-    readonly property color text: schemed ? IrisStyle.text : ice
-    readonly property color subtext: schemed ? IrisStyle.subtext : Qt.tint(shade, Qt.rgba(ice.r, ice.g, ice.b, solid ? 0.86 : 0.94))
+    readonly property color text: scheme ? scheme[1] : ice
+    readonly property color subtext: Qt.tint(surface, Qt.alpha(text, scheme ? 0.72 : solid ? 0.86 : 0.94))
     readonly property color border: Qt.tint(surface, Qt.rgba(text.r, text.g, text.b, 0.14))
     readonly property color faint: Qt.alpha(text, 0.55)        // off, empty, not yet
-    readonly property color accent: schemed ? IrisStyle.accent : pale ? deep(WallustTheme.accent, 0.5) : WallustTheme.accent
+    readonly property color accent: lightScheme ? deep(WallustTheme.accent, 0.5) : WallustTheme.accent
     // not called onAccent: beside a property `accent` QML takes that for a handler, and it would stay black
-    readonly property color inkOnAccent: schemed ? IrisStyle.inkOnAccent : pale ? Qt.rgba(1, 1, 1, 1) : WallustTheme.textOnAccent
+    readonly property color inkOnAccent: lightScheme ? Qt.rgba(1, 1, 1, 1) : WallustTheme.textOnAccent
     // tonal accent: the accent faintly over the surface, for selected chips, tonal buttons, icon tiles
     readonly property color accentContainer: Qt.tint(card, Qt.rgba(accent.r, accent.g, accent.b, 0.26))
     readonly property color inkOnAccentContainer: Qt.tint(text, Qt.rgba(accent.r, accent.g, accent.b, 0.35))
@@ -152,11 +148,11 @@ Singleton {
 
     // wttr.in weather codes -> Material symbol and plain text.
     // Warnings and "critical" stay red whatever the wallpaper is: one place to change it.
-    // state colours that stay legible on the Light scheme's pale surfaces
-    readonly property bool lightScheme: (schemed && IrisStyle.light) || (!schemed && pale)
+    // state colours that stay legible on pale glass
+    readonly property bool lightScheme: scheme ? luma(surface) > 0.5 : pale
     readonly property color success: lightScheme ? "#1f7a43" : "#7bd88f"
     readonly property color warning: lightScheme ? "#a85f00" : "#f5b85a"
-    readonly property color danger: pale && !schemed ? "#b3261e" : c.colError
+    readonly property color danger: lightScheme ? "#b3261e" : Appearance.alarm
     readonly property color warm: "#e8a77c"
     readonly property color cool: "#7fb6e6"
 }

@@ -1,261 +1,75 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-import qs.modules.common
-import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common
+import qs.modules.common.functions
 
+// The clipboard's history, kept by cliphist. An entry is its line in `cliphist list`: a number, a tab, and the start of what
+// was copied. The whole of it is only asked for once it is in sight.
 Singleton {
     id: root
-    // property string cliphistBinary: FileUtils.trimFileProtocol(`${Directories.home}/.cargo/bin/stash`)
-    property string cliphistBinary: "cliphist"
-    // Limit how many entries we keep/read to avoid huge models and heavy fuzzy search
-    property int maxEntries: 400
-    property real pasteDelay: 0.05
-    property string pressPasteCommand: "ydotool key -d 1 29:1 47:1 47:0 29:0"
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
-    property list<string> entries: []
-    readonly property var preparedEntries: entries.map(a => ({
-        name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
-        entry: a
-    }))
-    onEntriesChanged: root._updateTimestamps()
 
-    function _log(...args): void {
-        if (Quickshell.env("QS_DEBUG") === "1") console.log(...args);
+    property var entries: []
+    readonly property int most: 400
+    readonly property var prepared: entries.map(e => ({ words: Fuzzy.prepare(e.slice(e.indexOf("\t") + 1)), entry: e }))
+    function fuzzyQuery(search: string): var { return search.trim() === "" ? entries : Fuzzy.go(search, prepared, { all: true, key: "words" }).map(hit => hit.obj.entry) }
+    function idOf(entry: string): string { return entry.split("\t")[0] }
+    function entryIsImage(entry: string): bool { return /^\d+\t\[\[ ?binary data .*\d+x\d+ ?\]\]$/.test(entry) }
+
+    function refresh(): void { list.running = false; list.running = true }
+    Process {
+        id: list
+        command: ["cliphist", "list"]
+        stdout: StdioCollector { onStreamFinished: if (text !== "" || root.entries.length < 2) root.entries = text.split("\n").filter(l => l !== "").slice(0, root.most) }
     }
+    Connections { target: Quickshell; function onClipboardTextChanged(): void { soon.restart() } }
+    Timer { id: soon; interval: 500; onTriggered: root.refresh() }
 
-    function fuzzyQuery(search: string): var {
-        if (search.trim() === "") {
-            return entries.slice(0, root.maxEntries);
-        }
-        if (root.sloppySearch) {
-            const results = entries.slice(0, Math.min(100, root.maxEntries)).map(str => ({
-                entry: str,
-                score: Levendist.computeTextMatchScore(str.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
+    // cliphist finds an entry by its line
+    readonly property string decode: 'printf "%s" "$1" | cliphist decode'
+    function copy(entry: string): void { Quickshell.execDetached(["sh", "-c", decode + " | wl-copy", "sh", entry]) }
 
-        return Fuzzy.go(search, preparedEntries, {
-            all: true,
-            key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
-    }
-
-    function entryIsImage(entry) {
-        return !!(/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(entry))
-    }
-
-    function idOf(entry) {
-        return entry.split("\t")[0]
-    }
-
-    // cliphist's own `list` only gives a single-line, whitespace-collapsed
-    // preview and no size - real multi-line/code previews and byte counts
-    // need the full decoded entry, fetched lazily per-row below.
-    property string thumbnailDir: FileUtils.trimFileProtocol(`${Directories.cache}/media/clipboard-thumbs`)
+    // ---- the whole of an entry: its words, or for a picture the address of a file
     property var contentCache: ({})
-    property var sizeCache: ({})
-
+    readonly property string pictures: Directories.cache + "/media/clipboard-thumbs"
+    property var asked: ({})
+    function requestContent(entry: string): void {
+        const id = idOf(entry)
+        if (id in asked) return
+        asked[id] = true
+        reader.createObject(root, { entry, id_: id, picture: entryIsImage(entry) ? pictures + "/" + id : "" })
+    }
     Component {
-        id: decodeComponent
+        id: reader
         Process {
-            id: dproc
-            required property string entryId
-            required property string entryText
-            required property bool asImage
-            command: asImage
-                ? ["/usr/bin/bash", "-c", `mkdir -p '${root.thumbnailDir}' && printf '${StringUtils.shellSingleQuoteEscape(entryText)}' | ${root.cliphistBinary} decode > '${root.thumbnailDir}/${entryId}'`]
-                : ["/usr/bin/bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entryText)}' | ${root.cliphistBinary} decode`]
-            stdout: StdioCollector {
-                id: collector
-            }
-            onExited: (exitCode, exitStatus) => {
-                if (exitCode === 0) {
-                    if (dproc.asImage) {
-                        root.sizeCache = Object.assign({}, root.sizeCache, { [dproc.entryId]: -1 })
-                        root.contentCache = Object.assign({}, root.contentCache, { [dproc.entryId]: `file://${root.thumbnailDir}/${dproc.entryId}` })
-                    } else {
-                        const text = collector.text
-                        root.contentCache = Object.assign({}, root.contentCache, { [dproc.entryId]: text })
-                        root.sizeCache = Object.assign({}, root.sizeCache, { [dproc.entryId]: text.length })
-                    }
-                }
-                dproc.destroy()
+            id: read
+            required property string entry
+            required property string id_
+            required property string picture
+            running: true
+            command: picture ? ["sh", "-c", 'mkdir -p "${2%/*}" && ' + root.decode + ' > "$2"', "sh", entry, picture] : ["sh", "-c", root.decode, "sh", entry]
+            stdout: StdioCollector { id: words }
+            onExited: code => {
+                if (code === 0) root.contentCache = Object.assign({}, root.contentCache, { [id_]: picture ? "file://" + picture : words.text })
+                else delete root.asked[id_]
+                destroy()
             }
         }
     }
 
-    // Only called for rows actually scrolled into view - decoding all ~400
-    // entries up front would mean spawning hundreds of processes at once.
-    function requestContent(entry) {
-        const id = root.idOf(entry)
-        if (root.contentCache[id] !== undefined) return
-        const isImage = root.entryIsImage(entry)
-        decodeComponent.createObject(root, { entryId: id, entryText: entry, asImage: isImage }).running = true
-    }
-
-    // First-seen timestamps - cliphist tracks entries by an incrementing id,
-    // not by time, so "how long ago" has to be tracked ourselves.
-    property var entryTimestamps: ({})
-    property string timestampsPath: FileUtils.trimFileProtocol(`${Directories.state}/user/clipboard-timestamps.json`)
-
-    function _updateTimestamps() {
-        const next = {}
-        for (const entry of root.entries) {
-            const id = root.idOf(entry)
-            next[id] = root.entryTimestamps[id] ?? Date.now()
-        }
-        root.entryTimestamps = next
-        timestampsFileView.setText(JSON.stringify(next))
-    }
-
-    FileView {
-        id: timestampsFileView
-        path: Qt.resolvedUrl(root.timestampsPath)
-        onLoaded: {
-            try {
-                root.entryTimestamps = JSON.parse(timestampsFileView.text())
-            } catch (e) {
-                root.entryTimestamps = {}
-            }
-        }
-        onLoadFailed: (error) => {
-            if (error === FileViewError.FileNotFound) {
-                root.entryTimestamps = {}
-                timestampsFileView.setText("{}")
-            }
-        }
-    }
-
-    function refresh() {
-        readProc.buffer = []
-        readProc.running = true
-    }
-
-    function copy(entry) {
-        root._log("[Cliphist] copy()", String(entry).slice(0, 120))
-        if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["/usr/bin/bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | /usr/bin/wl-copy`]);
-        else { // Stash
-            const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["/usr/bin/bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | /usr/bin/wl-copy`]);
-        }
-    }
-
-    function paste(entry) {
-        if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["/usr/bin/bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | /usr/bin/wl-copy\n/usr/bin/wl-paste`]);
-        else { // Stash
-            const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["/usr/bin/bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | /usr/bin/wl-copy\n${root.pressPasteCommand}`]);
-        }
-    }
-
-    function superpaste(count, isImage = false) {
-        // Find entries
-        const targetEntries = entries.filter(entry => {
-            if (!isImage) return true;
-            return entryIsImage(entry);
-        }).slice(0, count)
-        const pasteCommands = [...targetEntries].reverse().map(entry => `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | /usr/bin/wl-copy\n/usr/bin/sleep ${root.pasteDelay}\n${root.pressPasteCommand}`)
-        // Act
-        Quickshell.execDetached(["/usr/bin/bash", "-c", pasteCommands.join(`\n/usr/bin/sleep ${root.pasteDelay}\n`)]);
-    }
-
+    // ---- taking out
+    property var doomed: []
+    function deleteEntry(entry: string): void { entries = entries.filter(e => e !== entry); doomed = [...doomed, entry]; if (!drop.running) drop.go() }
     Process {
-        id: deleteProc
-        property string entry: ""
-        command: [root.cliphistBinary, "delete"]
-        stdinEnabled: true
-        function deleteEntry(entry) {
-            deleteProc.entry = entry;
-            deleteProc.stdinEnabled = true
-            deleteProc.running = true;
-        }
-        onRunningChanged: {
-            if (deleteProc.running) {
-                const toWrite = deleteProc.entry
-                deleteProc.write(toWrite)
-                deleteProc.write("\n")
-                deleteProc.stdinEnabled = false
-            } else {
-                deleteProc.stdinEnabled = true
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            deleteProc.entry = "";
-            root.refresh();
-        }
+        id: drop
+        function go(): void { command = ["sh", "-c", 'printf "%s\\n" "$@" | cliphist delete', "sh", ...root.doomed]; root.doomed = []; running = true }
+        onExited: Qt.callLater(() => { if (root.doomed.length > 0) go(); else root.refresh() })
     }
+    function wipe(): void { entries = []; contentCache = {}; asked = {}; clear.running = true }
+    Process { id: clear; command: ["cliphist", "wipe"]; onExited: root.refresh() }
 
-    function deleteEntry(entry) {
-        deleteProc.deleteEntry(entry);
-    }
-
-    Process {
-        id: wipeProc
-        command: [root.cliphistBinary, "wipe"]
-        onExited: (exitCode, exitStatus) => {
-            root.refresh();
-        }
-    }
-
-    function wipe() {
-        wipeProc.running = true;
-    }
-
-    Connections {
-        target: Quickshell
-        function onClipboardTextChanged() {
-            delayedUpdateTimer.restart()
-        }
-    }
-
-    Timer {
-        id: delayedUpdateTimer
-        interval: 500 // Increased from 100 to reduce rapid updates
-        repeat: false
-        onTriggered: {
-            root.refresh()
-        }
-    }
-
-    Process {
-        id: readProc
-        property list<string> buffer: []
-
-        command: [root.cliphistBinary, "list"]
-
-        stdout: SplitParser {
-            onRead: (line) => {
-                readProc.buffer.push(line)
-            }
-        }
-
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                // Cap the number of entries we keep to avoid heavy models
-                root.entries = readProc.buffer.slice(0, root.maxEntries)
-            } else {
-                console.error("[Cliphist] Failed to refresh with code", exitCode, "and status", exitStatus)
-            }
-        }
-    }
-
-    IpcHandler {
-        target: "cliphistService"
-
-        function update(): void {
-            root.refresh()
-        }
-    }
+    IpcHandler { target: "cliphistService"; function update(): void { root.refresh() } }
 }

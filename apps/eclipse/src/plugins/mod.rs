@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::fs::engine::{Outcome, Worker};
 use crate::fs::file_item::FileItem;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 pub mod actions;
 pub mod checksum;
@@ -208,7 +208,7 @@ pub trait Plugin {
     /// The user closed the dialog (button, Escape, a click outside).
     fn close_window(&mut self) {}
     /// Draws the dialog's content; returns false when the plugin is done with it.
-    fn window(&mut self, _ui: &mut eframe::egui::Ui, _theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, _ui: &mut eframe::egui::Ui, _theme: &ShellTheme) -> bool {
         false
     }
     /// Rows of the plugin's own section in the sidebar.
@@ -232,7 +232,7 @@ pub trait Plugin {
         Vec::new()
     }
     /// The plugin's own controls on its Settings → Plugins page.
-    fn settings(&mut self, _ui: &mut eframe::egui::Ui, _theme: &SerpantinumTheme) {}
+    fn settings(&mut self, _ui: &mut eframe::egui::Ui, _theme: &ShellTheme) {}
     /// Messages for the user (a finished action, a failure), taken once.
     fn messages(&mut self) -> Vec<String> {
         Vec::new()
@@ -393,11 +393,11 @@ impl Plugins {
     }
 
     /// Draws the dialog of `plugin`; false when it closed.
-    pub fn window(&mut self, plugin: &str, ui: &mut eframe::egui::Ui, theme: &SerpantinumTheme) -> bool {
+    pub fn window(&mut self, plugin: &str, ui: &mut eframe::egui::Ui, theme: &ShellTheme) -> bool {
         self.active_mut().find(|p| p.id() == plugin).is_some_and(|p| p.window(ui, theme))
     }
 
-    pub fn settings(&mut self, plugin: &str, ui: &mut eframe::egui::Ui, theme: &SerpantinumTheme) {
+    pub fn settings(&mut self, plugin: &str, ui: &mut eframe::egui::Ui, theme: &ShellTheme) {
         if let Some(p) = self.active_mut().find(|p| p.id() == plugin) {
             p.settings(ui, theme);
         }

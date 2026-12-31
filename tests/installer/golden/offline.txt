@@ -29,9 +29,9 @@ exit 1
   · Installing python-numpy
   · Installing quickshell
   · Installing yay, for the packages Arch doesn't have
-  ! yay could not be installed, so these are skipped: wallust python-materialyoucolor ttf-material-symbols-variable-git niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
+  ! yay could not be installed, so these are skipped: wallust ttf-material-symbols-variable-git niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
 
-  ✗ These are required and could not be installed: niri awww wallust matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy python-materialyoucolor ttf-material-symbols-variable-git quickshell
+  ✗ These are required and could not be installed: niri awww wallust matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy ttf-material-symbols-variable-git quickshell
   Fix that and run this again: it carries on where it stopped.
   Log: /home/test/.cache/umbra-install-DATE.log
 --- asked for

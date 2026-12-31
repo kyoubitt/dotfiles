@@ -4,7 +4,7 @@
 # back afterwards, and the shots that reached the clipboard history are dropped again.
 set -u
 
-dir="$HOME/.cache/inir/window-previews"
+dir="$HOME/.cache/umbra-shell/window-previews"
 mkdir -p "$dir"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

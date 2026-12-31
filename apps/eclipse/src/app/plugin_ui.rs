@@ -7,13 +7,13 @@ use crate::fs::history::{Edit, UndoEntry};
 use crate::i18n::tr;
 use crate::plugins::{FileOpEvent, Mark, Reaction};
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// Dots shown for one file before the rest fold into "+N".
 const MAX_DOTS: usize = 3;
 
 /// Letters sit at `badge_at`; dots form a row starting at `dots_at`.
-pub(super) fn paint_marks(ui: &egui::Ui, theme: &SerpantinumTheme, marks: &[Mark], badge_at: egui::Pos2, dots_at: egui::Pos2) {
+pub(super) fn paint_marks(ui: &egui::Ui, theme: &ShellTheme, marks: &[Mark], badge_at: egui::Pos2, dots_at: egui::Pos2) {
     let painter = ui.painter();
     let mut dots = 0;
     for mark in marks {

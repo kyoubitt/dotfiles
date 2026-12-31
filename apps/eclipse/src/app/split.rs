@@ -364,7 +364,7 @@ mod tests {
         let base = base.canonicalize().unwrap();
         let ctx = egui::Context::default();
         crate::ui::fonts::install(&ctx, None);
-        let app = EclipseApp::new(base.join("one"), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let app = EclipseApp::new(base.join("one"), ShellTheme::default(), Settings::default(), &ctx);
         (Desk(base), app, ctx)
     }
 

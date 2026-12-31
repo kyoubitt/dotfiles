@@ -1315,7 +1315,7 @@ mod shared_cache {
 
     fn entry(uri: &str, tier: u32) -> Option<PathBuf> {
         let name = format!("{:x}.png", md5::compute(uri.as_bytes()));
-        Some(dirs::cache_dir()?.join("thumbnails").join(folder(tier)?).join(name))
+        Some(crate::home::cache_dir()?.join("thumbnails").join(folder(tier)?).join(name))
     }
 
     pub fn read(path: &Path, tier: u32) -> Option<image::DynamicImage> {
@@ -1383,7 +1383,7 @@ mod cache {
 
     fn root() -> Option<&'static Path> {
         static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
-        ROOT.get_or_init(|| dirs::cache_dir().map(|d| d.join("eclipse").join("thumbs").join(format!("v{VERSION}")))).as_deref()
+        ROOT.get_or_init(|| crate::home::cache_dir().map(|d| d.join("eclipse").join("thumbs").join(format!("v{VERSION}")))).as_deref()
     }
 
     pub fn key(path: &Path) -> Option<Key> {

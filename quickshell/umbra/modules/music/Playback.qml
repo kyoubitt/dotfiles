@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common
 import qs.services
 
 // What is playing, wherever it plays. With the Spotify app, that is the app's MPRIS player. With Orbit's own engine

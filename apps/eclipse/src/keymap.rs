@@ -371,10 +371,11 @@ mod tests {
             ],
             ..Default::default()
         };
-        let _ = ctx.run_ui(raw, |ui| {
+        let mut out = ctx.run_ui(raw, |ui| {
             assert!(pressed(ui.ctx(), "Ctrl+L"));
             assert!(!pressed(ui.ctx(), "L"));
             assert!(!pressed(ui.ctx(), "Ctrl+Shift+L"));
         });
+        out.textures_delta.clear();
     }
 }

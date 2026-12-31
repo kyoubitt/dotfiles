@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn remote_watch_defers_removal_until_background_lookup_finishes() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         // Model a deleted entry without mounting a share or writing into GVfs.
         let dir = network::gvfs_root().join(format!("eclipse-missing-{}", std::process::id()));
         let path = dir.join("missing.txt");
@@ -492,7 +492,7 @@ mod tests {
     #[test]
     fn remote_change_during_reload_does_not_replace_the_pending_read() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         let dir = network::gvfs_root().join("eclipse-reload-test");
         app.current_path = dir.clone();
         app.watching.active = vec![dir.clone()];
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn writes_coalesce_while_a_share_is_slow_and_keep_the_close_event() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         let file = network::gvfs_root().join("eclipse-busy-test/movie.mp4");
         let reader = reading(&mut app, &file);
         for settled in [false, true, false] {
@@ -530,7 +530,7 @@ mod tests {
     #[test]
     fn a_stalled_share_does_not_hold_up_another() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         let stalled = network::gvfs_root().join(format!("eclipse-stalled-{}", std::process::id())).join("movie.mp4");
         let _never_answers = reading(&mut app, &stalled);
         let dir = network::gvfs_root().join(format!("eclipse-other-{}", std::process::id()));
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn a_failed_remote_lookup_is_tried_again_later() {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(std::env::temp_dir(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(std::env::temp_dir(), ShellTheme::default(), Settings::default(), &ctx);
         let file = network::gvfs_root().join("eclipse-flaky-test/movie.mp4");
         let reader = reading(&mut app, &file);
         reader.send((Changes::new(), HashMap::new(), Changes::from([(file.clone(), true)]))).unwrap();

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.modules.common
 import qs.services
 import qs.modules.bars
 import "../settings/SettingsSearch.js" as Search

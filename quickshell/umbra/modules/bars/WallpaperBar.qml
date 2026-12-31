@@ -65,7 +65,7 @@ Item {
                     anchors { left: parent.left; right: parent.right; leftMargin: 37; rightMargin: 10; verticalCenter: parent.verticalCenter }
                     clip: true; focus: true
                     color: root.ink; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
-                    font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(15)
+                    font.family: Appearance.face; font.pixelSize: BarStyle.px(15)
                     maximumLength: 80
                     onTextChanged: root.picker.query = text
                     Keys.onPressed: event => root.key(event)

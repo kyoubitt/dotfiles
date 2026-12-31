@@ -147,7 +147,7 @@ Item {
                 color: ball.lit ? Qt.alpha(BarStyle.accent, 0.36) : BarStyle.cardHigh
                 Behavior on color { ColorAnimation { duration: BarStyle.motionSlow } }
             }
-            Tank { anchors.fill: parent; level: hold.level; moving: hold.level > 0; tone: BarStyle.danger; visible: hold.level > 0.001 }
+            Tank { anchors.fill: parent; level: hold.level; stirred: hold.level > 0; tone: BarStyle.danger; visible: hold.level > 0.001 }
 
             // hold to disconnect; a press while it is off turns it on
             Item {

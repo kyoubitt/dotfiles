@@ -6,7 +6,7 @@ palette.py make [--image P | --theme F] [--accent #RRGGBB]
     would be hard to read on the background is lightened until it is not. wallust then writes that palette into every app's
     colour file (wallust/wallust.toml) and the open terminals. Prints the accent.
 palette.py fill
-    The Material shades (matugen, generate_colors_material.py) are made from that accent; here they get the exact accent,
+    The Material shades (matugen) are made from that accent; here they get the exact accent,
     background, text and sixteen terminal colours, so nothing is merely similar.
 palette.py terminal [--image P] [--tall N] [--plain]
     Ghostty's colour file, printed. Unless it is plain it is tuned: washed-out colours get stronger, red looks red and green

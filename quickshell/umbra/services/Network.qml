@@ -1,328 +1,61 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
-// Took many bits from https://github.com/caelestia-dots/shell (GPLv3)
-
+import QtQuick
 import Quickshell
 import Quickshell.Io
-import QtQuick
-import qs.services.network
 
-/**
- * Network service with nmcli.
- */
+// The little there is to know for the bar: is there a cable, is the radio on, how good is the signal. rfkill knows about the
+// radio whichever program runs the wifi; the rest is there when NetworkManager is. The panel's own list comes from NetLink.
 Singleton {
     id: root
 
-    property bool wifi: true
-    property bool ethernet: false
-
     property bool wifiEnabled: false
-    property bool wifiScanning: false
-    property WifiAccessPoint wifiConnectTarget
-    readonly property list<WifiAccessPoint> wifiNetworks: []
-    readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
-    property string wifiStatus: "disconnected"
-
+    property bool ethernet: false
     property string networkName: ""
-    property int networkStrength
-    property string materialSymbol: root.ethernet
-        ? "lan"
-        : root.wifiEnabled
-            ? (
-                Network.networkStrength > 83 ? "signal_wifi_4_bar" :
-                Network.networkStrength > 67 ? "network_wifi" :
-                Network.networkStrength > 50 ? "network_wifi_3_bar" :
-                Network.networkStrength > 33 ? "network_wifi_2_bar" :
-                Network.networkStrength > 17 ? "network_wifi_1_bar" :
-                "signal_wifi_0_bar"
-            )
-            : (root.wifiStatus === "connecting")
-                ? "signal_wifi_statusbar_not_connected"
-                : (root.wifiStatus === "disconnected")
-                    ? "wifi_find"
-                    : (root.wifiStatus === "disabled")
-                        ? "signal_wifi_off"
-                        : "signal_wifi_bad"
+    property string wifiState: ""           // connected, connecting, unavailable...
+    property int strength: 0
+    readonly property string materialSymbol: ethernet ? "lan"
+        : wifiEnabled ? ["signal_wifi_0_bar", "network_wifi_1_bar", "network_wifi_2_bar", "network_wifi_3_bar", "network_wifi", "signal_wifi_4_bar"][Math.max(0, Math.min(5, Math.ceil(strength / 16.7) - 1))]
+        : wifiState.startsWith("connecting") ? "signal_wifi_statusbar_not_connected" : wifiState === "unavailable" ? "signal_wifi_off" : wifiState === "" || wifiState === "disconnected" ? "wifi_find" : "signal_wifi_bad"
 
-    // This machine runs iwd + systemd-networkd with NetworkManager off, so
-    // nmcli never reflects reality; rfkill does, whichever manager is in use.
-    function toggleWifi(): void {
-        wifiEnabled = !wifiEnabled; // optimistic, reconciled by the next rfkill poll
-        rfkillToggleProc.exec(["rfkill", "toggle", "wifi"]);
-        rfkillTimer.restart();
-    }
+    function toggleWifi(): void { wifiEnabled = !wifiEnabled; Quickshell.execDetached(["rfkill", "toggle", "wifi"]); poll.restart() }     // shown at once, checked at the next look
 
+    Timer { id: poll; interval: 4000; repeat: true; running: true; onTriggered: radio.running = true }
     Process {
-        id: rfkillToggleProc
-    }
-    Process {
-        id: rfkillProc
+        id: radio
+        running: true
         command: ["rfkill", "--json", "list", "wifi"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const dev = JSON.parse(text).rfkilldevices?.[0]
-                    root.wifiEnabled = dev ? (dev.soft === "unblocked" && dev.hard === "unblocked") : false
-                } catch (e) {}
+                try { const it = JSON.parse(text).rfkilldevices?.[0]; root.wifiEnabled = it?.soft === "unblocked" && it.hard === "unblocked" } catch (e) {}
             }
         }
     }
-    Timer {
-        id: rfkillTimer
-        interval: 4000
+
+    // NetworkManager says when something changes; what it is, is asked afterwards
+    Process {
+        id: watch
         running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!rfkillProc.running) rfkillProc.running = true
+        command: ["nmcli", "monitor"]
+        environment: ({ LC_ALL: "C" })
+        stdout: SplitParser { onRead: ask.restart() }
+        onExited: retry.start()
     }
-
+    Timer { id: retry; interval: 10000; onTriggered: watch.running = true }
+    Timer { id: ask; interval: 150; running: true; onTriggered: state.running = true }
     Process {
-        id: enableWifiProc
-    }
-
-    Process {
-        id: connectProc
-        environment: ({
-            LANG: "C",
-            LC_ALL: "C"
-        })
-        stdout: SplitParser {
-            onRead: line => {
-                // print(line)
-                getNetworks.running = true
-            }
-        }
-        stderr: SplitParser {
-            onRead: line => {
-                // print("err:", line)
-                if (line.includes("Secrets were required")) {
-                    if (root.wifiConnectTarget) root.wifiConnectTarget.askingPassword = true
-                }
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (root.wifiConnectTarget) root.wifiConnectTarget.askingPassword = (exitCode !== 0)
-            root.wifiConnectTarget = null
-        }
-    }
-
-    Process {
-        id: disconnectProc
-        stdout: SplitParser {
-            onRead: getNetworks.running = true
-        }
-    }
-
-    Process {
-        id: changePasswordProc
-        onExited: { // Re-attempt connection after changing password
-            connectProc.running = false
-            connectProc.running = true
-        }
-    }
-
-    Process {
-        id: rescanProcess
-        command: ["/usr/bin/nmcli", "dev", "wifi", "list", "--rescan", "yes"]
-        stdout: SplitParser {
-            onRead: {
-                wifiScanning = false;
-                getNetworks.running = true;
-            }
-        }
-    }
-
-    // Status update
-    function update() {
-        updateConnectionType.startCheck();
-        wifiStatusProcess.running = true
-        updateNetworkName.running = true;
-        updateNetworkStrength.running = true;
-    }
-
-    Component.onCompleted: {
-        // Prime initial state once; subsequent updates come from nmcli monitor.
-        // Delay startup to allow D-Bus/NetworkManager to be ready
-        Qt.callLater(() => {
-            subscriber.running = true
-            root.update()
-        })
-    }
-
-    Process {
-        id: subscriber
-        running: false  // Start via Component.onCompleted
-        command: ["/usr/bin/nmcli", "monitor"]
-        // Auto-restart if the monitor process dies (can happen after lockscreen/suspend)
-        onRunningChanged: if (!running && root.Component.status === Component.Ready) running = true
-        stdout: SplitParser {
-            onRead: root.update()
-        }
-    }
-
-    Process {
-        id: updateConnectionType
-        property string buffer
-        command: ["/usr/bin/sh", "-c", "/usr/bin/nmcli -t -f TYPE,STATE d status\n/usr/bin/nmcli -t -f CONNECTIVITY g"]
-        running: false
-        function startCheck() {
-            buffer = "";
-            updateConnectionType.running = true;
-        }
-        stdout: SplitParser {
-            onRead: data => {
-                updateConnectionType.buffer += data + "\n";
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            const lines = updateConnectionType.buffer.trim().split('\n');
-            const connectivity = lines.pop() // none, limited, full
-            let hasEthernet = false;
-            let hasWifi = false;
-            let wifiStatus = "disconnected";
-            lines.forEach(line => {
-                if (line.includes("ethernet") && line.includes("connected"))
-                    hasEthernet = true;
-                else if (line.includes("wifi:")) {
-                    if (line.includes("disconnected")) {
-                        wifiStatus = "disconnected"
-                    }
-                    else if (line.includes("connected")) {
-                        hasWifi = true;
-                        wifiStatus = "connected"
-
-                        if (connectivity === "limited") {
-                            hasWifi = false;
-                            wifiStatus = "limited"
-                        }
-                    }
-                    else if (line.includes("connecting")) {
-                        wifiStatus = "connecting"
-                    }
-                    else if (line.includes("unavailable")) {
-                        wifiStatus = "disabled"
-                    }
-                }
-            });
-            root.wifiStatus = wifiStatus;
-            root.ethernet = hasEthernet;
-            root.wifi = hasWifi;
-        }
-    }
-
-    Process {
-        id: updateNetworkName
-        command: ["/usr/bin/sh", "-c", "/usr/bin/nmcli -t -f NAME c show --active | head -1"]
-        running: false
-        stdout: SplitParser {
-            onRead: data => {
-                root.networkName = data;
-            }
-        }
-    }
-
-    Process {
-        id: updateNetworkStrength
-        running: false
-        command: ["/usr/bin/sh", "-c", "/usr/bin/nmcli -f IN-USE,SIGNAL,SSID device wifi | awk '/^\\*/{if (NR!=1) {print $2}}'"]
-        stdout: SplitParser {
-            onRead: data => {
-                root.networkStrength = parseInt(data);
-            }
-        }
-    }
-
-    Process {
-        id: wifiStatusProcess
-        command: ["/usr/bin/nmcli", "radio", "wifi"]
-        Component.onCompleted: running = true
-        environment: ({
-            LANG: "C",
-            LC_ALL: "C"
-        })
+        id: state
+        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device; echo; nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no"]
+        environment: ({ LC_ALL: "C" })
         stdout: StdioCollector {
             onStreamFinished: {
-                root.wifiEnabled = text.trim() === "enabled";
+                const [devices, nets] = (text + "\n\n").split("\n\n").map(part => part.split("\n").map(l => l.split(":")))
+                const wifi = devices.find(d => d[0] === "wifi"), cable = devices.find(d => d[0] === "ethernet" && d[1].startsWith("connected"))
+                root.ethernet = !!cable
+                root.wifiState = wifi?.[1] ?? ""
+                root.networkName = (cable ?? (wifi?.[1].startsWith("connected") ? wifi : null))?.slice(2).join(":").replace(/\\:/g, ":") ?? ""
+                root.strength = parseInt(nets.find(n => n[0] === "*")?.[1] ?? "0")
             }
         }
     }
-
-    Process {
-        id: getNetworks
-        running: false
-        command: ["/usr/bin/nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w"]
-        environment: ({
-            LANG: "C",
-            LC_ALL: "C",
-        })
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-                const rep = new RegExp("\\\\:", "g");
-                const rep2 = new RegExp(PLACEHOLDER, "g");
-
-                const allNetworks = text.trim().split("\n").map(n => {
-                    const net = n.replace(rep, PLACEHOLDER).split(":");
-                    return {
-                        active: net[0] === "yes",
-                        strength: parseInt(net[1]),
-                        frequency: parseInt(net[2]),
-                        ssid: net[3],
-                        bssid: net[4]?.replace(rep2, ":") ?? "",
-                        security: net[5] || ""
-                    };
-                }).filter(n => n.ssid && n.ssid.length > 0);
-
-                // Group networks by SSID and prioritize connected ones
-                const networkMap = new Map();
-                for (const network of allNetworks) {
-                    const existing = networkMap.get(network.ssid);
-                    if (!existing) {
-                        networkMap.set(network.ssid, network);
-                    } else {
-                        // Prioritize active/connected networks
-                        if (network.active && !existing.active) {
-                            networkMap.set(network.ssid, network);
-                        } else if (!network.active && !existing.active) {
-                            // If both are inactive, keep the one with better signal
-                            if (network.strength > existing.strength) {
-                                networkMap.set(network.ssid, network);
-                            }
-                        }
-                        // If existing is active and new is not, keep existing
-                    }
-                }
-
-                const wifiNetworks = Array.from(networkMap.values());
-
-                const rNetworks = root.wifiNetworks;
-
-                const destroyed = rNetworks.filter(rn => !wifiNetworks.find(n => n.frequency === rn.frequency && n.ssid === rn.ssid && n.bssid === rn.bssid));
-                for (const network of destroyed)
-                    rNetworks.splice(rNetworks.indexOf(network), 1).forEach(n => n.destroy());
-
-                for (const network of wifiNetworks) {
-                    const match = rNetworks.find(n => n.frequency === network.frequency && n.ssid === network.ssid && n.bssid === network.bssid);
-                    if (match) {
-                        match.lastIpcObject = network;
-                    } else {
-                        rNetworks.push(apComp.createObject(root, {
-                            lastIpcObject: network
-                        }));
-                    }
-                }
-            }
-        }
-    }
-
-    Component {
-        id: apComp
-
-        WifiAccessPoint {}
-    }
-
-    // For the vendored iRiS weather card
-    readonly property bool online: true
-    readonly property string offlineReason: ""
 }

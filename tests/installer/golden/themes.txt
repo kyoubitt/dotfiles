@@ -14,7 +14,6 @@ exit 0
   · Installing 14 packages
   · Installing yay, for the packages Arch doesn't have
   · Building wallust
-  · Building python-materialyoucolor
   · Building ttf-material-symbols-variable-git
   ✓ What the desktop needs
   · Apps, fonts and extras
@@ -75,7 +74,6 @@ pacman -S --needed --noconfirm niri awww matugen sddm kirigami qt6-declarative q
 sudo pacman -S --needed --noconfirm yay
 pacman -S --needed --noconfirm yay
 yay -S --needed --noconfirm --ignore noctalia-qs wallust
-yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
 sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
 pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
@@ -174,7 +172,6 @@ niri validate
 ./.local/share/icons/Future-cursors-Black -> /mnt/umbra/cursors/Future-cursors-Black
 ./.local/share/icons/hicolor/scalable/apps/umbra-eclipse.svg
 ./.local/share/xdg-desktop-portal/portals/eclipse.portal
-./.local/state/quickshell/user/first_run.txt
 ./.local/state/quickshell/user/generated/colors.json
 ./.local/state/umbra/last-wallpaper
 ./Pictures/Wallpapers -> /mnt/umbra/wallpapers

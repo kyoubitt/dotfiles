@@ -3,7 +3,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Vec2};
 
 use super::material::{self, FxSpec};
-use super::theme::SerpantinumTheme;
+use super::theme::ShellTheme;
 
 /// How far a button's own fill stays inside the pill around it.
 const INSET: f32 = 3.0;
@@ -18,11 +18,11 @@ const HEADING_HEIGHT: f32 = 26.0;
 const DRIVE_HEIGHT: f32 = 60.0;
 const METER: f32 = 6.0;
 
-pub fn film(theme: &SerpantinumTheme) -> Color32 {
+pub fn film(theme: &ShellTheme) -> Color32 {
     theme.with_alpha(theme.text, if theme.light { 26 } else { 18 })
 }
 
-pub fn film_high(theme: &SerpantinumTheme) -> Color32 {
+pub fn film_high(theme: &ShellTheme) -> Color32 {
     theme.with_alpha(theme.text, if theme.light { 44 } else { 34 })
 }
 
@@ -32,7 +32,7 @@ pub fn round(rect: Rect) -> CornerRadius {
 }
 
 /// The pill that `width` of buttons to come will stand on.
-pub fn group(ui: &egui::Ui, width: f32, theme: &SerpantinumTheme) {
+pub fn group(ui: &egui::Ui, width: f32, theme: &ShellTheme) {
     let rect = Rect::from_min_size(Pos2::new(ui.cursor().left(), ui.max_rect().center().y - material::CONTROL_HEIGHT / 2.0), Vec2::new(width, material::CONTROL_HEIGHT));
     ui.painter().rect_filled(material::snap(ui.painter(), rect), round(rect), film(theme));
 }
@@ -45,7 +45,7 @@ pub enum Lamp {
     Lit,
 }
 
-pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, width: f32, lamp: Lamp, tip: &str, theme: &SerpantinumTheme) -> egui::Response {
+pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, width: f32, lamp: Lamp, tip: &str, theme: &ShellTheme) -> egui::Response {
     let usable = lamp != Lamp::Off;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, material::CONTROL_HEIGHT), if usable { egui::Sense::click() } else { egui::Sense::hover() });
     let id = ui.make_persistent_id(id);
@@ -63,7 +63,7 @@ pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, ico
 }
 
 /// The search button at the top of the sidebar, wide enough to say what it is.
-pub fn search_pill(ui: &mut egui::Ui, rect: Rect, icon: &str, label: &str, tip: &str, theme: &SerpantinumTheme) -> egui::Response {
+pub fn search_pill(ui: &mut egui::Ui, rect: Rect, icon: &str, label: &str, tip: &str, theme: &ShellTheme) -> egui::Response {
     let id = ui.make_persistent_id("search_pill");
     let response = ui.interact(rect, id, egui::Sense::click());
     let fx = material::fx(ui, id, &response, true, &FxSpec::ROW);
@@ -75,7 +75,7 @@ pub fn search_pill(ui: &mut egui::Ui, rect: Rect, icon: &str, label: &str, tip: 
 }
 
 /// The bold name over a section of the sidebar.
-pub fn heading(ui: &mut egui::Ui, name: &str, first: bool, theme: &SerpantinumTheme) {
+pub fn heading(ui: &mut egui::Ui, name: &str, first: bool, theme: &ShellTheme) {
     if !first {
         ui.add_space(SECTION_GAP);
     }
@@ -93,7 +93,7 @@ pub fn section<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R 
 }
 
 /// How much of something is used, as a rounded bar; nearly full shows in red.
-pub fn meter(painter: &egui::Painter, at: Pos2, width: f32, used: f32, theme: &SerpantinumTheme) {
+pub fn meter(painter: &egui::Painter, at: Pos2, width: f32, used: f32, theme: &ShellTheme) {
     let track = Rect::from_min_size(at - Vec2::new(0.0, METER / 2.0), Vec2::new(width.max(0.0), METER));
     painter.rect_filled(track, material::full(track), theme.with_alpha(theme.text, 38));
     let used = used.clamp(0.0, 1.0);
@@ -112,7 +112,7 @@ pub struct Room {
 
 /// A drive in the sidebar.
 #[allow(clippy::too_many_arguments)]
-pub fn drive_row(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, tint: Option<Color32>, name: &str, room: &Room, selected: bool, trailing: f32, theme: &SerpantinumTheme) -> egui::Response {
+pub fn drive_row(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, icon: &str, tint: Option<Color32>, name: &str, room: &Room, selected: bool, trailing: f32, theme: &ShellTheme) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), DRIVE_HEIGHT), egui::Sense::click_and_drag());
     let id = ui.make_persistent_id(id);
     let fx = material::fx(ui, id, &response, true, &FxSpec::ROW);

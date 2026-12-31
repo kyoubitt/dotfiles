@@ -330,7 +330,7 @@ impl EclipseApp {
     }
 
     /// One operation as a card: icon, name, status line, progress bar and its controls.
-    fn job_row(ui: &mut egui::Ui, theme: &SerpantinumTheme, row: &JobRow) -> Option<JobAction> {
+    fn job_row(ui: &mut egui::Ui, theme: &ShellTheme, row: &JobRow) -> Option<JobAction> {
         let mut action = None;
         let running = row.state == JobState::Running;
         let height = if running { 76.0 } else { 56.0 };

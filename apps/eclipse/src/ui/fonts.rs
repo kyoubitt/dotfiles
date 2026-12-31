@@ -67,7 +67,7 @@ pub fn load_terminal(ctx: &egui::Context, custom: Option<&Path>) {
     if TERMINAL_FONT.get().is_some() {
         return;
     }
-    let config = dirs::config_dir().and_then(|c| std::fs::read_to_string(c.join("ghostty/config")).ok()).unwrap_or_default();
+    let config = crate::home::config_dir().and_then(|c| std::fs::read_to_string(c.join("ghostty/config")).ok()).unwrap_or_default();
     let setting = |name: &str| {
         config.lines().filter_map(|l| l.split_once('=')).find(|(key, _)| key.trim() == name).map(|(_, value)| value.trim().trim_matches('"').to_owned()).filter(|v| !v.is_empty())
     };

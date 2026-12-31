@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs.modules.common
 
 // Live wallust palette (~/.cache/wallust/colors.json, regenerated on every
-// wallpaper switch by applycolor.sh) - the actual 16-color ANSI palette
+// wallpaper switch by switchwall.sh) - the actual 16-color ANSI palette
 // wallust produces, as opposed to ScreenColors' separate material-colors
 // pipeline. For anything meant to read as "terminal/code themed" (like the
 // clipboard panel's code previews), this is the palette that should drive
@@ -28,7 +28,7 @@ Singleton {
 
     FileView {
         id: colorsFile
-        path: Qt.resolvedUrl(`${Directories.genericCache}/wallust/colors.json`)
+        path: Directories.genericCache + "/wallust/colors.json"
         watchChanges: true
         onFileChanged: reload()
         onLoaded: if (Palettes.waiting === "") { try { root.apply(JSON.parse(text())) } catch (e) {} }

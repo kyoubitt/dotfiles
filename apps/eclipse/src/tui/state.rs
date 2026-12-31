@@ -722,7 +722,7 @@ impl App {
             (KeyCode::Right | KeyCode::Char('l') | KeyCode::Enter, _) => self.open(),
             (KeyCode::Left | KeyCode::Char('h') | KeyCode::Backspace, _) => self.up(),
             (KeyCode::Char('~'), _) => {
-                if let Some(home) = dirs::home_dir() {
+                if let Some(home) = crate::home::home_dir() {
                     self.go(home);
                 }
             }

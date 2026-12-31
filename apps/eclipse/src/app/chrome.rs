@@ -3,7 +3,7 @@
 //! the window looks reaches all of them at once.
 
 use eframe::egui;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 use super::{CONTENT_INSET, HEADER_MARGIN, PAGE_MARGIN};
 
 /// Width of the places column on the left.
@@ -56,7 +56,7 @@ pub(super) fn reap_closed_viewport(ctx: &egui::Context, id: egui::ViewportId) {
 }
 
 /// The places column, `width` wide while it slides in or out.
-pub(super) fn sidebar<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn sidebar<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::left(id)
         .show_separator_line(false)
         .exact_size(width.max(1.0))
@@ -67,7 +67,7 @@ pub(super) fn sidebar<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &Serpan
 }
 
 /// The row of controls along the top.
-pub(super) fn header<R>(ui: &mut egui::Ui, id: &str, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn header<R>(ui: &mut egui::Ui, id: &str, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::top(id)
         .show_separator_line(false)
         .frame(egui::Frame::new().inner_margin(egui::Margin { left: HEADER_MARGIN, right: 8, top: 4, bottom: 4 }));
@@ -87,7 +87,7 @@ pub(super) fn banner<R>(ui: &mut egui::Ui, id: &str, fill: egui::Color32, add: i
 pub(super) const BANNER_TOP: i8 = 8;
 
 /// A strip under the header of a fixed `height`, with the header's side margins.
-pub(super) fn header_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn header_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::top(id)
         .show_separator_line(false)
         .exact_size(height.max(1.0))
@@ -97,7 +97,7 @@ pub(super) fn header_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &
 }
 
 /// The bar of a dialog's buttons along the bottom.
-pub(super) fn footer<R>(ui: &mut egui::Ui, id: &str, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn footer<R>(ui: &mut egui::Ui, id: &str, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::bottom(id)
         .show_separator_line(false)
         .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(CONTENT_INSET, 10)));
@@ -105,7 +105,7 @@ pub(super) fn footer<R>(ui: &mut egui::Ui, id: &str, theme: &SerpantinumTheme, a
 }
 
 /// The line along the bottom, as tall as `height`.
-pub(super) fn status_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn status_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::bottom(id)
         .show_separator_line(false)
         .exact_size(height)
@@ -115,7 +115,7 @@ pub(super) fn status_strip<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &
 }
 
 /// The terminal above the status line, `height` tall while it slides in or out.
-pub(super) fn terminal_panel<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn terminal_panel<R>(ui: &mut egui::Ui, id: &str, height: f32, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::bottom(id)
         .show_separator_line(false)
         .exact_size(height.max(1.0))
@@ -125,7 +125,7 @@ pub(super) fn terminal_panel<R>(ui: &mut egui::Ui, id: &str, height: f32, theme:
 }
 
 /// The information panel along the right edge.
-pub(super) fn info_panel<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(super) fn info_panel<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let panel = egui::Panel::right(id)
         .show_separator_line(false)
         .exact_size(width.max(1.0))
@@ -135,7 +135,7 @@ pub(super) fn info_panel<R>(ui: &mut egui::Ui, id: &str, width: f32, theme: &Ser
 }
 
 /// What is left in the middle: the listing.
-pub(super) fn content<R>(ui: &mut egui::Ui, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+pub(super) fn content<R>(ui: &mut egui::Ui, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
     let panel = egui::CentralPanel::default()
         .frame(egui::Frame::new().inner_margin(egui::Margin { left: PAGE_MARGIN, right: PAGE_MARGIN, top: 0, bottom: 6 }));
     let slot = ui.painter().add(egui::Shape::Noop);

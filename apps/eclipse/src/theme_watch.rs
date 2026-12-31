@@ -65,10 +65,10 @@ impl ThemeWatch {
 }
 
 fn folders() -> Vec<PathBuf> {
-    let home = dirs::home_dir();
+    let home = crate::home::home_dir();
     let state = home.as_ref().map(|h| h.join(".local/state/serpantinum"));
     let config = home.as_ref().map(|h| h.join(".config/serpantinum"));
-    let wallust = dirs::cache_dir().map(|c| c.join("wallust"));
+    let wallust = crate::home::cache_dir().map(|c| c.join("wallust"));
     let themes = crate::ui::theme::user_themes_dir();
     // The themes folder may not exist before the first theme is saved
     if let Some(dir) = &themes {

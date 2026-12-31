@@ -1,5 +1,6 @@
 import QtQuick
-import "ilya" as Ilya
+import qs.services
+import qs.modules.sounds
 
 // A rounded slider: the fill follows the value, the icon sits in the fill.
 // Dragging, clicking and the wheel all report through `moved`.
@@ -81,7 +82,7 @@ Item {
     property real lastTick: -1
     function fromX(x: real): void {
         root.local = Math.max(0, Math.min(1, x / width))
-        if (Math.abs(root.local - root.lastTick) >= 0.04) { root.lastTick = root.local; Ilya.Sounds.tap("step") }
+        if (Math.abs(root.local - root.lastTick) >= 0.04) { root.lastTick = root.local; Sounds.tap("step") }
         root.holding = true
         root.shown = root.local
         root.pending = true

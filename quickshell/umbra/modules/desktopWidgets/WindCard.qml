@@ -1,51 +1,24 @@
 import QtQuick
-import qs.modules.iris.widgets
-import qs.modules.iris.style
 import qs.services
+import qs.modules.bars
 
-// Wind speed and direction, in the weather card's style: a header glyph,
-// a big figure with its unit, and a compass dial pointing where the wind blows from.
-IrisWidgetFace {
+// How hard the wind blows, and a compass whose mark shows where it goes.
+CardFrame {
     id: root
-
-    readonly property string raw: String(Weather.data.wind ?? "0 km/h")
-    readonly property string speed: raw.split(" ")[0]
-    readonly property string unit: raw.split(" ").slice(1).join(" ")
-    readonly property string dir: String(Weather.data.windDir ?? "N")
-    readonly property var points: ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"]
-    readonly property real angle: Math.max(0, points.indexOf(dir)) * 22.5
-
-    FaceHeader {
-        face: root
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: root.dp(20)
-        glyph: "air"
-        text: "Wind"
-        tint: root.accent
-    }
-
-    Item {
-        id: dial
-        width: root.dp(64); height: width
-        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        Rectangle { anchors.fill: parent; radius: width / 2; color: root.fillQuiet }
+    implicitWidth: 176; implicitHeight: 176
+    readonly property var speed: String(Weather.data.wind ?? "0 km/h").split(" ")
+    readonly property string from: String(Weather.data.windDir ?? "N")
+    readonly property real angle: Math.max(0, ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"].indexOf(from)) * 22.5
+    CardHead { icon: "air"; text: "Wind" }
+    CardFigure { y: 36; text: root.speed[0]; size: 42 }
+    CardLabel { y: 92; text: root.speed.slice(1).join(" "); font.pixelSize: BarStyle.px(13) }
+    Rectangle {
+        anchors.right: parent.right; y: 40; width: 64; height: 64; radius: 32; color: BarStyle.card
+        BarText { anchors.centerIn: parent; text: root.from; font.pixelSize: BarStyle.px(12) }
         Item {
-            anchors.fill: parent
-            rotation: root.angle + 180
-            Rectangle {
-                width: root.dp(4); height: parent.height * 0.2; radius: width / 2
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.06
-                color: root.accent
-            }
+            anchors.fill: parent; rotation: root.angle + 180
+            Behavior on rotation { RotationAnimation { duration: BarStyle.ms(500); direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic } }
+            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 4; width: 5; height: 13; radius: 2.5; color: BarStyle.accent }
         }
-        FaceText { face: root; anchors.centerIn: parent; text: root.dir; size: 12; weight: Font.DemiBold; color: root.ink }
-    }
-
-    Column {
-        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-        spacing: 0
-        FaceText { face: root; text: root.speed; size: 44; weight: Font.DemiBold; color: root.ink }
-        FaceText { face: root; text: root.unit; size: 14; color: root.inkSecondary }
     }
 }

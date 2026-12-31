@@ -1,644 +1,162 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-import qs.modules.common
-import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import Quickshell.Services.Notifications
-import qs.services
+import qs
+import qs.modules.common
 
-/**
- * Provides extra features not in Quickshell.Services.Notifications:
- *  - Persistent storage
- *  - Popup notifications, with timeout
- *  - Notification groups by app
- */
+// The messages programs send. New ones pop up for a while, and all of them are kept, on disk too, until they are cleared.
+// An app that takes its message back (browsers and chat apps do, after a few seconds) only ends the pop-up.
 Singleton {
-	id: root
+    id: root
 
-    function _log(...args): void {
-        if (Quickshell.env("QS_DEBUG") === "1") console.log(...args);
-    }
-
-    property bool _initialized: false
-    component Notif: QtObject {
-        id: wrapper
-        required property int notificationId // Could just be `id` but it conflicts with the default prop in QtObject
-        property Notification notification
-        property list<var> actions: notification?.actions.map((action) => ({
-            "identifier": action.identifier,
-            "text": action.text,
-        })) ?? []
-        property bool popup: false
-        property bool isTransient: notification?.hints.transient ?? false
-        property string appIcon: notification?.appIcon ?? ""
-        property string appName: notification?.appName ?? ""
-        property string body: notification?.body ?? ""
-        property string image: notification?.image ?? ""
-        property string summary: notification?.summary ?? ""
-        property double time
-        property string urgency: notification ? root.urgencyName(notification.urgency) : "Normal"
-        property Timer timer
-
-        // An app that takes its message back (browsers and chat apps do, after a few seconds) only ends the pop-up: what
-        // it said stays here until it is cleared. The words are written down before the live message goes.
-        function keep(): void {
-            const n = notification
-            if (!n) return
-            appIcon = n.appIcon; appName = n.appName; body = n.body; summary = n.summary
-            image = String(n.image ?? "").startsWith("image://") ? "" : (n.image ?? "")     // a picture held by the live message goes with it
-            urgency = root.urgencyName(n.urgency); isTransient = false; actions = []
-            notification = null
-        }
-        property Connections closing: Connections {
-            target: wrapper.notification
-            function onClosed(reason): void { wrapper.keep(); if (wrapper.popup) root.timeoutNotification(wrapper.notificationId); else root.triggerListChange(); root.save() }
-        }
-    }
-
-    function notifToJSON(notif) {
-        return {
-            "notificationId": notif.notificationId,
-            "actions": notif.actions,
-            "appIcon": notif.appIcon,
-            "appName": notif.appName,
-            "body": notif.body,
-            "image": notif.image,
-            "summary": notif.summary,
-            "time": notif.time,
-            "urgency": notif.urgency,
-        }
-    }
-
-    component NotifTimer: Timer {
-        required property int notificationId
-        interval: 7000
-        running: true
-        onTriggered: () => {
-            const index = root.list.findIndex((notif) => notif.notificationId === notificationId);
-            if (index === -1) {
-                console.warn("[Notifications] Timer triggered for non-existent notification ID: " + notificationId);
-                destroy()
-                return
-            }
-            const notifObject = root.list[index];
-            root._log("[Notifications] Timer triggered for ID: " + notificationId + ", transient: " + notifObject.isTransient);
-            if (notifObject.isTransient) root.discardNotification(notificationId);
-            else root.timeoutNotification(notificationId);
-            destroy()
-        }
-    }
-
-    // Estado de silencio / "No molestar" - synced with config
+    property var list: []                   // oldest first; always a new array, so that a binding to it hears about changes
+    property var popupList: []
+    readonly property var popupApps: popupList.reduceRight((apps, m) => apps.includes(m.appName) ? apps : [...apps, m.appName], [])
+    property int revision: 0
+    property int unread: 0
     property bool silent: false
     readonly property bool hushed: silent || GameMode.quiet      // game mode is quiet too, without touching the switch
-    
-    function toggleSilent(): void {
-        silent = !silent
+    readonly property int most: 200
+    signal notify(message: var)
+
+    readonly property bool reading: GlobalStates.barPopup?.kind === "notifications"
+    readonly property var options: Config.options?.notifications ?? null
+
+    Component { id: maker; NotificationMessage {} }
+
+    function find(id: int): var { return list.find(m => m.notificationId === id) ?? null }
+    function changed(): void { popupList = list.filter(m => m.popup); revision++ }
+
+    // ---- coming in
+    // Programs count from 1 again after a restart, while the saved ones have their numbers already.
+    property int shift: 0
+    // Twenty at once are fine and twenty a second after that; more than that is a program gone wrong.
+    property real room: 20
+    property double last: 0
+    function flooded(): bool {
+        const now = Date.now()
+        room = Math.min(20, room + (now - last) / 50); last = now
+        if (room < 1) return true
+        room--
+        return false
     }
-    
-    Connections {
-        target: Config
-        function onOptionsChanged() {
-            const configSilent = Config.options?.notifications?.silent ?? false
-            if (root.silent !== configSilent) {
-                root.silent = configSilent
-            }
-        }
+    function howLong(n: Notification): int {
+        if (n.expireTimeout >= 0) return n.expireTimeout
+        return n.urgency === NotificationUrgency.Critical ? options?.timeoutCritical ?? 0 : n.urgency === NotificationUrgency.Low ? options?.timeoutLow ?? 5000 : options?.timeoutNormal ?? 7000
     }
-    
-    onSilentChanged: {
-        if (Config.ready) {
-            const configSilent = Config.options?.notifications?.silent ?? false
-            if (configSilent !== silent) {
-                Config.setNestedValue("notifications.silent", silent)
-            }
-        }
+    function take(n: Notification): void {
+        const urgent = n.urgency === NotificationUrgency.Critical
+        // niri says so for every picture it takes, and the shell's own tool has already
+        if (n.appName === "niri" && /screenshot/i.test(n.summary + n.body)) return
+        if (flooded() && !urgent) return
+        n.tracked = true
+        const m = maker.createObject(root, { notificationId: n.id + shift, notification: n, time: Date.now() })
+        // while focusing or playing the urgent ones come through, and so does the one that says you are done
+        const through = hushed && (n.appName === "Focus" || urgent && (Focus.on || GameMode.quiet))
+        m.popup = through || !hushed && !reading
+        const all = [...list, m]
+        bury(all.splice(0, Math.max(0, all.length - most)))
+        list = all; changed()
+        const stay = m.popup ? howLong(n) : 0
+        if (stay > 0) { m.timer.interval = stay; m.timer.start() }
+        if (!hushed && (Config.options?.sounds?.notifications ?? false)) Audio.playSystemSound(urgent ? "dialog-warning" : "message-new-instant")
+        if (!reading) unread++                          // muted ones count too: the bell shows them once it is on again
+        notify(m); save()
     }
-    property int unread: 0
-    // Plain counters for the UI: `list` is edited in place, which never notifies a `.length` binding.
-    property int count: 0
-    property int revision: 0
-    property var filePath: Directories.notificationsPath
-    property list<Notif> list: []
-    // Hard cap on retained history - each entry is a live QtObject that
-    // stays parented to this singleton for the shell's whole lifetime, so
-    // an unbounded list here is an unbounded leak over a long session.
-    readonly property int maxHistory: 200
-    // Cached lists - updated via debounce timer
-    property var popupList: []
-    property var _cachedGroupsByAppName: ({})
-    property var _cachedPopupGroupsByAppName: ({})
-    property var _cachedAppNameList: []
-    property var _cachedPopupAppNameList: []
-    property bool _groupsDirty: true
-    
-    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || (GlobalStates?.barPopup?.kind === "notifications") || hushed
-    property var latestTimeForApp: ({})
-    
-    // Debounce timer for group updates - 100ms is sufficient for responsive UI
+    NotificationServer {
+        keepOnReload: false; persistenceSupported: true; imageSupported: true; actionsSupported: true
+        bodySupported: true; bodyMarkupSupported: true; bodyHyperlinksSupported: true; bodyImagesSupported: true
+        onNotification: n => root.take(n)
+    }
+
+    // ---- going away
+    // Off the screen at once. The apps are told and the objects freed a few at a time, once the panels have let go of
+    // their cards: a few hundred in one go would freeze the shell.
+    property var leaving: []
+    function bury(messages: var): void {
+        for (const m of messages) { m.gone = true; m.timer.stop() }
+        leaving = [...leaving, ...messages]
+        if (!grave.running) { grave.interval = 300; grave.start() }
+    }
     Timer {
-        id: groupUpdateTimer
-        interval: 100
-        onTriggered: root._updateGroups()
-    }
-    Component {
-        id: notifComponent
-        Notif {}
-    }
-    Component {
-        id: notifTimerComponent
-        NotifTimer {}
-    }
-
-    function stringifyList(list) {
-        return JSON.stringify(list.map((notif) => notifToJSON(notif)), null, 2);
-    }
-    
-    onListChanged: {
-        root.count = root.list.length
-        root.revision++
-        root._groupsDirty = true
-        groupUpdateTimer.restart()
-    }
-    
-    function _updateGroups() {
-        if (!_groupsDirty) return
-        _groupsDirty = false
-        
-        // Update popupList
-        root.popupList = root.list.filter((notif) => notif.popup)
-        
-        // Update latest time for each app
-        const newLatestTime = {}
-        root.list.forEach((notif) => {
-            if (!newLatestTime[notif.appName] || notif.time > newLatestTime[notif.appName]) {
-                newLatestTime[notif.appName] = notif.time
-            }
-        })
-        root.latestTimeForApp = newLatestTime
-        
-        // Update groups
-        root._cachedGroupsByAppName = _groupsForListOptimized(root.list)
-        root._cachedPopupGroupsByAppName = _groupsForListOptimized(root.popupList)
-        root._cachedAppNameList = _appNameListForGroups(root._cachedGroupsByAppName)
-        root._cachedPopupAppNameList = _appNameListForGroups(root._cachedPopupGroupsByAppName)
-    }
-    
-    function _groupsForListOptimized(list) {
-        const groups = {}
-        for (let i = 0; i < list.length; i++) {
-            const notif = list[i]
-            const appName = notif.appName
-            if (!groups[appName]) {
-                groups[appName] = {
-                    appName: appName,
-                    appIcon: notif.appIcon,
-                    notifications: [],
-                    time: 0,
-                    hasCritical: false  // Pre-calculate hasCritical
-                }
-            }
-            groups[appName].notifications.push(notif)
-            groups[appName].time = root.latestTimeForApp[appName] || notif.time
-            // Check critical urgency
-            if (String(notif.urgency).toLowerCase() === "critical") {
-                groups[appName].hasCritical = true
-            }
-        }
-        return groups
-    }
-    
-    function _appNameListForGroups(groups) {
-        return Object.keys(groups).sort((a, b) => groups[b].time - groups[a].time)
-    }
-
-    // Public API - use cached values
-    // App names whose group has at least one notification matching the query, in the order of appNameList.
-    function appNamesMatching(query): var {
-        const needle = String(query ?? "").trim().toLowerCase()
-        if (needle.length === 0) return root.appNameList
-        const groups = root.groupsByAppName
-        return root.appNameList.filter(appName => {
-            if (appName.toLowerCase().includes(needle)) return true
-            const notifications = groups[appName]?.notifications ?? []
-            return notifications.some(notif => (notif.summary ?? "").toLowerCase().includes(needle) || (notif.body ?? "").toLowerCase().includes(needle))
-        })
-    }
-
-    property var groupsByAppName: _cachedGroupsByAppName
-    property var popupGroupsByAppName: _cachedPopupGroupsByAppName
-    property var appNameList: _cachedAppNameList
-    property var popupAppNameList: _cachedPopupAppNameList
-
-    // Rate limiting sencillo para evitar spam de notificaciones
-    property double _lastIngressSec: 0
-    property int _ingressCountThisSec: 0
-    property int maxIngressPerSecond: 20
-
-    // Quickshell's notification IDs starts at 1 on each run, while saved notifications
-    // can already contain higher IDs. This is for avoiding id collisions
-    property int idOffset
-    signal initDone();
-    signal notify(notification: var);
-    signal discard(id: int);
-    signal discardAll();
-    signal timeout(id: var);
-
-    function _nowSec() {
-        return Date.now() / 1000.0;
-    }
-
-    function _ingressAllowed(notification) {
-        const t = _nowSec();
-        if (t - _lastIngressSec >= 1.0) {
-            _lastIngressSec = t;
-            _ingressCountThisSec = 0;
-        }
-        _ingressCountThisSec += 1;
-
-        if (notification.urgency === NotificationUrgency.Critical)
-            return true;
-
-        return _ingressCountThisSec <= maxIngressPerSecond;
-    }
-
-    // the urgency is a number: its own toString() gives "2", not "Critical"
-    function urgencyName(u): string {
-        return u === NotificationUrgency.Critical ? "Critical" : u === NotificationUrgency.Low ? "Low" : "Normal";
-    }
-
-    function _timeoutForNotification(notification) {
-        const ignoreApp = Config.options?.notifications?.ignoreAppTimeout ?? false;
-        
-        // 1) La app define un timeout explícito (> 0): respetarlo solo si no ignoramos
-        if (!ignoreApp && notification.expireTimeout > 0) {
-            return notification.expireTimeout;
-        }
-
-        // 2) expireTimeout == 0 => "no expira" según spec freedesktop (solo si no ignoramos)
-        if (!ignoreApp && notification.expireTimeout === 0) {
-            return 0;
-        }
-
-        // 3) Usar defaults por urgencia
-        const urgencyStr = root.urgencyName(notification.urgency);
-
-        if (urgencyStr === "Low") {
-            return Config.options?.notifications?.timeoutLow ?? 5000;
-        } else if (urgencyStr === "Critical") {
-            // Por defecto críticas quedan pegadas (0 = nunca auto-ocultar)
-            return Config.options?.notifications?.timeoutCritical ?? 0;
-        }
-
-        // Normal / desconocida
-        return Config.options?.notifications?.timeoutNormal ?? 7000;
-    }
-
-	NotificationServer {
-        id: notifServer
-        // actionIconsSupported: true
-        actionsSupported: true
-        bodyHyperlinksSupported: true
-        bodyImagesSupported: true
-        bodyMarkupSupported: true
-        bodySupported: true
-        imageSupported: true
-        keepOnReload: false
-        persistenceSupported: true
-
-        onNotification: (notification) => {
-            // Filter out niri screenshot notifications (TaskView preview captures)
-            if (notification.appName === "niri" && 
-                (notification.summary?.toLowerCase().includes("screenshot") || 
-                 notification.body?.toLowerCase().includes("screenshot"))) {
-                return;
-            }
-            
-            if (!_ingressAllowed(notification)) {
-                return;
-            }
-
-            notification.tracked = true
-            const newNotifObject = notifComponent.createObject(root, {
-                "notificationId": notification.id + root.idOffset,
-                "notification": notification,
-                "time": Date.now(),
-            });
-			root.list = [...root.list, newNotifObject];
-            while (root.list.length > root.maxHistory) {
-                const evicted = root.list.shift();
-                evicted?.timer?.stop();
-                evicted?.destroy();
-            }
-
-            // Sonido de notificación opcional
-            if ((Config.options?.sounds?.notifications ?? false) && !root.hushed) {
-                var soundName = "message-new-instant";
-                if (notification.urgency === NotificationUrgency.Critical) {
-                    soundName = "dialog-warning";
-                }
-                Audio.playSystemSound(soundName);
-            }
-
-            // Popup
-            // while focusing or playing the urgent ones come through, and so does the one that says you are done
-            const through = root.hushed && (((Focus.on || GameMode.quiet) && notification.urgency === NotificationUrgency.Critical) || notification.appName === "Focus");
-            if (!root.popupInhibited || through) {
-                newNotifObject.popup = true;
-                // on screen at once; the grouping for the lists can wait for the timer
-                root.popupList = [...root.popupList.filter(n => n && n.popup), newNotifObject];
-
-                const timeout = _timeoutForNotification(notification);
-                if (timeout !== 0) {
-                    newNotifObject.timer = notifTimerComponent.createObject(root, {
-                        "notificationId": newNotifObject.notificationId,
-                        "interval": timeout,
-                    });
-                }
-
-            }
-            // muted ones count too: the bell shows them once it is on again
-            if (GlobalStates?.barPopup?.kind !== "notifications") root.unread++;
-            root.notify(newNotifObject);
-            // console.log(notifToString(newNotifObject));
-            notifFileView.setText(stringifyList(root.list));
-        }
-    }
-
-    function save(): void { notifFileView.setText(stringifyList(root.list)) }
-
-    function markAllRead() {
-        root.unread = 0;
-    }
-
-    function discardNotification(id) {
-        console.log("[Notifications] Discarding notification with ID: " + id);
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
-        if (index !== -1) {
-            const [removed] = root.list.splice(index, 1);
-            notifFileView.setText(stringifyList(root.list));
-            triggerListChange()
-            removed?.timer?.stop();
-            removed?.destroy();
-        }
-        if (notifServerIndex !== -1) {
-            notifServer.trackedNotifications.values[notifServerIndex].dismiss()
-        }
-        root.discard(id); // Emit signal
-    }
-
-    // Notification appName ("Spotify") and compositor appId ("spotify-launcher")
-    // rarely match verbatim; compare on alphanumerics only.
-    function _normalizeAppKey(name): string {
-        return String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
-    }
-
-    // Clearing is instant on screen; the destroying and the D-Bus "closed" replies (one each) trickle out
-    // in small batches so a few hundred notifications never freeze the shell.
-    property var _cleanup: []
-    Timer { id: cleanupDelay; interval: 300; onTriggered: cleanupTimer.restart() }
-    Timer {
-        id: cleanupTimer
-        interval: 16; repeat: true
+        id: grave
+        repeat: true
         onTriggered: {
-            for (let i = 0; i < 12 && root._cleanup.length > 0; i++) {
-                const job = root._cleanup.pop()
-                try { job() } catch (e) {}
-            }
-            if (root._cleanup.length === 0) cleanupTimer.stop()
+            interval = 16
+            for (const m of root.leaving.slice(0, 12)) { m.notification?.dismiss(); m.destroy() }
+            root.leaving = root.leaving.slice(12)
+            if (root.leaving.length === 0) stop()
         }
     }
-    function discardAllNotifications() {
-        const removed = root.list;
-        root.list = []
-        triggerListChange()
-        notifFileView.setText(stringifyList(root.list));
-        const jobs = []
-        removed.forEach((notif) => { notif?.timer?.stop(); jobs.push(() => notif?.destroy()) })
-        notifServer.trackedNotifications.values.slice().forEach((notif) => { jobs.push(() => notif.dismiss()) })
-        root._cleanup = root._cleanup.concat(jobs)
-        cleanupDelay.restart()      // after the panels have dropped their cards, so none reads a destroyed notification
-        root.discardAll();
+    function discardNotification(id: int): void {
+        const m = find(id)
+        if (!m) return
+        list = list.filter(o => o !== m); changed(); bury([m]); save()
     }
+    function discardAllNotifications(): void { const all = list; list = []; changed(); bury(all); save() }
+    function timeoutNotification(id: int): void { const m = find(id); if (m) { m.popup = false; m.timer.stop(); changed() } }
+    function cancelTimeout(id: int): void { find(id)?.timer.stop() }
+    function markAllRead(): void { unread = 0 }
 
-    function cancelTimeout(id) {
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        if (index !== -1 && root.list[index] != null && root.list[index].timer != null) {
-            root.list[index].timer.stop();
-        }
-    }
-
-    function timeoutNotification(id) {
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        if (root.list[index] != null)
-            root.list[index].popup = false;
-        triggerListChange();
-        root.timeout(id);
-    }
-
-    function timeoutAll() {
-        root.popupList.forEach((notif) => {
-            root.timeout(notif.notificationId);
-        })
-        root.popupList.forEach((notif) => {
-            notif.popup = false;
-        });
-        triggerListChange();
-    }
-
-    function _isViewLikeAction(text): bool {
-        const t = String(text ?? "").toLowerCase();
-        return t === "view" || t === "open" || t === "show" || t === "go" ||
-               t === "ver" || t === "abrir" || t === "mostrar" || t === "ir" ||
-               t.includes("view") || t.includes("open") || t.includes("show") ||
-               t.includes("abrir") || t.includes("ver") || t.includes("mostrar");
-    }
-
-    function _focusOrLaunchFromNotifServerNotif(notifServerNotif): void {
-        if (!notifServerNotif) return;
-
-        const appName = String(notifServerNotif.appName ?? "");
-        const appIcon = String(notifServerNotif.appIcon ?? "");
-        const summary = String(notifServerNotif.summary ?? "");
-
-        const patterns = [appIcon, appName, summary]
-            .filter(s => s && s.length > 0)
-            .map(s => s.toLowerCase());
-
-        if (CompositorService.isNiri) {
-            for (const w of (NiriService.windows ?? [])) {
-                const wAppId = String(w.app_id ?? "").toLowerCase();
-                const wTitle = String(w.title ?? "").toLowerCase();
-                if (patterns.some(p => wAppId.includes(p) || wTitle.includes(p))) {
-                    NiriService.focusWindow(w.id);
-                    return;
-                }
-            }
-        }
-
-        for (const tl of (ToplevelManager.toplevels?.values ?? [])) {
-            const tlAppId = String(tl.appId ?? "").toLowerCase();
-            const tlTitle = String(tl.title ?? "").toLowerCase();
-            if (patterns.some(p => tlAppId.includes(p) || tlTitle.includes(p))) {
-                if (tl.activate) tl.activate();
-                return;
-            }
-        }
-
-        const lookupKeys = [appIcon, appName]
-            .filter(s => s && s.length > 0);
-        for (const key of lookupKeys) {
-            const de = DesktopEntries.heuristicLookup(key);
-            if (de) {
-                de.execute();
-                return;
-            }
-        }
-
-        if (appIcon && appIcon.length > 0) {
-            const cmd = "/usr/bin/gtk-launch \"" + appIcon + "\" || \"" + appIcon + "\"";
-            Quickshell.execDetached(["/usr/bin/bash", "-lc", cmd]);
-        }
-    }
-
+    // ---- answering
     // keep: from the pop-up, where a press opens the message but leaves it in the panel
-    function attemptInvokeAction(id, notifIdentifier, keep = false) {
-        console.log("[Notifications] Attempting to invoke action with identifier: " + notifIdentifier + " for notification ID: " + id);
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
-        console.log("Notification server index: " + notifServerIndex);
-        if (notifServerIndex !== -1) {
-            const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
-            const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
-            // console.log("Action found: " + JSON.stringify(action));
-            action?.invoke()
-
-            if (root._isViewLikeAction(action?.text)) {
-                root._focusOrLaunchFromNotifServerNotif(notifServerNotif)
-            }
-        } 
-        else {
-            console.log("Notification not found in server: " + id)
+    function attemptInvokeAction(id: int, action: string, keep = false): void {
+        const m = find(id), a = m?.notification?.actions.find(a => a.identifier === action)
+        if (a) {
+            const show = /\b(view|open|show|go|ver|abrir|mostrar|ir)\b/i.test(a.text), names = known(m.notification)
+            a.invoke()
+            if (show) open(names)
         }
-        if (keep) root.timeoutNotification(id); else root.discardNotification(id);
+        if (keep) timeoutNotification(id); else discardNotification(id)
+    }
+    // its app: the window if there is one, else it is started
+    function openApp(n: Notification): void { open(known(n)) }
+    function known(n: Notification): var {
+        return { apps: [n.desktopEntry, n.appIcon.split("/").pop().replace(/\.(png|svg|jpe?g|webp)$/i, ""), n.appName].filter(s => s), title: n.summary }
+    }
+    function open(names: var): void {
+        const apps = names.apps.map(s => s.toLowerCase()), words = [...apps, names.title.toLowerCase()].filter(s => s)
+        const win = NiriService.windows.find(w => words.some(s => (w.app_id ?? "").toLowerCase().includes(s))) ?? NiriService.windows.find(w => words.some(s => (w.title ?? "").toLowerCase().includes(s)))
+        if (win) return NiriService.focusWindow(win.id)
+        for (const s of names.apps) { const entry = DesktopEntries.heuristicLookup(s); if (entry) return entry.execute() }
+    }
+    function ago(time: double, now: double): string {
+        const then = new Date(time), minutes = Math.floor(Math.max(0, now - time) / 60000)
+        if (minutes < 1) return "Now"
+        if (then.toDateString() !== new Date(now).toDateString()) return minutes < 2880 && new Date(now - 86400000).toDateString() === then.toDateString() ? "Yesterday" : Qt.formatDate(then, "MMMM dd")
+        return minutes < 60 ? minutes + "m" : Math.floor(minutes / 60) + "h"
     }
 
-    function triggerListChange() {
-        root.count = root.list.length
-        root.revision++
-        root._groupsDirty = true
-        root._updateGroups()
-    }
+    // ---- the silent switch, which is also in the settings
+    function toggleSilent(): void { silent = !silent }
+    onSilentChanged: if (Config.ready && options.silent !== silent) Config.setNestedValue("notifications.silent", silent)
+    readonly property bool wantSilent: options?.silent ?? false
+    onWantSilentChanged: silent = wantSilent
 
-    function refresh() {
-        notifFileView.reload()
-    }
-
-    function ensureInitialized(): void {
-        if (root._initialized)
-            return;
-        root._initialized = true;
-        root.refresh()
-    }
-
-    // Enviar algunas notificaciones de prueba para previsualizar posición/sonido
-    function sendTestNotifications() {
-        const tests = [
-            {
-                summary: "Notification Position Test",
-                body: "ii test notification 1 of 3 ~ Hi there!",
-                icon: "preferences-system"
-            },
-            {
-                summary: "Second Test",
-                body: "ii notification 2 of 3 ~ Check it out!",
-                icon: "applications-graphics"
-            },
-            {
-                summary: "Third Test",
-                body: "ii notification 3 of 3 ~ Enjoy!",
-                icon: "face-smile"
-            }
-        ];
-
-        for (let i = 0; i < tests.length; ++i) {
-            const t = tests[i];
-            Quickshell.execDetached([
-                "/usr/bin/notify-send",
-                "-h", "int:transient:1",
-                "-a", "Quickshell ii",
-                "-i", t.icon,
-                t.summary,
-                t.body,
-            ]);
-        }
+    // ---- the file
+    function ensureInitialized(): void {}               // naming the service starts it
+    function save(): void { writing.restart() }
+    Timer { id: writing; interval: 150; onTriggered: file.setText(JSON.stringify(root.list.map(m => m.words()), null, 2)) }
+    FileView { id: file; path: Directories.notificationsPath; blockLoading: true; printErrors: false }
+    Component.onCompleted: {
+        let saved = []
+        try { saved = JSON.parse(file.text() || "[]") } catch (e) { console.warn("[Notifications] the saved messages cannot be read:", e) }
+        shift = saved.reduce((most, s) => Math.max(most, s.notificationId), 0)
+        list = [...saved.map(s => maker.createObject(root, { notificationId: s.notificationId, time: s.time, said: s })), ...list]
+        changed()
     }
 
     IpcHandler {
         target: "notifications"
-
         function test(): void {
-            root.sendTestNotifications()
+            for (const [icon, title] of [["preferences-system", "First test"], ["applications-graphics", "Second test"], ["face-smile", "Third test"]])
+                Quickshell.execDetached(["notify-send", "-h", "int:transient:1", "-a", "Umbra", "-i", icon, title, "This is how a message looks"])
         }
-
-        function clearAll(): void {
-            root.discardAllNotifications()
-        }
-
-        function toggleSilent(): void {
-            root.silent = !root.silent
-        }
+        function clearAll(): void { root.discardAllNotifications() }
+        function toggleSilent(): void { root.toggleSilent() }
     }
-
-    Component.onCompleted: {
-        // Lazy: load persistent notifications only when a UI needs them.
-        // Initialize silent from config
-        silent = Config.options?.notifications?.silent ?? false
-    }
-
-    FileView {
-        id: notifFileView
-        path: Qt.resolvedUrl(filePath)
-        onLoaded: {
-            const fileContents = notifFileView.text()
-            root.list = JSON.parse(fileContents).map((notif) => {
-                return notifComponent.createObject(root, {
-                    "notificationId": notif.notificationId,
-                    "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
-                    "appIcon": notif.appIcon,
-                    "appName": notif.appName,
-                    "body": notif.body,
-                    "image": notif.image,
-                    "summary": notif.summary,
-                    "time": notif.time,
-                    "urgency": notif.urgency,
-                });
-            });
-            // Find largest notificationId
-            let maxId = 0
-            root.list.forEach((notif) => {
-                maxId = Math.max(maxId, notif.notificationId)
-            })
-
-            console.log("[Notifications] File loaded")
-            root.idOffset = maxId
-            root.initDone()
-        }
-        onLoadFailed: (error) => {
-            if(error == FileViewError.FileNotFound) {
-                console.log("[Notifications] File not found, creating new file.")
-                root.list = []
-                notifFileView.setText(stringifyList(root.list));
-            } else {
-                console.log("[Notifications] Error loading file: " + error)
-            }
-        }
-    }
-
-    // For the vendored iRiS controls card
-    readonly property bool manualDndActive: silent
 }

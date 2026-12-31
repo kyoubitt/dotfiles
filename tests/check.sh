@@ -37,6 +37,9 @@ if [[ -n "$qmllint" ]]; then
   done < <(find quickshell/umbra -name qmldir -printf '%h\n')
 else step "  · qmllint is not installed, skipped"; fi
 
+# the settings are only there for a file that brings them in: without it a whole list or property is silently empty
+while read -r f; do grep -qE '^import qs\.modules\.common( |$)' "$f" || fail "$f uses Config.options without: import qs.modules.common"; done < <(grep -rlE '(^|[^.A-Za-z])Config\.options' quickshell/umbra --include='*.qml' | grep -vE '/modules/common/[^/]+$')
+
 step "niri"
 if command -v niri > /dev/null; then niri validate -c niri/config.kdl > /dev/null 2>&1 || { niri validate -c niri/config.kdl; fail niri/config.kdl; }
 else step "  · niri is not installed, skipped"; fi
@@ -71,8 +74,8 @@ if command -v bwrap > /dev/null && command -v script > /dev/null && bwrap --ro-b
   rm -rf "$out"
 else step "  · bubblewrap can't run here, so installing wasn't tried out"; fi
 
-step "README"
-while read -r f; do [[ -e "$f" ]] || fail "README.md points to $f, which is missing"; done < <(grep -oE '\]\([^)#:]+\)|src="[^":]+"' README.md | sed -E 's/^\]\(|\)$|^src="|"$//g')
+step "README and credits"
+while read -r f; do [[ -e "$f" ]] || fail "README.md or CREDITS.md points to $f, which is missing"; done < <(grep -hoE '\]\([^)#:]+\)|src="[^":]+"' README.md CREDITS.md | sed -E 's/^\]\(|\)$|^src="|"$//g')
 
 [[ $bad -eq 0 ]] && echo "All good" || echo "Something is wrong, see ✗ above"
 exit $bad

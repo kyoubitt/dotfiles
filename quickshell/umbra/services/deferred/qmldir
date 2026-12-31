@@ -1,2 +1,0 @@
-module qs.services.deferred
-singleton CavaService 1.0 CavaService.qml

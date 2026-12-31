@@ -363,7 +363,7 @@ pub(super) struct TerminalPanel {
     /// The keyboard goes to the terminal; asked for with `want_focus`.
     pub(super) focused: bool,
     want_focus: bool,
-    palette: Option<(SerpantinumTheme, Palette)>,
+    palette: Option<(ShellTheme, Palette)>,
     /// The folder on show the shell was last taken to.
     shown: Option<PathBuf>,
 }
@@ -493,7 +493,7 @@ impl EclipseApp {
         let grid = (((area.width() / cell.x) as usize).max(2), ((area.height() / cell.y) as usize).max(1));
 
         if self.terminal.session.is_none() && self.terminal.open {
-            let folder = if self.current_path.is_dir() { self.current_path.clone() } else { dirs::home_dir().unwrap_or_else(|| "/".into()) };
+            let folder = if self.current_path.is_dir() { self.current_path.clone() } else { crate::home::home_dir().unwrap_or_else(|| "/".into()) };
             match Session::start(&ctx, &folder, None, palette, grid, cell) {
                 Ok(session) => self.terminal.session = Some(session),
                 Err(err) => {
@@ -678,7 +678,7 @@ fn terminal_mouse(session: &mut Session, ctx: &egui::Context, resp: &egui::Respo
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw(ui: &egui::Ui, session: &Session, palette: &Palette, theme: &SerpantinumTheme, font: &egui::FontId, area: egui::Rect, cell: egui::Vec2, focused: bool) {
+fn draw(ui: &egui::Ui, session: &Session, palette: &Palette, theme: &ShellTheme, font: &egui::FontId, area: egui::Rect, cell: egui::Vec2, focused: bool) {
     let painter = ui.painter().with_clip_rect(area.expand(3.0).intersect(ui.clip_rect()));
     let spot = |row: usize, col: usize| area.min + egui::vec2(col as f32 * cell.x, row as f32 * cell.y);
     let block = |row: usize, col: usize, wide: usize| material::snap(&painter, egui::Rect::from_min_size(spot(row, col), egui::vec2(cell.x * wide as f32, cell.y)));

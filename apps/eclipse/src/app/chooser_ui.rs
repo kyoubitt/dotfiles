@@ -57,7 +57,7 @@ impl EclipseApp {
             return None;
         }
         let typed = match name.strip_prefix("~/") {
-            Some(rest) => dirs::home_dir()?.join(rest),
+            Some(rest) => crate::home::home_dir()?.join(rest),
             None => PathBuf::from(name),
         };
         Some(if typed.is_absolute() { typed } else { self.current_path.join(typed) })
@@ -245,11 +245,11 @@ mod tests {
     use super::*;
     use crate::chooser::Spec;
     use crate::settings::Settings;
-    use crate::ui::theme::SerpantinumTheme;
+    use crate::ui::theme::ShellTheme;
 
     fn app_in(dir: &Path, args: &[&str]) -> EclipseApp {
         let ctx = egui::Context::default();
-        let mut app = EclipseApp::new(dir.to_path_buf(), SerpantinumTheme::default(), Settings::default(), &ctx);
+        let mut app = EclipseApp::new(dir.to_path_buf(), ShellTheme::default(), Settings::default(), &ctx);
         let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
         app.chooser = Spec::parse(&args).map(Chooser::new);
         app.reload_items();

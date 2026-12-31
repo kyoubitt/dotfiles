@@ -12,7 +12,7 @@ use crate::fs::file_item::{self, FileItem, FileType};
 use crate::fs::scanner::{SortBy, SortOrder};
 use crate::i18n::{tr, trf};
 use crate::ui::icons;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 /// The colours in use. Text and background stay the terminal's own, see-through or not.
 pub struct Ink {
@@ -25,7 +25,7 @@ pub struct Ink {
 }
 
 impl Ink {
-    pub fn new(theme: &SerpantinumTheme) -> Self {
+    pub fn new(theme: &ShellTheme) -> Self {
         let full = std::env::var("COLORTERM").is_ok_and(|v| v.contains("truecolor") || v.contains("24bit"));
         if !full {
             return Self { accent: Color::Blue, on_accent: Color::Black, line: Color::DarkGray, red: Color::Red, green: Color::Green };
@@ -101,7 +101,7 @@ fn cut_front(text: &str, room: usize) -> String {
 }
 
 fn path_text(path: &std::path::Path) -> String {
-    let text = dirs::home_dir().and_then(|h| path.strip_prefix(h).ok().map(|rest| if rest.as_os_str().is_empty() { "~".to_owned() } else { format!("~/{}", rest.display()) }));
+    let text = crate::home::home_dir().and_then(|h| path.strip_prefix(h).ok().map(|rest| if rest.as_os_str().is_empty() { "~".to_owned() } else { format!("~/{}", rest.display()) }));
     clean(&text.unwrap_or_else(|| path.display().to_string()))
 }
 

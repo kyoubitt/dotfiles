@@ -91,6 +91,7 @@ StatRing 1.0 StatRing.qml
 Level 1.0 Level.qml
 OrbitPanel 1.0 OrbitPanel.qml
 Tank 1.0 Tank.qml
+Liquid 1.0 Liquid.qml
 Eclipse 1.0 Eclipse.qml
 Dial 1.0 Dial.qml
 LockTiles 1.0 LockTiles.qml
@@ -119,3 +120,8 @@ WidgetsTab 1.0 WidgetsTab.qml
 ShortcutsGrid 1.0 ShortcutsGrid.qml
 SoundApps 1.0 SoundApps.qml
 SoundOutputs 1.0 SoundOutputs.qml
+WideToggle 1.0 WideToggle.qml
+RoundToggle 1.0 RoundToggle.qml
+CapturePanel 1.0 CapturePanel.qml
+ClipStrip 1.0 ClipStrip.qml
+ClipsPlug 1.0 ClipsPlug.qml

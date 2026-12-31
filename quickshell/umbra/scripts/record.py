@@ -4,6 +4,8 @@
 More keys, all optional: computer, mic (sound from the speakers, from the microphone), micName (which one), levels (how loud
 each is, 0 to 1), pointer, fps, quality (small, good, very, best), output, ox, oy, scale (the screen an area is on) and box.
 record.py --sound '{"computer": 1, "mic": 0.5}' changes the levels of the recording that is running.
+record.py --replay FOLDER '{...}' keeps the last seconds of a screen (`length`) in memory, and nothing on the disk until it reads
+"save" on its input; "length N" changes how much. It says how it is doing in lines of JSON and ends with its input.
 Records until SIGINT or SIGTERM; SIGUSR1 pauses and goes on. Every stretch between two pauses is a file of its own, joined
 at the end. It runs by itself, so a restart of the shell does not cut a video short: the shell finds it through
 $XDG_RUNTIME_DIR/umbra-record.json, and what came out of it in umbra-record-last.json. The screen and an area go through
@@ -11,11 +13,12 @@ wf-recorder. A window, or anything without the pointer, comes from niri as a str
 The graphics chip makes the video where it can, which leaves the processor almost idle. After the first recording a short
 trial finds out: half a second is recorded and held against a picture of the screen, because some set-ups give it upside down.
 """
-import glob, json, os, re, signal, subprocess, sys, time
+import fcntl, glob, json, os, re, shutil, signal, subprocess, sys, threading, time
 
 RUN = os.environ.get('XDG_RUNTIME_DIR', '/tmp')
 STATE, LAST = os.path.join(RUN, 'umbra-record.json'), os.path.join(RUN, 'umbra-record-last.json')
 LEVELS = os.path.join(RUN, 'umbra-record-levels.json')
+REPLAY = os.path.join(RUN, 'umbra-replay.json')
 CHIP = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'umbra', 'record-chip.json')
 
 
@@ -34,12 +37,17 @@ def loud(mixer, levels):
 
 
 if sys.argv[1] == '--sound':
-    now = json.load(open(STATE))
-    if now.get('mixer'):
-        loud(now['mixer'], json.loads(sys.argv[2]))
+    for file in (STATE, REPLAY):
+        try:
+            now = json.load(open(file))
+            if now.get('mixer'):
+                loud(now['mixer'], json.loads(sys.argv[2]))
+        except (OSError, ValueError):                           # that one is not running
+            pass
     sys.exit()
 
-path, want = sys.argv[1], json.loads(sys.argv[2])
+keeps = sys.argv[1] == '--replay'
+path, want = sys.argv[1 + keeps], json.loads(sys.argv[2 + keeps])
 mode, target = want['mode'], str(want['target'])
 CRF = {'small': 28, 'very': 18, 'best': 14}.get(want.get('quality'), 22)
 stop, pause = [], []                                            # filled by the signals
@@ -137,7 +145,7 @@ class Sound:
             self.conf = os.path.join(RUN, self.name + '.conf')
             with open(self.conf, 'w') as f:
                 f.write(MIXER.replace('NAME', self.name))
-            self.mixer = subprocess.Popen(['pipewire', '-c', self.conf], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.mixer = subprocess.Popen(['setpriv', '--pdeathsig', 'TERM', 'pipewire', '-c', self.conf], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for _ in range(40):
                 if f'{self.name}_in:input_RR' in ask('pw-link', '-i') and self.name in ask('pactl', 'list', 'short', 'sources'):
                     break
@@ -329,9 +337,166 @@ def flip(*_):
         pause.append(1)
 
 
+PIECE, MOST = 2, 1 << 30                                        # seconds in a piece, bytes in all
+
+
+def replay():
+    """wf-recorder never stops; ffmpeg cuts what it makes into pieces of two seconds, and the old ones go. The runtime folder is
+    memory, only this user can read it, and it is emptied at the end."""
+    box = os.path.join(RUN, 'umbra-replay')
+    lock = open(box + '.lock', 'w')
+    for _ in range(50):                                         # the one before may still be tidying up
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            time.sleep(.1)
+    else:
+        sys.exit('It is already running')
+    length, saving, wishes = [max(10, int(want.get('length', 120)))], [], []
+
+    def say(**what):
+        try:
+            print(json.dumps(what), flush=True)
+        except OSError:
+            stop.append(1)
+
+    def listen():
+        for line in sys.stdin:
+            word = line.split()
+            if word[:1] == ['save']:
+                wishes.append(1)
+            elif word[:1] == ['length'] and len(word) == 2 and word[1].isdigit():
+                length[0] = max(10, int(word[1]))
+        stop.append(1)                                          # the shell is gone
+
+    def pieces():
+        return sorted(glob.glob(os.path.join(box, '*.ts')))
+
+    def save(files):
+        name = os.path.join(path, time.strftime('%Y-%m-%d %H-%M-%S') + ' replay')
+        out, half = name + '.mp4', os.path.join(path, '.' + os.path.basename(name) + '.part.mp4')
+        why = ''
+        try:
+            os.makedirs(path, exist_ok=True)
+            p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'mpegts', '-i', 'pipe:0', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', half],
+                stdin=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            try:
+                for f in files:
+                    shutil.copyfileobj(f, p.stdin, 1 << 20)
+            except BrokenPipeError:
+                pass
+            why = p.communicate()[1].decode(errors='ignore').strip().split('\n')[-1]
+            if p.returncode == 0 and os.path.getsize(half) > 1000:
+                os.replace(half, out)
+                why = ''
+            else:
+                why = why or 'It could not be written'
+        except (OSError, ValueError) as e:
+            why = str(e)
+        finally:
+            for f in files:
+                f.close()
+            if os.path.exists(half):
+                os.unlink(half)
+        say(saved=out, ok=not why, why=why)
+        saving.clear()
+
+    if chip() is None:
+        trial()
+    if not chip():
+        sys.exit('The graphics chip cannot record here' if chip() is False else 'The graphics chip could not be checked. Open a window and try again')
+    out = want.get('output') or target
+    quit = ['setpriv', '--pdeathsig', 'TERM']                   # whatever happens to us, nothing goes on recording
+    sound, both, short, worker = None, [], 0, None
+
+    def end():
+        for p, sign in zip(both, (signal.SIGINT, signal.SIGTERM)):
+            if p.poll() is None:
+                p.send_signal(sign)
+                try:
+                    p.wait(3)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+
+    try:
+        sound = Sound()
+        put(REPLAY, {'pid': os.getpid(), 'mixer': sound.mixer and sound.name + '_in'})
+        threading.Thread(target=listen, daemon=True).start()
+        while not stop:
+            shutil.rmtree(box, ignore_errors=True)
+            os.makedirs(box, 0o700)
+            pipe = os.path.join(box, 'pipe')
+            os.mkfifo(pipe, 0o600)
+            began = time.time()
+            both[:] = [subprocess.Popen([*quit, 'wf-recorder', '-y', '-m', 'mpegts', '-f', pipe, '-o', out, '-r', str(fps), '-D', '-c', 'h264_vaapi', '-d', card(),
+                    '-p', f'qp={CRF + 1}', '-p', f'g={fps * PIECE}', '-p', 'bf=0', *(['--audio=' + sound.name, '-C', 'aac'] if sound.name else [])],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True),
+                subprocess.Popen([*quit, 'ffmpeg', '-nostdin', '-v', 'quiet', '-analyzeduration', '1000000', '-f', 'mpegts', '-i', pipe, '-map', '0', '-c', 'copy', '-f', 'segment', '-segment_time', str(PIECE),
+                    '-segment_format', 'mpegts', os.path.join(box, '%09d.ts')], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)]
+            told = -1
+            while not stop and all(p.poll() is None for p in both):
+                all_ = pieces()
+                keep = length[0] // PIECE + 2                   # the newest is still being written, the oldest is cut into
+                size = {f: os.path.getsize(f) for f in all_}
+                while len(all_) > 1 and (len(all_) > keep or sum(size[f] for f in all_) > MOST or shutil.disk_usage(RUN).free < 200 << 20):
+                    os.unlink(all_.pop(0))
+                held = min(length[0], max(0, len(all_) - 1) * PIECE)
+                if held != told:
+                    told = held
+                    say(held=held)
+                if wishes:
+                    wishes.clear()
+                    if not saving and held:
+                        saving.append(1)
+                        say(saving=True)
+                        worker = threading.Thread(target=save, args=([open(f, 'rb') for f in all_[-(length[0] // PIECE + 1):]],))
+                        worker.start()
+                time.sleep(.1)
+            end()
+            if not stop:                                        # the screen went away for a moment, or it does not want to
+                short = short + 1 if time.time() - began < 10 else 0
+                if short > 4:
+                    sys.exit('The recorder keeps stopping')
+                say(held=0)
+                time.sleep(1)
+    finally:
+        end()
+        if worker:
+            worker.join(60)
+        shutil.rmtree(box, ignore_errors=True)
+        if sound:
+            sound.close()
+        if os.path.exists(REPLAY):
+            os.unlink(REPLAY)
+
+
+fps = max(10, min(120, most(), int(want.get('fps', 30))))
+if keeps:
+    for s in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(s, lambda *_: stop.append(1))
+    # The shell kills what it started without a word when it goes. So the work is done by a child of ours: it sees its input end
+    # and tidies up. If it is the child that dies, we do.
+    child = os.fork()
+    if not child:
+        os.setsid()
+        replay()
+        sys.exit()
+    code = None
+    while code is None:
+        if stop:
+            stop.clear()
+            os.kill(child, signal.SIGTERM)
+        done, status = os.waitpid(child, os.WNOHANG)
+        code = os.waitstatus_to_exitcode(status) if done else time.sleep(.1)
+    if code < 0:
+        shutil.rmtree(os.path.join(RUN, 'umbra-replay'), ignore_errors=True)
+        if os.path.exists(REPLAY):
+            os.unlink(REPLAY)
+    sys.exit(1 if code < 0 else code)
 if running():
     sys.exit('already recording')
-fps = max(10, min(120, most(), int(want.get('fps', 30))))
 for s in (signal.SIGINT, signal.SIGTERM):
     signal.signal(s, lambda *_: stop.append(1))
 signal.signal(signal.SIGUSR1, flip)

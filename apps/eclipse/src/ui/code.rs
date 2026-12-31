@@ -6,7 +6,7 @@ use std::path::Path;
 use eframe::egui::{Color32, FontId, TextFormat, text::LayoutJob};
 
 use super::material::lerp_color;
-use super::theme::{SerpantinumTheme, contrast};
+use super::theme::{ShellTheme, contrast};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Part {
@@ -127,7 +127,7 @@ pub struct Inks {
 }
 
 impl Inks {
-    pub fn new(theme: &SerpantinumTheme, ansi: [Color32; 16]) -> Self {
+    pub fn new(theme: &ShellTheme, ansi: [Color32; 16]) -> Self {
         // Glass lets light patches of a wallpaper through, so these stand out more than a terminal's do
         let back = theme.base.to_opaque();
         let clear = |c: Color32| (0..=20).map(|step| lerp_color(c, theme.text, step as f32 * 0.05)).find(|c| contrast(*c, back) >= 7.5).unwrap_or(theme.text);
@@ -194,7 +194,7 @@ mod tests {
     fn nothing_is_lost_in_colouring() {
         let text = "let é = 'ü'; // ß\n\n\"open\nx = 12";
         let parts = parts(text, Path::new("a.rs"));
-        let inks = Inks::new(&SerpantinumTheme::default(), [Color32::RED; 16]);
+        let inks = Inks::new(&ShellTheme::default(), [Color32::RED; 16]);
         let font = FontId::monospace(12.0);
         assert_eq!(job(text, &parts, 0..text.len(), &inks, &font).text, text);
         let mut at = 0;

@@ -1642,10 +1642,10 @@ PanelWindow {
                                             id: delegateText
                                             Layout.fillWidth: true
                                             text: model.name
-                                            renderType: Text.NativeRendering
-                                            font.hintingPreference: Font.PreferDefaultHinting
+                                            renderType: Text.CurveRendering
+                                            font.hintingPreference: Font.PreferNoHinting
                                             font.family: ThemeBackend.fontFamily
-                                            font.pixelSize: launcherWindow.s(13)
+                                            font.pixelSize: launcherWindow.s(14)
                                             font.weight: delegateRoot.isSelected ? Font.Bold : Font.DemiBold
                                             color: delegateRoot.isSelected ? (ThemeBackend.liquidGlass ? ThemeBackend.text : ThemeBackend.crust) : ThemeBackend.text
                                             horizontalAlignment: I18n.textAlignment
@@ -1660,10 +1660,10 @@ PanelWindow {
                                             Layout.fillWidth: true
                                             visible: model.description !== undefined && model.description !== null && model.description !== ""
                                             text: model.description || ""
-                                            renderType: Text.NativeRendering
-                                            font.hintingPreference: Font.PreferDefaultHinting
+                                            renderType: Text.CurveRendering
+                                            font.hintingPreference: Font.PreferNoHinting
                                             font.family: ThemeBackend.fontFamily
-                                            font.pixelSize: launcherWindow.s(11)
+                                            font.pixelSize: launcherWindow.s(12)
                                             font.weight: Font.Medium
                                             color: delegateRoot.isSelected ? (ThemeBackend.liquidGlass ? ThemeBackend.text : ThemeBackend.crust) : ThemeBackend.subtext0
                                             horizontalAlignment: I18n.textAlignment
@@ -1677,8 +1677,8 @@ PanelWindow {
                                     // what kind of thing it is, where it is not an app
                                     Text {
                                         visible: text !== ""
-                                        text: model.tag; renderType: Text.NativeRendering
-                                        font.family: ThemeBackend.fontFamily; font.pixelSize: launcherWindow.s(11); font.weight: Font.Medium
+                                        text: model.tag; renderType: Text.CurveRendering; font.hintingPreference: Font.PreferNoHinting
+                                        font.family: ThemeBackend.fontFamily; font.pixelSize: launcherWindow.s(12); font.weight: Font.Medium
                                         color: delegateText.color; opacity: 0.65
                                     }
                                 }

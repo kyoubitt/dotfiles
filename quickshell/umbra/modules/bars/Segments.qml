@@ -1,5 +1,6 @@
 import QtQuick
-import "ilya" as Ilya
+import qs.services
+import qs.modules.sounds
 
 // A few choices in one capsule, a soft light sliding to the picked one. items: [{ v, t, i }], i is an optional icon.
 Rectangle {
@@ -30,7 +31,7 @@ Rectangle {
                 BarText { anchors.verticalCenter: parent.verticalCenter; text: seg.modelData.t; font.pixelSize: BarStyle.px(14); font.weight: seg.on ? Font.Bold : Font.Medium; color: seg.on ? BarStyle.text : BarStyle.subtext }
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
-            MouseArea { anchors.fill: parent; onPressed: { if (seg.on) return; Ilya.Sounds.tap("press"); root.picked(seg.modelData.v) } }
+            MouseArea { anchors.fill: parent; onPressed: { if (seg.on) return; Sounds.tap("press"); root.picked(seg.modelData.v) } }
         }
     }
 }

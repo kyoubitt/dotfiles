@@ -4,8 +4,7 @@ import Quickshell.Wayland
 import qs.modules.common
 import qs.services
 
-// The buttons of a running recording, after iNiR's recordingOsd (snowarch, GPL-3.0): pull them to any edge, upright on the
-// sides, folded they are the dot and the time. They start beside a recorded area, so they are not in the video. When the
+// The buttons of a running recording: pull them to any edge, upright on the sides, folded they are the dot and the time. They start beside a recorded area, so they are not in the video. When the
 // whole screen is recorded there is no such place: they start folded. Off unless wanted (Settings > Screen capture): the bar has
 // pause and stop.
 Scope {
@@ -69,13 +68,14 @@ Scope {
                     target: null; grabPermissions: PointerHandler.CanTakeOverFromAnything
                     onActiveChanged: {
                         if (active) { pill.from = Qt.point(pill.x, pill.y); return }
-                        const cx = pill.from.x + persistentTranslation.x + pill.width / 2, cy = pill.from.y + persistentTranslation.y + pill.height / 2
+                        // where its middle was let go, as parts of the screen, kept a little out of the corners
+                        const u = (pill.from.x + persistentTranslation.x + pill.width / 2) / win.width, v = (pill.from.y + persistentTranslation.y + pill.height / 2) / win.height
                         persistentTranslation = Qt.vector2d(0, 0)
-                        const d = { left: cx, right: win.width - cx, top: cy, bottom: win.height - cy }
-                        const e = Object.keys(d).reduce((a, b) => d[b] < d[a] ? b : a)
-                        const side = e === "left" || e === "right"
-                        Config.setNestedValue("bars.shots.pillAt", Math.round(1000 * Math.max(0, Math.min(1, side ? (cy - win.height * 0.08) / (win.height * 0.84) : (cx - win.width * 0.08) / (win.width * 0.84)))) / 1000)
-                        Config.setNestedValue("bars.shots.pillEdge", e)
+                        const wide = Math.abs(u - 0.5) * win.width, tall = Math.abs(v - 0.5) * win.height
+                        // the screen's two diagonals at 45 degrees from its corners decide: past them it belongs to a side
+                        const side = win.width / 2 - wide < win.height / 2 - tall, at = ((side ? v : u) - 0.08) / 0.84
+                        Config.setNestedValue("bars.shots.pillEdge", side ? (u < 0.5 ? "left" : "right") : v < 0.5 ? "top" : "bottom")
+                        Config.setNestedValue("bars.shots.pillAt", Number(Math.max(0, Math.min(1, at)).toFixed(3)))
                         root.moved = true
                     }
                 }

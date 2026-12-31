@@ -55,14 +55,14 @@ Item {
             layer.sourceRect: Qt.rect(-3, -3, width + 6, height + 6)
             ClippingRectangle {
                 anchors.fill: parent; radius: BarStyle.radiusPane; color: BarStyle.surface
-                SmartAppIcon { anchors.centerIn: parent; visible: !shot.ready; icon: root.owner.iconFor(leaf.modelData); iconSize: 128 }
+                AppIcon { anchors.centerIn: parent; visible: !shot.ready; icon: root.owner.iconFor(leaf.modelData); iconSize: 128 }
                 WindowShot { id: shot; anchors.fill: parent; win: leaf.modelData.id }
                 Rectangle { anchors.fill: parent; color: "black"; opacity: Math.max(0, 0.5 * Math.pow(leaf.deep, 0.7) - (hover.containsMouse ? 0.12 * leaf.near : 0)) }
                 Rectangle {
                     anchors.fill: parent; opacity: Math.abs(leaf.side); rotation: leaf.side < 0 ? 180 : 0
                     gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.1) } GradientStop { position: 0.35; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.35) } }
                 }
-                SmartAppIcon { visible: shot.ready && opacity > 0; opacity: leaf.near; x: 22 + (parent.width - width - 44) * (0.5 + 0.5 * Math.max(-1, Math.min(1, leaf.side * 4))); anchors { bottom: parent.bottom; bottomMargin: 22 } icon: root.owner.iconFor(leaf.modelData); iconSize: 56 }
+                AppIcon { visible: shot.ready && opacity > 0; opacity: leaf.near; x: 22 + (parent.width - width - 44) * (0.5 + 0.5 * Math.max(-1, Math.min(1, leaf.side * 4))); anchors { bottom: parent.bottom; bottomMargin: 22 } icon: root.owner.iconFor(leaf.modelData); iconSize: 56 }
             }
             // an area, not a handler: only the card on top gets the click
             MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton

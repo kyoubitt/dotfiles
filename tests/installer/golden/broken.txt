@@ -29,7 +29,6 @@ exit 1
   · Installing quickshell
   · Installing yay, for the packages Arch doesn't have
   · Building wallust
-  · Building python-materialyoucolor
   · Building ttf-material-symbols-variable-git
   · Building niri
 
@@ -79,7 +78,6 @@ pacman -S --needed --noconfirm quickshell
 sudo pacman -S --needed --noconfirm yay
 pacman -S --needed --noconfirm yay
 yay -S --needed --noconfirm --ignore noctalia-qs wallust
-yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
 yay -S --needed --noconfirm --ignore noctalia-qs niri
 --- in home

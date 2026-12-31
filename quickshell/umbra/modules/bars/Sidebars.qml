@@ -7,7 +7,7 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
-import "ilya" as Ilya
+import "core" as Core
 
 // Two slide-in panels. Left: switches, volume and brightness, the computer, wallpapers, the latest screenshots, tasks. What the bar has a panel for
 // (clock, song, battery, clipboard, messages) is not repeated. Right: pinned desktop widgets, timer, calculator,
@@ -60,7 +60,7 @@ Scope {
                 if (sb && !sb.collapsedV2) { sb.expanded = ["timer"]; sb.collapsedV2 = true }
             }
             readonly property bool onRight: displaySide === "right"
-            // How far the panel has grown out of its screen edge (iNiR's morph): 0 = a thin band on the edge, 1 = open.
+            // How far the panel has grown out of its screen edge: 0 = a thin band on the edge, 1 = open.
             property real progress: 0
             onOnChanged: { progress = on ? 1 : 0; if (!on) { tab = "main" } }
             Behavior on progress { NumberAnimation { id: slide; duration: win.on ? BarStyle.motionNormal : BarStyle.motionFast; easing.type: win.on ? Easing.OutExpo : Easing.InCubic } }
@@ -255,12 +255,12 @@ Scope {
                                 AccordionSection {
                                     width: stack.width
                                     name: "sound"; icon: "graphic_eq"; title: "Sound per app"
-                                    readonly property var playing: Ilya.Audio.apps.map(n => Ilya.Audio.getNodeAppName(n))
+                                    readonly property var playing: Core.Audio.apps.map(n => Core.Audio.getNodeAppName(n))
                                     summary: playing.length === 0 ? "Nothing is playing" : [...new Set(playing)].join(", ")
                                     Column {
                                         width: parent.width; spacing: 14
-                                        BarText { visible: Ilya.Audio.apps.length === 0; text: "Nothing is playing"; color: BarStyle.subtext }
-                                        SoundApps { visible: Ilya.Audio.apps.length > 0 }
+                                        BarText { visible: Core.Audio.apps.length === 0; text: "Nothing is playing"; color: BarStyle.subtext }
+                                        SoundApps { visible: Core.Audio.apps.length > 0 }
                                         SoundOutputs {}
                                     }
                                 }

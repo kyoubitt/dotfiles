@@ -1,8 +1,9 @@
 import QtQuick
-import "ilya" as Ilya
 import Quickshell.Widgets
+import qs.services
+import qs.modules.sounds
 
-// A button surface the way iNiR does it: hovering lays 8 % of the text colour over it, pressing 12 % plus a ripple that
+// A button surface: hovering lays 8 % of the text colour over it, pressing 12 % plus a ripple that
 // grows from the click and a small press scale. Tones: plain (no fill), tonal (a card), filled (the accent), outlined.
 Item {
     id: root
@@ -74,6 +75,6 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onPressed: mouse => { rx = mouse.x; ry = mouse.y; if (root.rippleEnabled) rippleAnim.restart() }
-        onClicked: mouse => { if (mouse.button === Qt.RightButton) root.secondary(); else if (mouse.button === Qt.MiddleButton) root.middle(); else { Ilya.Sounds.tap("press"); root.tapped() } }
+        onClicked: mouse => { if (mouse.button === Qt.RightButton) root.secondary(); else if (mouse.button === Qt.MiddleButton) root.middle(); else { Sounds.tap("press"); root.tapped() } }
     }
 }

@@ -9,7 +9,9 @@ share=${XDG_DATA_HOME:-$HOME/.local/share}; bin=$HOME/.local/bin
 mkdir -p "$bin" "$share"/{applications,dbus-1/services,icons/hicolor/scalable/apps}
 # Beside the old one and then renamed, so a running Eclipse isn't disturbed
 install -m755 "$built" "$bin/.eclipse-new"; mv -f "$bin/.eclipse-new" "$bin/eclipse"
-sed "s|^Exec=eclipse|Exec=\"$bin/eclipse\"|" assets/eclipse.desktop > "$share/applications/eclipse.desktop"
+# quotes only for a path that needs them: xdg-open can't read them and opens the browser instead
+exe="$bin/eclipse"; [[ "$exe" != *[[:space:]]* ]] || exe="\"$exe\""
+sed "s|^Exec=eclipse|Exec=$exe|" assets/eclipse.desktop > "$share/applications/eclipse.desktop"
 # Not called just "eclipse": icon themes have one of that name, for the programming tool
 install -m644 assets/eclipse.svg "$share/icons/hicolor/scalable/apps/umbra-eclipse.svg"
 service=$share/dbus-1/services/org.freedesktop.FileManager1.service

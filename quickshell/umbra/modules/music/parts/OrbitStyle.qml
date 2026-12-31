@@ -83,5 +83,5 @@ Singleton {
     readonly property int bar: 60
     readonly property int fast: BarStyle.ms(90)
     readonly property int slow: BarStyle.ms(160)
-    readonly property string symbols: Appearance.font.family.iconMaterial
+    readonly property string symbols: Appearance.icons
 }

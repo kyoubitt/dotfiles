@@ -1,8 +1,7 @@
 .pragma library
 
-// The settings search: one entry per row (and per keyboard shortcut), scored the way iNiR's SettingsSearchRegistry does
-// (snowarch/inir): every word of the query has to match somewhere; a title that starts with it beats one that contains
-// it, which beats the hint, the group, the page and the option names.
+// The settings search: one entry per row and per keyboard shortcut. An entry is found when every word typed is somewhere in
+// it. Each word counts for the best place it is in, and entries that count the same stay in the order of the pages.
 
 // pages: [{ name, groups: [{ title, rows: [{ label, hint, opts }] }] }], binds: [{ name, key }]
 function buildIndex(pages, binds) {
@@ -26,49 +25,32 @@ function buildIndex(pages, binds) {
     return out
 }
 
+function wordsOf(query) { return String(query ?? "").toLowerCase().match(/\S+/g) ?? [] }
+
+// where a word can be, the best place first
+const places = [
+    (e, w) => e.label.toLowerCase().startsWith(w),
+    (e, w) => (" " + e.label.toLowerCase()).includes(" " + w),
+    (e, w) => e.label.toLowerCase().includes(w),
+    (e, w) => (e.words ?? "").toLowerCase().includes(w),
+    (e, w) => e.hint.toLowerCase().includes(w),
+    (e, w) => ((e.group ?? "") + "\n" + e.pageName).toLowerCase().includes(w)
+]
 function search(index, query) {
-    const terms = String(query ?? "").toLowerCase().split(/\s+/).filter(t => t.length > 0)
-    if (terms.length === 0) return []
-    const out = []
-    for (const e of index) {
-        const label = e.label.toLowerCase(), hint = e.hint.toLowerCase(), group = (e.group ?? "").toLowerCase()
-        const page = e.pageName.toLowerCase(), words = (e.words ?? "").toLowerCase()
-        let score = 0, hit = 0
-        for (const t of terms) {
-            const l = label.indexOf(t), h = hint.indexOf(t), g = group.indexOf(t), p = page.indexOf(t), w = words.indexOf(t)
-            if (l < 0 && h < 0 && g < 0 && p < 0 && w < 0) continue
-            hit++
-            if (l === 0) score += 1000; else if (l > 0) score += 500 - Math.min(l, 100)
-            if (h === 0) score += 300; else if (h > 0) score += 150 - Math.min(h, 50)
-            if (g >= 0) score += 100
-            if (p >= 0) score += 60
-            if (w >= 0) score += 200
-        }
-        if (hit === terms.length) out.push({ entry: e, score: score })
+    const typed = wordsOf(query), found = places.map(() => [])
+    if (!typed.length) return []
+    for (const entry of index) {
+        const at = typed.map(w => places.findIndex(is => is(entry, w)))
+        if (!at.includes(-1)) found[Math.min(...at)].push({ entry, far: at.reduce((a, b) => a + b) })
     }
-    out.sort((a, b) => b.score - a.score)
-    return out.slice(0, 40).map(x => x.entry)
+    return [].concat(...found.map(same => same.sort((a, b) => a.far - b.far))).slice(0, 40).map(f => f.entry)
 }
 
 // The text as StyledText with every word of the query in bold and the given colour (a "#rrggbb" string).
 function mark(text, query, color) {
-    const esc = x => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    const low = String(text).toLowerCase()
-    const spans = []
-    for (const t of String(query ?? "").toLowerCase().split(/\s+/).filter(t => t.length > 0)) {
-        let at = low.indexOf(t)
-        while (at >= 0) { spans.push([at, at + t.length]); at = low.indexOf(t, at + t.length) }
-    }
-    spans.sort((a, b) => a[0] - b[0])
-    const merged = []
-    for (const s of spans) {
-        if (merged.length > 0 && s[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1])
-        else merged.push([s[0], s[1]])
-    }
-    let out = "", pos = 0
-    for (const m of merged) {
-        out += esc(text.slice(pos, m[0])) + '<font color="' + color + '"><b>' + esc(text.slice(m[0], m[1])) + "</b></font>"
-        pos = m[1]
-    }
-    return out + esc(text.slice(pos))
+    const plain = x => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    const typed = wordsOf(query).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length)
+    if (!typed.length) return plain(String(text))
+    // split() with a group keeps what was found: every second piece
+    return String(text).split(new RegExp("((?:" + typed.join("|") + ")+)", "i")).map((piece, i) => i % 2 ? `<font color="${color}"><b>${plain(piece)}</b></font>` : plain(piece)).join("")
 }

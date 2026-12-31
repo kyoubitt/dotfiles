@@ -8,7 +8,7 @@ use eframe::egui::{
     self, text::LayoutJob, text::TextWrapping, Align2, Color32, CornerRadius, Pos2, Rect, Vec2,
 };
 use super::icon_style::{self, IconStyle};
-use super::theme::SerpantinumTheme;
+use super::theme::ShellTheme;
 use crate::i18n::tr;
 use crate::fs::file_item::{office_kind, specific_icon_at, FileItem, FileType, Office, Tint};
 use crate::fs::scanner::{SortBy, SortOrder};
@@ -291,7 +291,7 @@ pub(crate) fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 /// Text color that stays readable on top of `bg` (the accent, for filled buttons).
-pub fn on_color(theme: &SerpantinumTheme, bg: Color32) -> Color32 {
+pub fn on_color(theme: &ShellTheme, bg: Color32) -> Color32 {
     let luma = 0.299 * bg.r() as f32 + 0.587 * bg.g() as f32 + 0.114 * bg.b() as f32;
     if luma > 150.0 { theme.crust.gamma_multiply(1.0) } else { Color32::WHITE }
 }
@@ -314,7 +314,7 @@ pub(crate) fn snap(painter: &egui::Painter, rect: Rect) -> Rect {
 }
 
 /// Tonal layer for the idle / hover / press states shared by every row.
-pub(crate) fn row_layer(theme: &SerpantinumTheme, fx: &Fx) -> Color32 {
+pub(crate) fn row_layer(theme: &ShellTheme, fx: &Fx) -> Color32 {
     lerp_color(
         lerp_color(Color32::TRANSPARENT, theme.with_alpha(theme.text, ALPHA_HOVER), fx.hover),
         theme.with_alpha(theme.text, ALPHA_PRESS),
@@ -323,12 +323,12 @@ pub(crate) fn row_layer(theme: &SerpantinumTheme, fx: &Fx) -> Color32 {
 }
 
 /// Hover and press fill of context-menu entries: a surface color, softer than the text tint of `row_layer`.
-fn menu_row_layer(theme: &SerpantinumTheme, fx: &Fx) -> Color32 {
+fn menu_row_layer(theme: &ShellTheme, fx: &Fx) -> Color32 {
     lerp_color(lerp_color(Color32::TRANSPARENT, theme.surface1, fx.hover), theme.surface2, fx.press)
 }
 
 /// Fill of a navigation entry: the hover layer, and the accent tint `grown` (0 to 1) of its width.
-pub(crate) fn paint_selection(painter: &egui::Painter, rect: Rect, grown: f32, theme: &SerpantinumTheme, fx: &Fx, sel_t: f32) {
+pub(crate) fn paint_selection(painter: &egui::Painter, rect: Rect, grown: f32, theme: &ShellTheme, fx: &Fx, sel_t: f32) {
     if grown >= 1.0 || sel_t <= 0.0 {
         return paint_fill(painter, rect, pill(rect), selectable_bg(theme, fx, sel_t), fx);
     }
@@ -338,7 +338,7 @@ pub(crate) fn paint_selection(painter: &egui::Painter, rect: Rect, grown: f32, t
 }
 
 /// Row background that fades to the accent tint when selected.
-pub(crate) fn selectable_bg(theme: &SerpantinumTheme, fx: &Fx, sel_t: f32) -> Color32 {
+pub(crate) fn selectable_bg(theme: &ShellTheme, fx: &Fx, sel_t: f32) -> Color32 {
     let sel_alpha = (ALPHA_SEL_BG as f32 + fx.hover * (ALPHA_SEL_HOVER - ALPHA_SEL_BG) as f32 + fx.press * 12.0).round() as u8;
     lerp_color(row_layer(theme, fx), theme.tint(sel_alpha), sel_t)
 }
@@ -456,7 +456,7 @@ pub fn icon_button(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     enabled: bool,
     tooltip: &str,
 ) -> egui::Response {
@@ -468,7 +468,7 @@ pub fn icon_button_tinted(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     enabled: bool,
     tooltip: &str,
     accent: Option<Color32>,
@@ -507,7 +507,7 @@ pub fn filled_icon_button(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     size: f32,
     tooltip: &str,
     accent: Option<Color32>,
@@ -538,7 +538,7 @@ pub fn chip(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<&str>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
 ) -> egui::Response {
     chip_width(ui, id_source, icon, label, theme, selected, None)
@@ -546,7 +546,7 @@ pub fn chip(
 
 /// Choices as chips in as many rows as the card needs, each row stretched to the full width.
 /// Returns the index that was clicked.
-pub fn chip_rows(ui: &mut egui::Ui, id: &str, labels: &[&str], on: impl Fn(usize) -> bool, theme: &SerpantinumTheme) -> Option<usize> {
+pub fn chip_rows(ui: &mut egui::Ui, id: &str, labels: &[&str], on: impl Fn(usize) -> bool, theme: &ShellTheme) -> Option<usize> {
     let gap = 8.0;
     let avail = ui.available_width() - 16.0;
     let widths: Vec<f32> = labels.iter().map(|l| chip_natural_width(ui, None, l, theme)).collect();
@@ -592,7 +592,7 @@ pub fn chip_rows(ui: &mut egui::Ui, id: &str, labels: &[&str], on: impl Fn(usize
 }
 
 /// Natural width of a `chip`.
-pub fn chip_natural_width(ui: &egui::Ui, icon: Option<&str>, label: &str, theme: &SerpantinumTheme) -> f32 {
+pub fn chip_natural_width(ui: &egui::Ui, icon: Option<&str>, label: &str, theme: &ShellTheme) -> f32 {
     let galley = ui.painter().layout_no_wrap(label.to_owned(), egui::FontId::proportional(FONT_CHIP), theme.text);
     galley.size().x + 24.0 + if icon.is_some() { 22.0 } else { 0.0 }
 }
@@ -603,7 +603,7 @@ pub fn chip_width(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<&str>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     width: Option<f32>,
 ) -> egui::Response {
@@ -657,7 +657,7 @@ pub fn button(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<&str>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     kind: ButtonKind,
     enabled: bool,
 ) -> egui::Response {
@@ -719,7 +719,7 @@ pub fn segmented(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     options: &[&str],
     selected: usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> Option<usize> {
     segmented_in(ui, id_source, options, selected, theme, None)
 }
@@ -732,7 +732,7 @@ pub fn segmented_in(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     options: &[&str],
     selected: usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     focus_rect: Option<Rect>,
 ) -> Option<usize> {
     segmented_sized(ui, id_source, options, selected, theme, focus_rect, None, None)
@@ -751,7 +751,7 @@ pub fn segmented_sized(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     options: &[&str],
     selected: usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     focus_rect: Option<Rect>,
     fill: Option<f32>,
     glyphs: Option<&[&str]>,
@@ -866,7 +866,7 @@ pub fn nav_item(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
 ) -> egui::Response {
     nav_item_with(ui, id_source, icon, label, theme, selected, 0.0)
@@ -881,7 +881,7 @@ pub fn nav_item_with(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     trailing: f32,
 ) -> egui::Response {
@@ -896,7 +896,7 @@ pub fn nav_item_full(
     icon: &str,
     icon_tint: Option<Color32>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     trailing: f32,
 ) -> egui::Response {
@@ -910,7 +910,7 @@ pub fn nav_item_roving(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     tab_stop: bool,
 ) -> egui::Response {
@@ -925,7 +925,7 @@ fn nav_item_sense(
     icon: &str,
     icon_tint: Option<Color32>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     trailing: f32,
     sense: egui::Sense,
@@ -948,7 +948,7 @@ fn nav_item_sense(
 }
 
 /// Glyph and smoothly interpolated selection color of a file's type icon.
-pub fn item_icon_animated(item: &FileItem, theme: &SerpantinumTheme, sel_t: f32) -> (&'static str, Color32) {
+pub fn item_icon_animated(item: &FileItem, theme: &ShellTheme, sel_t: f32) -> (&'static str, Color32) {
     if item.is_dir {
         let color = crate::fs::places::folder_color(&item.path)
             .map(|[r, g, b]| Color32::from_rgb(r, g, b))
@@ -1117,7 +1117,7 @@ fn column_edges(fitting: &[Column], widths: &ColumnWidths, row: Rect) -> Vec<(Co
 /// left borders can be dragged to resize the column. Returns the sort field that was clicked.
 pub fn list_header(
     ui: &mut egui::Ui,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     columns: &[Column],
     widths: &mut ColumnWidths,
     sort_by: SortBy,
@@ -1202,7 +1202,7 @@ pub fn file_row(
     ui: &mut egui::Ui,
     _idx: usize,
     item: &FileItem,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     tinted: bool,
     cut: bool,
@@ -1296,7 +1296,7 @@ pub fn menu_item(
     icon: &str,
     label: &str,
     hint: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ENTRY_HEIGHT), egui::Sense::click());
     let id = ui.make_persistent_id(id_source);
@@ -1324,7 +1324,7 @@ pub fn menu_submenu_item(
     icon: &str,
     label: &str,
     open: bool,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ENTRY_HEIGHT), egui::Sense::click());
     let id = ui.make_persistent_id(id_source);
@@ -1347,7 +1347,7 @@ pub fn dropdown(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     options: &[String],
     selected: &mut usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> bool {
     let font = egui::FontId::proportional(FONT_BODY);
     let shown = options.get(*selected).map(String::as_str).unwrap_or("");
@@ -1423,7 +1423,7 @@ pub fn file_tile(
     ui: &mut egui::Ui,
     _idx: usize,
     item: &FileItem,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
     tinted: bool,
     cut: bool,
@@ -1503,7 +1503,7 @@ pub fn file_tile(
 
 /// The heart that makes an item a favourite: filled on favourites, outlined while `hovered`, and
 /// otherwise not there at all, so it can't be hit by accident. Returns whether it was clicked.
-pub fn favourite_heart(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, center: Pos2, on: bool, hovered: bool, theme: &SerpantinumTheme) -> bool {
+pub fn favourite_heart(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, center: Pos2, on: bool, hovered: bool, theme: &ShellTheme) -> bool {
     let id = ui.make_persistent_id(id_source);
     let shown = animate_for(ui.ctx(), id.with("shown"), on || hovered, ANIM_FAST);
     if !on && !hovered {
@@ -1528,7 +1528,7 @@ pub fn row_heart(row: Rect) -> Pos2 { Pos2::new(row.right() - 24.0, row.center()
 
 /// Small round badges on a file's icon: a lock at `lock_at` when it is read-only for the user,
 /// and a link at `link_at` when it is a symlink to something that exists.
-fn paint_item_badges(painter: &egui::Painter, item: &FileItem, lock_at: Pos2, link_at: Pos2, size: f32, theme: &SerpantinumTheme, fade: f32) {
+fn paint_item_badges(painter: &egui::Painter, item: &FileItem, lock_at: Pos2, link_at: Pos2, size: f32, theme: &ShellTheme, fade: f32) {
     let badge = |center: Pos2, glyph: &str, fg: Color32| {
         painter.circle_filled(center, size * 0.5, theme.surface2.gamma_multiply(fade));
         paint_icon(painter, center, glyph, (size * 0.62).round(), fg.gamma_multiply(fade));
@@ -1542,7 +1542,7 @@ fn paint_item_badges(painter: &egui::Painter, item: &FileItem, lock_at: Pos2, li
 }
 
 /// Flat tonal scissors badge drawn on the corner of a cut item's icon.
-fn paint_cut_badge(painter: &egui::Painter, center: Pos2, max_size: f32, cut_t: f32, theme: &SerpantinumTheme) {
+fn paint_cut_badge(painter: &egui::Painter, center: Pos2, max_size: f32, cut_t: f32, theme: &ShellTheme) {
     let size = max_size * cut_t;
     let pill_fill = blend_over(theme.surface2, theme.with_alpha(theme.peach, 72)).gamma_multiply(cut_t);
     painter.circle_filled(center, size * 0.5, pill_fill);
@@ -1555,7 +1555,7 @@ pub fn switch_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     on: bool,
 ) -> egui::Response {
     switch_row_with(ui, id_source, icon, label, None, theme, on)
@@ -1567,7 +1567,7 @@ pub fn switch_row_with(
     icon: &str,
     label: &str,
     description: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     on: bool,
 ) -> egui::Response {
     let height = if description.is_some() { SETTING_HEIGHT + 8.0 } else { SETTING_HEIGHT };
@@ -1598,7 +1598,7 @@ pub fn check_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     on: bool,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), SETTING_HEIGHT), egui::Sense::click());
@@ -1628,7 +1628,7 @@ pub fn slider_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     value: &mut u8,
     range: std::ops::RangeInclusive<u8>,
     suffix: &str,
@@ -1688,7 +1688,7 @@ pub fn marked_slider_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     value: &mut f32,
     range: std::ops::RangeInclusive<f32>,
     marks: &[(f32, &str)],
@@ -1774,7 +1774,7 @@ const SWITCH_H: f32 = 24.0;
 
 /// Flat on/off switch: a pill track and a round knob that springs across, grows as it turns on and
 /// swells while it is held, no glyphs.
-fn paint_switch(ui: &egui::Ui, center: Pos2, id: egui::Id, on: bool, press: f32, theme: &SerpantinumTheme) {
+fn paint_switch(ui: &egui::Ui, center: Pos2, id: egui::Id, on: bool, press: f32, theme: &ShellTheme) {
     let slide = bounce(ui.ctx(), id.with("knob"), on);
     let on = animate(ui.ctx(), id.with("track"), on);
     let track = Rect::from_center_size(center, Vec2::new(SWITCH_W, SWITCH_H));
@@ -1787,7 +1787,7 @@ fn paint_switch(ui: &egui::Ui, center: Pos2, id: egui::Id, on: bool, press: f32,
 
 const MENU_ROW_HEIGHT: f32 = 36.0;
 
-fn menu_row_frame(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, theme: &SerpantinumTheme) -> (Rect, egui::Response, Fx) {
+fn menu_row_frame(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, theme: &ShellTheme) -> (Rect, egui::Response, Fx) {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), MENU_ROW_HEIGHT), egui::Sense::click());
     let id = ui.make_persistent_id(id_source);
     let fx = fx(ui, id, &response, true, &FxSpec::ROW);
@@ -1800,7 +1800,7 @@ pub fn radio_row(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
 ) -> egui::Response {
     let (rect, response, fx) = menu_row_frame(ui, &id_source, theme);
@@ -1822,7 +1822,7 @@ pub fn toggle_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     label: &str,
     hint: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     on: bool,
 ) -> egui::Response {
     let (rect, response, fx) = menu_row_frame(ui, &id_source, theme);
@@ -1844,7 +1844,7 @@ pub fn stepper_row(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     value: &str,
     can_dec: bool,
     can_inc: bool,
@@ -1859,7 +1859,7 @@ pub fn setting_stepper_row(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: &str,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     value: &str,
     can_dec: bool,
     can_inc: bool,
@@ -1873,7 +1873,7 @@ fn stepper_row_with(
     id_source: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<&str>,
     label: &str,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     value: &str,
     can_dec: bool,
     can_inc: bool,
@@ -1927,7 +1927,7 @@ pub fn choice_row(
     label: &str,
     options: &[&str],
     selected: usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> Option<usize> {
     choice_row_with(ui, id_source, icon, label, options, None, selected, theme)
 }
@@ -1942,7 +1942,7 @@ pub fn choice_row_with(
     options: &[&str],
     glyphs: Option<&[&str]>,
     selected: usize,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
 ) -> Option<usize> {
     let id = ui.make_persistent_id(id_source);
     let font = egui::FontId::proportional(FONT_CHIP);
@@ -2063,7 +2063,7 @@ pub fn collapsible(
 }
 
 /// Material 3 section label with consistent padding and typography.
-pub fn section_label(ui: &mut egui::Ui, text: &str, theme: &SerpantinumTheme) {
+pub fn section_label(ui: &mut egui::Ui, text: &str, theme: &ShellTheme) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.add_space(4.0);
@@ -2073,7 +2073,7 @@ pub fn section_label(ui: &mut egui::Ui, text: &str, theme: &SerpantinumTheme) {
 }
 
 /// Rounded tonal container that groups related settings rows.
-pub fn group_card<R>(ui: &mut egui::Ui, theme: &SerpantinumTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub fn group_card<R>(ui: &mut egui::Ui, theme: &ShellTheme, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(theme.surface0)
         .corner_radius(CornerRadius::same(radius_container()))
@@ -2087,13 +2087,13 @@ pub fn group_card<R>(ui: &mut egui::Ui, theme: &SerpantinumTheme, add: impl FnOn
 }
 
 /// Quiet explanatory line under a section.
-pub fn hint_label(ui: &mut egui::Ui, text: &str, theme: &SerpantinumTheme) {
+pub fn hint_label(ui: &mut egui::Ui, text: &str, theme: &ShellTheme) {
     hint_label_inset(ui, text, theme, 4);
 }
 
 /// `hint_label` with a chosen left edge, for hints that sit under a text field or a row.
 /// Every wrapped line starts at the same x.
-pub fn hint_label_inset(ui: &mut egui::Ui, text: &str, theme: &SerpantinumTheme, inset: i8) {
+pub fn hint_label_inset(ui: &mut egui::Ui, text: &str, theme: &ShellTheme, inset: i8) {
     egui::Frame::new().inner_margin(egui::Margin { left: inset, right: inset, top: 4, bottom: 4 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.add(egui::Label::new(egui::RichText::new(text).size(FONT_CAPTION).color(theme.subtext1)).wrap());
@@ -2105,7 +2105,7 @@ pub fn swatch(
     ui: &mut egui::Ui,
     id_source: impl std::hash::Hash + std::fmt::Debug,
     color: egui::Color32,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     selected: bool,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
@@ -2130,7 +2130,7 @@ pub fn swatch(
 
 
 /// A colour choice with the same swatches everywhere: returns the colour clicked.
-pub fn swatch_choice(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug + Copy, colors: &[[u8; 3]], current: [u8; 3], theme: &SerpantinumTheme) -> Option<[u8; 3]> {
+pub fn swatch_choice(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug + Copy, colors: &[[u8; 3]], current: [u8; 3], theme: &ShellTheme) -> Option<[u8; 3]> {
     let mut chosen = None;
     ui.spacing_mut().item_spacing.x = 8.0;
     // Right to left, so the first colour ends up leftmost
@@ -2143,17 +2143,17 @@ pub fn swatch_choice(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::f
     chosen
 }
 
-pub fn row_hint(text: &str, theme: &SerpantinumTheme) -> egui::RichText {
+pub fn row_hint(text: &str, theme: &ShellTheme) -> egui::RichText {
     egui::RichText::new(text).size(FONT_CAPTION).color(theme.subtext1)
 }
 
-pub fn row_text(text: &str, theme: &SerpantinumTheme) -> egui::RichText {
+pub fn row_text(text: &str, theme: &ShellTheme) -> egui::RichText {
     egui::RichText::new(text).size(FONT_BODY).color(theme.text)
 }
 
 /// A settings line: `text` on the left, the controls on the right edge of the card.
 /// The controls are laid out right to left; the closure's result is handed back.
-pub fn control_row<R>(ui: &mut egui::Ui, theme: &SerpantinumTheme, text: egui::RichText, controls: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub fn control_row<R>(ui: &mut egui::Ui, theme: &ShellTheme, text: egui::RichText, controls: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let _ = theme;
     ui.horizontal(|ui| {
         ui.set_min_height(MENU_ROW_HEIGHT + 4.0);
@@ -2184,7 +2184,7 @@ pub fn dialog_header(
     ui: &mut egui::Ui,
     title: &str,
     subtitle: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     close_id: impl std::hash::Hash + std::fmt::Debug,
 ) -> bool {
     dialog_header_with_heart(ui, title, subtitle, theme, close_id, None).0
@@ -2196,7 +2196,7 @@ pub fn dialog_header_with_heart(
     ui: &mut egui::Ui,
     title: &str,
     subtitle: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     close_id: impl std::hash::Hash + std::fmt::Debug,
     heart: Option<bool>,
 ) -> (bool, bool) {
@@ -2208,7 +2208,7 @@ pub fn dialog_header_sized(
     ui: &mut egui::Ui,
     title: &str,
     subtitle: Option<&str>,
-    theme: &SerpantinumTheme,
+    theme: &ShellTheme,
     close_id: impl std::hash::Hash + std::fmt::Debug,
     heart: Option<bool>,
     title_size: f32,
@@ -2272,7 +2272,7 @@ impl<'a> FooterSpec<'a> {
 
 /// Dialog actions, right aligned: the primary action, then Cancel. An optional secondary action
 /// sits at the left edge.
-pub fn dialog_footer(ui: &mut egui::Ui, theme: &SerpantinumTheme, spec: FooterSpec) -> Footer {
+pub fn dialog_footer(ui: &mut egui::Ui, theme: &ShellTheme, spec: FooterSpec) -> Footer {
     let mut out = Footer::default();
     ui.add_space(8.0);
     ui.horizontal(|ui| {
@@ -2297,24 +2297,24 @@ pub fn dialog_footer(ui: &mut egui::Ui, theme: &SerpantinumTheme, spec: FooterSp
 }
 
 /// Standard subtle horizontal divider.
-pub fn divider(ui: &mut egui::Ui, theme: &SerpantinumTheme) {
+pub fn divider(ui: &mut egui::Ui, theme: &ShellTheme) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 9.0), egui::Sense::hover());
     let line = Rect::from_center_size(rect.center(), egui::vec2(rect.width() - 24.0, 1.0));
     ui.painter().rect_filled(snap(ui.painter(), line), 0, theme.with_alpha(theme.text, ALPHA_DIVIDER));
 }
 
 /// Input field frame with consistent surface color and corner radius.
-pub fn input_frame(theme: &SerpantinumTheme) -> egui::Frame {
+pub fn input_frame(theme: &ShellTheme) -> egui::Frame {
     input_frame_padded(theme, 8)
 }
 
 /// `input_frame` that is `height` tall around a line of text `text_height` tall, to stand in a
 /// row of buttons, its text kept on the field's center the same way.
-pub fn input_frame_sized(theme: &SerpantinumTheme, height: f32, text_height: f32) -> egui::Frame {
+pub fn input_frame_sized(theme: &ShellTheme, height: f32, text_height: f32) -> egui::Frame {
     input_frame_padded(theme, ((height - text_height) / 2.0).max(INPUT_TEXT_DROP as f32).round() as i8)
 }
 
-fn input_frame_padded(theme: &SerpantinumTheme, pad: i8) -> egui::Frame {
+fn input_frame_padded(theme: &ShellTheme, pad: i8) -> egui::Frame {
     egui::Frame::new()
         .fill(theme.surface1)
         .corner_radius(CornerRadius::same(radius_lg()))
@@ -2334,7 +2334,7 @@ pub fn input_icon(ui: &mut egui::Ui, icon: &str, size: f32, color: Color32) {
 }
 
 /// Centered placeholder for views without content: a large quiet icon, a title and a hint.
-pub fn empty_state(ui: &mut egui::Ui, theme: &SerpantinumTheme, icon: &str, title: &str, hint: Option<&str>) {
+pub fn empty_state(ui: &mut egui::Ui, theme: &ShellTheme, icon: &str, title: &str, hint: Option<&str>) {
     let id = ui.make_persistent_id(("empty_state", icon, title));
     let t = animate_enter(ui.ctx(), id, ANIM);
     let rect = ui.max_rect();
@@ -2360,7 +2360,7 @@ pub fn empty_state(ui: &mut egui::Ui, theme: &SerpantinumTheme, icon: &str, titl
 }
 
 /// A key combination drawn as a small flat pill.
-pub fn keycap(ui: &mut egui::Ui, text: &str, theme: &SerpantinumTheme) -> egui::Response {
+pub fn keycap(ui: &mut egui::Ui, text: &str, theme: &ShellTheme) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(text.to_owned(), egui::FontId::proportional(FONT_CAPTION), theme.subtext0);
     let (rect, response) = ui.allocate_exact_size(Vec2::new(galley.size().x + 20.0, KEYCAP_HEIGHT), egui::Sense::hover());
     ui.painter().rect_filled(snap(ui.painter(), rect), CornerRadius::same(radius_sm()), theme.surface2);
@@ -2382,7 +2382,7 @@ pub fn inline_icon(ui: &mut egui::Ui, icon: &str, size: f32, color: Color32) {
 
 /// Paints the rubber-band drag selection rectangle using the flat Material 3 accent tonal fill
 /// and a subtle accent border, with an animated opacity factor `t` (0.0..=1.0).
-pub fn paint_rubberband_faded(painter: &egui::Painter, rect: Rect, theme: &SerpantinumTheme, t: f32) {
+pub fn paint_rubberband_faded(painter: &egui::Painter, rect: Rect, theme: &ShellTheme, t: f32) {
     let t = t.clamp(0.0, 1.0);
     if t <= 0.0 {
         return;
@@ -2395,7 +2395,7 @@ pub fn paint_rubberband_faded(painter: &egui::Painter, rect: Rect, theme: &Serpa
 }
 
 /// Square tick box. Filled with the accent when ticked.
-pub fn checkbox(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, on: bool, enabled: bool, theme: &SerpantinumTheme) -> egui::Response {
+pub fn checkbox(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, on: bool, enabled: bool, theme: &ShellTheme) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(30.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
     let id = ui.make_persistent_id(id_source);
     let fx = fx(ui, id, &response, enabled, &FxSpec::ICON);
@@ -2413,7 +2413,7 @@ pub fn checkbox(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::D
 }
 
 /// Slim progress bar. `None` slides a short segment along for work whose size is not known.
-pub fn progress_bar(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, width: f32, fraction: Option<f32>, theme: &SerpantinumTheme, color: Color32) {
+pub fn progress_bar(ui: &mut egui::Ui, id_source: impl std::hash::Hash + std::fmt::Debug, width: f32, fraction: Option<f32>, theme: &ShellTheme, color: Color32) {
     const HEIGHT: f32 = 6.0;
     let id = ui.make_persistent_id(id_source);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, HEIGHT), egui::Sense::hover());

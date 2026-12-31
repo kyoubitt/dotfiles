@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the parts of the shell written in C++ and puts them into ~/.local/lib/umbra: the plugin (window pictures, the cards of
-# Alt+Tab, keys, the most used apps, the wallpaper picker's pictures from the web), umbra-colours (a new palette for every app) and umbra-key (a key from niri to the shell). Usage: build.sh [--if-needed]
+# Alt+Tab, keys, the most used apps, the wallpaper picker's pictures from the web, the list of recordings, how busy the computer is), umbra-colours (a new palette for every app) and umbra-key (a key from niri to the shell). Usage: build.sh [--if-needed]
 # Without them the shell works too, only slower. A new Qt needs a new build.
 set -euo pipefail
 source="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

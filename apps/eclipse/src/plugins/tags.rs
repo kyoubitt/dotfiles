@@ -15,7 +15,7 @@ use crate::fs::xattr;
 use crate::i18n::{tr, trf, trn};
 use crate::ui::icons;
 use crate::ui::material;
-use crate::ui::theme::SerpantinumTheme;
+use crate::ui::theme::ShellTheme;
 
 pub const ATTR: &str = "user.xdg.tags";
 const MAX_NAME: usize = 64;
@@ -96,7 +96,7 @@ pub struct Registry(BTreeMap<PathBuf, Vec<String>>);
 
 impl Registry {
     fn file() -> Option<PathBuf> {
-        dirs::data_dir().map(|d| d.join("eclipse").join("tag-paths.json"))
+        crate::home::data_dir().map(|d| d.join("eclipse").join("tag-paths.json"))
     }
 
     fn load() -> Self {
@@ -271,7 +271,7 @@ pub struct Tags {
 }
 
 fn colors_file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("eclipse").join("tags.json"))
+    crate::home::config_dir().map(|d| d.join("eclipse").join("tags.json"))
 }
 
 impl Tags {
@@ -541,7 +541,7 @@ impl Plugin for Tags {
         }
     }
 
-    fn window(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) -> bool {
+    fn window(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) -> bool {
         let Some(mut prompt) = self.prompt.take() else { return false };
         let (mut add, mut delete) = (false, false);
         let valid = clean_name(&prompt.name).is_some();
@@ -682,7 +682,7 @@ impl Plugin for Tags {
         vec![PropertyGroup { title: tr("Tags"), rows: vec![(tr("Tags"), tags.join(", "))] }]
     }
 
-    fn settings(&mut self, ui: &mut egui::Ui, theme: &SerpantinumTheme) {
+    fn settings(&mut self, ui: &mut egui::Ui, theme: &ShellTheme) {
         material::hint_label_inset(ui, tr("Pick a colour for each tag. Other file managers see the names only."), theme, 14);
         let names = self.known();
         if names.is_empty() {
