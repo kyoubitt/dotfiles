@@ -1,7 +1,7 @@
 import QtQuick
-import "ilya" as Ilya
 import qs.services
 import qs.modules.common
+import qs.modules.sounds
 
 // The equaliser: ten upright sliders and the lightning that runs through them when a preset is picked, after ilyamiro's
 // (serpantinum, src/quickshell/media/MusicEqView.qml, AGPL-3.0). The whole column takes the finger. The wheel and the
@@ -23,7 +23,7 @@ Item {
     function set(i: int, v: real): void {
         const was = Math.round(Equaliser.bands[i] ?? 0); Equaliser.move(i, v)
         const now = Math.round(Equaliser.bands[i] ?? 0)
-        if (now !== was) Ilya.Sounds.tap("step")
+        if (now !== was) Sounds.tap("step")
     }
     property real on: Equaliser.on ? 1 : 0
     Behavior on on { NumberAnimation { duration: BarStyle.motionSlow; easing.type: Easing.OutCubic } }
@@ -42,7 +42,7 @@ Item {
     property real bolt: 0
     property real gone: 1
     property real clock: 0
-    function strike(): void { Ilya.Sounds.tap("preset"); if ((Config.options?.bars?.eq?.lightning ?? true) && BarStyle.motion !== "off") storm.restart() }
+    function strike(): void { Sounds.tap("preset"); if ((Config.options?.bars?.eq?.lightning ?? true) && BarStyle.motion !== "off") storm.restart() }
     SequentialAnimation {
         id: storm
         ScriptAction { script: { root.bolt = 0; root.gone = 0; root.clock = 0 } }
@@ -115,16 +115,16 @@ Item {
     }
     ShaderEffect {
         anchors.fill: parent; visible: root.gone < 1
-        property vector2d itemSize: Qt.vector2d(width, height)
-        property real time: root.clock
-        property real progress: root.bolt
-        property real fade: root.gone
-        property real scale: 0.6
-        property color accentColor: BarStyle.accent
-        property vector4d bands0: Qt.vector4d(root.shown[0], root.shown[1], root.shown[2], root.shown[3])
-        property vector4d bands1: Qt.vector4d(root.shown[4], root.shown[5], root.shown[6], root.shown[7])
-        property vector4d bands2: Qt.vector4d(root.shown[8], root.shown[9], root.topGap, root.lowGap)
-        fragmentShader: Qt.resolvedUrl("shaders/eq_lightning.frag.qsb")
+        property vector2d size: Qt.vector2d(width, height)
+        property color tint: BarStyle.accent
+        property real head: root.bolt
+        property real gone: root.gone
+        property real clock: root.clock
+        readonly property var y10: root.shown.map(v => root.yOf(v))
+        property vector4d knobsA: Qt.vector4d(y10[0], y10[1], y10[2], y10[3])
+        property vector4d knobsB: Qt.vector4d(y10[4], y10[5], y10[6], y10[7])
+        property vector4d knobsC: Qt.vector4d(y10[8], y10[9], 0, 0)
+        fragmentShader: Qt.resolvedUrl("shaders/bolt.frag.qsb")
     }
 
     function nearest(x: real): int { return Math.max(0, Math.min(9, Math.floor(x / step))) }

@@ -1,106 +1,37 @@
-import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import qs.modules.common
+import qs.services
 
-/**
- * Translator widget with the `trans` commandline tool.
- */
+// A translator, with translate-shell (`trans`) behind it. It translates a moment after you stop typing.
 Item {
     id: root
 
-    // Sizes
-    property real padding: 4
-
-    // Widgets
-    property var inputField: input
-
-    // Widget variables
-    property bool translationFor: false // Indicates if the translation is for an autocorrected text
-    property string translatedText: ""
-    property list<string> languages: []
-
-    // Options
-    property string targetLanguage: Config.options.language.translator.targetLanguage
-    property string sourceLanguage: Config.options.language.translator.sourceLanguage
-    property string hostLanguage: targetLanguage
-
-    // States
-    property bool showLanguageSelector: false
-    property bool languageSelectorTarget: false // true for target language, false for source language
-
-    function showLanguageSelectorDialog(isTargetLang: bool) {
-        root.languageSelectorTarget = isTargetLang;
-        root.showLanguageSelector = true
-    }
+    readonly property var saved: Config.options.language.translator
+    readonly property string from: saved.sourceLanguage
+    readonly property string into: saved.targetLanguage
+    property string answer: ""
+    property var languages: ["auto"]
+    property string picking: ""             // "from" or "into" while the list of languages is open
 
     // Showing the tab puts the cursor in the input, so you can type straight away.
-    onVisibleChanged: if (visible) Qt.callLater(() => root.inputField.forceActiveFocus())
+    onVisibleChanged: if (visible) Qt.callLater(() => input.forceActiveFocus())
+    onFocusChanged: if (focus) input.forceActiveFocus()
 
-    onFocusChanged: (focus) => {
-        if (focus) {
-            root.inputField.forceActiveFocus()
-        }
-    }
-
-    Timer {
-        id: translateTimer
-        interval: Config.options?.sidebar?.translator?.delay ?? 300
-        repeat: false
-        onTriggered: () => {
-            if (root.inputField.text.trim().length > 0) {
-                // console.log("Translating with command:", translateProc.command);
-                translateProc.running = false;
-                translateProc.buffer = ""; // Clear the buffer
-                translateProc.running = true; // Restart the process
-            } else {
-                root.translatedText = "";
-            }
-        }
-    }
-
+    Timer { id: calm; interval: 300; onTriggered: { ask.running = false; if (input.text.trim() === "") root.answer = ""; else ask.running = true } }
     Process {
-        id: translateProc
-        command: ["bash", "-c", `trans -brief -no-bidi`
-            + ` -source '${StringUtils.shellSingleQuoteEscape(root.sourceLanguage)}'`
-            + ` -target '${StringUtils.shellSingleQuoteEscape(root.targetLanguage)}'`
-            + ` '${StringUtils.shellSingleQuoteEscape(root.inputField.text.trim())}'`]
-        property string buffer: ""
-        stdout: SplitParser {
-            onRead: data => {
-                translateProc.buffer += data + "\n";
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            // With -brief mode, we get output with no metadata
-            root.translatedText = translateProc.buffer.trim();
-        }
+        id: ask
+        command: ["trans", "-brief", "-no-bidi", "-source", root.from, "-target", root.into, "--", input.text.trim()]
+        // one that was stopped for a newer text has said nothing
+        stdout: StdioCollector { onStreamFinished: if (text.trim() !== "") root.answer = text.trim() }
     }
-
     Process {
-        id: getLanguagesProc
-        command: ["trans", "-list-languages", "-no-bidi"]
-        property list<string> bufferList: ["auto"]
         running: true
-        stdout: SplitParser {
-            onRead: data => {
-                getLanguagesProc.bufferList.push(data.trim());
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            // Ensure "auto" is always the first language
-            let langs = getLanguagesProc.bufferList
-                .filter(lang => lang.trim().length > 0 && lang !== "auto")
-                .sort((a, b) => a.localeCompare(b));
-            langs.unshift("auto");
-            root.languages = langs;
-            getLanguagesProc.bufferList = []; // Clear the buffer
-        }
+        command: ["trans", "-list-languages", "-no-bidi"]
+        stdout: StdioCollector { onStreamFinished: root.languages = ["auto", ...text.split("\n").map(l => l.trim()).filter(l => l !== "" && l !== "auto").sort((a, b) => a.localeCompare(b))] }
     }
 
     // A language chip: tap to pick another.
@@ -132,35 +63,33 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: root.padding
+        anchors.margins: 4
         spacing: 10
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
             LangChip {
-                label: root.sourceLanguage === "auto" ? "Detect language" : root.sourceLanguage
-                onTapped: root.showLanguageSelectorDialog(false)
+                label: root.from === "auto" ? "Detect language" : root.from
+                onTapped: root.picking = "from"
             }
             BarButton {
                 Layout.preferredWidth: 38
                 Layout.preferredHeight: 38
                 tone: "plain"
-                enabled: root.sourceLanguage !== "auto"
+                enabled: root.from !== "auto"
                 opacity: enabled ? 1 : 0.35
                 BarIcon { anchors.centerIn: parent; name: "swap_horiz"; size: 20; color: BarStyle.text }
                 onTapped: {
-                    const s = root.sourceLanguage, t = root.targetLanguage
-                    root.sourceLanguage = t; root.targetLanguage = s
-                    Config.options.language.translator.sourceLanguage = t
-                    Config.options.language.translator.targetLanguage = s
-                    if (outputText.text.length > 0) root.inputField.text = root.translatedText
-                    translateTimer.restart()
+                    const was = root.from
+                    root.saved.sourceLanguage = root.into; root.saved.targetLanguage = was
+                    if (root.answer !== "") input.text = root.answer
+                    calm.restart()
                 }
             }
             LangChip {
-                label: root.targetLanguage
-                onTapped: root.showLanguageSelectorDialog(true)
+                label: root.into
+                onTapped: root.picking = "into"
             }
         }
 
@@ -194,10 +123,10 @@ Item {
                     color: BarStyle.text
                     selectionColor: BarStyle.accent
                     selectedTextColor: BarStyle.inkOnAccent
-                    font.family: Appearance.font.family.expressive
+                    font.family: Appearance.face
                     font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
-                    onTextChanged: translateTimer.restart()
+                    onTextChanged: calm.restart()
                     Keys.onEscapePressed: BarState.closeAll()
                 }
             }
@@ -240,11 +169,11 @@ Item {
                     readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.Wrap
-                    text: root.translatedText
+                    text: root.answer
                     color: BarStyle.text
                     selectionColor: BarStyle.accent
                     selectedTextColor: BarStyle.inkOnAccent
-                    font.family: Appearance.font.family.expressive
+                    font.family: Appearance.face
                     font.pixelSize: BarStyle.px(14)
                     renderType: Text.NativeRendering
                 }
@@ -252,7 +181,7 @@ Item {
             BarText {
                 visible: outputText.text.length === 0
                 x: 14; y: 14
-                text: translateProc.running ? "Translating..." : "Translation"
+                text: ask.running ? "Translating..." : "Translation"
                 font.pixelSize: BarStyle.px(14)
                 color: BarStyle.subtext
                 opacity: 0.8
@@ -261,15 +190,14 @@ Item {
                 id: outFoot
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 6; bottomMargin: 6 }
                 spacing: 2
-                BarText { Layout.fillWidth: true; text: translateProc.running && outputText.text.length > 0 ? "Translating..." : ""; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
+                BarText { Layout.fillWidth: true; text: ask.running && outputText.text.length > 0 ? "Translating..." : ""; font.pixelSize: BarStyle.px(11); color: BarStyle.subtext }
                 FootButton { glyph: "content_copy"; enabled: outputText.text.trim().length > 0; onTapped: Quickshell.clipboardText = outputText.text }
                 FootButton {
                     glyph: "travel_explore"
                     enabled: outputText.text.trim().length > 0
                     onTapped: {
-                        let url = Config.options.search.engineBaseUrl + outputText.text
-                        for (let site of Config.options.search.excludedSites) url += ` -site:${site}`
-                        Qt.openUrlExternally(url)
+                        const s = Config.options.search
+                        Qt.openUrlExternally(s.engineBaseUrl + encodeURIComponent([root.answer, ...[...s.excludedSites].map(site => "-site:" + site)].join(" ")))
                     }
                 }
             }
@@ -279,37 +207,30 @@ Item {
     // The language picker: type to filter, arrows and Enter to choose, Esc or a click outside to close.
     Loader {
         anchors.fill: parent
-        active: root.showLanguageSelector
-        visible: root.showLanguageSelector
+        active: root.picking !== ""
         z: 9999
         sourceComponent: Item {
             id: picker
             property string query: ""
-            readonly property string current: root.languageSelectorTarget ? root.targetLanguage : root.sourceLanguage
+            readonly property string current: root.picking === "into" ? root.into : root.from
             readonly property var shown: {
                 const q = picker.query.trim().toLowerCase()
                 return q === "" ? root.languages : root.languages.filter(l => l.toLowerCase().includes(q))
             }
             function pick(lang) {
                 if (!lang) return
-                if (root.languageSelectorTarget) {
-                    root.targetLanguage = lang
-                    Config.options.language.translator.targetLanguage = lang
-                } else {
-                    root.sourceLanguage = lang
-                    Config.options.language.translator.sourceLanguage = lang
-                }
-                root.showLanguageSelector = false
-                translateTimer.restart()
+                if (root.picking === "into") root.saved.targetLanguage = lang; else root.saved.sourceLanguage = lang
+                root.picking = ""
+                calm.restart()
             }
             Component.onCompleted: search.forceActiveFocus()
 
-            MouseArea { anchors.fill: parent; onClicked: root.showLanguageSelector = false }
+            MouseArea { anchors.fill: parent; onClicked: root.picking = "" }
             Rectangle {
                 anchors.fill: parent
                 radius: BarStyle.radiusMedium
                 color: Qt.rgba(0, 0, 0, 0.35)
-                MouseArea { anchors.fill: parent; onClicked: root.showLanguageSelector = false }
+                MouseArea { anchors.fill: parent; onClicked: root.picking = "" }
             }
             Rectangle {
                 anchors.fill: parent
@@ -323,12 +244,12 @@ Item {
                     spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        BarText { Layout.fillWidth: true; text: root.languageSelectorTarget ? "Translate to" : "Translate from"; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
+                        BarText { Layout.fillWidth: true; text: root.picking === "into" ? "Translate to" : "Translate from"; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
                         BarButton {
                             Layout.preferredWidth: 30; Layout.preferredHeight: 30
                             tone: "plain"; radius: 10
                             BarIcon { anchors.centerIn: parent; name: "close"; size: 18; color: BarStyle.subtext }
-                            onTapped: root.showLanguageSelector = false
+                            onTapped: root.picking = ""
                         }
                     }
                     Rectangle {
@@ -345,7 +266,7 @@ Item {
                             x: 38; width: parent.width - 38 - 12; height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
                             color: BarStyle.text; selectionColor: BarStyle.accent; selectedTextColor: BarStyle.inkOnAccent
-                            font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(13)
+                            font.family: Appearance.face; font.pixelSize: BarStyle.px(13)
                             renderType: Text.NativeRendering
                             clip: true
                             onTextChanged: { picker.query = text; list.currentIndex = 0 }
@@ -353,7 +274,7 @@ Item {
                             Keys.onUpPressed: list.decrementCurrentIndex()
                             Keys.onReturnPressed: picker.pick(picker.shown[list.currentIndex])
                             Keys.onEnterPressed: picker.pick(picker.shown[list.currentIndex])
-                            Keys.onEscapePressed: root.showLanguageSelector = false
+                            Keys.onEscapePressed: root.picking = ""
                             BarText { visible: search.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "Type a language"; font.pixelSize: BarStyle.px(13); color: BarStyle.subtext; opacity: 0.8 }
                         }
                     }

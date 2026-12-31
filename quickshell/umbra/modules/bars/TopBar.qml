@@ -8,8 +8,8 @@ import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.services
-import qs.modules.notificationPopup as INiRNotif
-import "ilya/popouts"
+import qs.modules.notificationPopup as CornerNotif
+import "core/popouts"
 
 // The bar: three tabs of clear glass that hang from the top edge and flare into it. A popup is its tab grown down. Tools, workspaces and the song on the left; date, time and
 // temperature in the middle; status on the right. Only the tabs take input.
@@ -37,7 +37,7 @@ Scope {
     // the equaliser goes on by itself after a login, not only once its panel has been opened
     readonly property bool equaliser: Equaliser.on
     LazyLoader { active: Config.ready && !["corner", "waffle"].includes(Config.options?.bars?.notifications?.engine ?? "bar"); component: NotificationIsland {} }
-    LazyLoader { active: Config.ready && Config.options?.bars?.notifications?.engine === "corner"; component: INiRNotif.NotificationPopup {} }
+    LazyLoader { active: Config.ready && Config.options?.bars?.notifications?.engine === "corner"; component: CornerNotif.NotificationPopup {} }
     NotifRuleSweep {}
     FocusDim {}
 

@@ -23,7 +23,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         renderType: Text.NativeRendering
-        font.family: Appearance.font.family.iconMaterial
+        font.family: Appearance.icons
         font.pixelSize: Math.round(root.size)
         font.hintingPreference: Font.PreferDefaultHinting
         font.variableAxes: ({

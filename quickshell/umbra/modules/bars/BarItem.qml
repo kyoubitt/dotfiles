@@ -5,7 +5,7 @@ import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
-import "ilya" as Ilya
+import "core" as Core
 
 // One item in a bar tab: an icon, a number where the number says something, nothing else, and no box round it. One light
 // per tab (BarGlow) slides to the item under the pointer and rests on the open one. Colour means something wants you.
@@ -34,7 +34,7 @@ Item {
     height: barHeight
 
     function press(): void {}
-    function open(what: string): void { Ilya.Popups.toggle(what, root) }
+    function open(what: string): void { Core.Popups.toggle(what, root) }
 
     // the place the light goes to
     component Chip: Item {
@@ -108,7 +108,7 @@ Item {
                     width: 34; height: root.barHeight
                     Chip { width: parent.width; hot: tma.containsMouse }
                     BarIcon { anchors.centerIn: parent; name: tool.modelData.i; size: 18; color: tma.containsMouse ? BarStyle.text : BarStyle.subtext }
-                    MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview; onClicked: Ilya.Popups.toggle(tool.modelData.k, root) }
+                    MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.preview; onClicked: Core.Popups.toggle(tool.modelData.k, root) }
                     BarTip { text: tool.modelData.t; external: tma.containsMouse }
                 }
             }

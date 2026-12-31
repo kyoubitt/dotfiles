@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services.deferred
+import qs.services
 
 // What is playing, as sixteen notes for the shaders: quick to rise, slow to fall, and one step per frame of sound, so
 // nothing is drawn while it is quiet. Listens to the shared cava process while `live`, or to `feed` if there is one.
@@ -17,15 +17,15 @@ QtObject {
     readonly property vector4d c: Qt.vector4d(notes[8], notes[9], notes[10], notes[11])
     readonly property vector4d d: Qt.vector4d(notes[12], notes[13], notes[14], notes[15])
 
-    property int request: -1
+    property bool listening: false
     onLiveChanged: follow()
     Component.onCompleted: follow()
-    Component.onDestruction: if (request >= 0) CavaService.unsubscribe(request)
+    Component.onDestruction: if (listening) Spectrum.listeners--
     function follow(): void {
-        if (live && feed === null && request < 0) request = CavaService.subscribe(32)
-        else if (!live && request >= 0) { CavaService.unsubscribe(request); request = -1 }
+        const want = live && feed === null
+        if (want !== listening) { listening = want; Spectrum.listeners += want ? 1 : -1 }
     }
-    readonly property var points: !live ? [] : feed ?? CavaService.points
+    readonly property var points: !live ? [] : feed ?? Spectrum.points
     onPointsChanged: if (live && points.length > 0) step(points)
     function step(from: var): void {
         const n = from.length, now = notes, next = new Array(16)

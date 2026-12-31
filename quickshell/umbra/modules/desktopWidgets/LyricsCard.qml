@@ -3,15 +3,18 @@ import QtQuick.Effects
 import qs.services
 import qs.modules.common
 import qs.modules.bars
-import qs.modules.iris.widgets
-import "../bars/ilya"
-import "../bars/ilya/reusables/media"
+import "../bars/core"
+import "../bars/core/reusables/media"
 
 // The words of the song that is playing, drawn by ilyamiro's lyrics view: the sung line big and bright, the lines
 // around it fading with distance, gliding up as the song goes, with a soft fade at the top and bottom edge.
 // A bigger card shows more lines at the same text size.
-IrisWidgetFace {
+CardFrame {
     id: root
+    // straight on the wallpaper; a bigger card is really bigger, not magnified
+    bare: true
+    readonly property real grow: WidgetRegistry.scaleOf("lyrics")
+    implicitWidth: Math.round(380 * grow); implicitHeight: Math.round(226 * grow)
 
     readonly property bool playing: NowPlaying.isPlaying
     readonly property string title: NowPlaying.player?.trackTitle ?? ""
@@ -48,7 +51,7 @@ IrisWidgetFace {
             activeLineColor: "#ffffff"
             inactiveLineColor: Qt.rgba(1, 1, 1, 0.9)
             inactiveOpacity: 0.42
-            fontFamily: Appearance.font.family.expressive
+            fontFamily: Appearance.face
         }
     }
     // the edge fade: opaque in the middle, clear at the top and bottom

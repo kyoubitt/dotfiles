@@ -1,26 +1,22 @@
 import QtQuick
 import qs.modules.common
 
-// The shell's text recipe (measured in a lab window, see the commit message):
-//  - Native rendering, never the distance-field default: SDF is 9 % heavier and has more grey edge pixels at 10-12 px.
-//  - Full hinting up to 16 px: bytecode hinting gives whole-pixel advances, so every stem lands the same way.
-//    Light hinting plus fractional glyph positions is what looked grainy. Above that both look the same, so default.
-//  - At 13 px full hinting rounds the x-height up (+17 % ink), so Regular there keeps the weight Medium had before.
+// The shell's text recipe, chosen by eye from nine side by side at 1x: curves without hinting. Hinting pulls the strokes
+// onto whole pixels, which looks stepped and grainy on a 1080p screen; the distance field is soft and fringed.
 Text {
     id: root
-    // Full hinting makes Google Sans Flex uneven: its small bold letters drift apart, so it keeps the default.
     // read through a plain property: a font binding that reads font.pixelSize itself loops
     readonly property int px: font.pixelSize
     color: BarStyle.text
-    renderType: Text.NativeRendering
+    renderType: Text.CurveRendering
     // nothing softens what is behind clear glass, so the words carry a little shade of their own
     style: BarStyle.clear ? Text.Raised : Text.Normal
     styleColor: BarStyle.pale ? "#66ffffff" : "#99000000"
-    font.family: Appearance.font.family.expressive
+    font.family: Appearance.face
     font.pixelSize: BarStyle.fontSize
     font.variableAxes: BarStyle.axes
-    font.weight: px <= 13 && BarStyle.axes.ROND ? Font.Normal : px === 13 ? Font.Normal : Font.Medium
-    font.hintingPreference: px <= 16 && !BarStyle.axes.ROND ? Font.PreferFullHinting : Font.PreferDefaultHinting
+    font.weight: px <= 13 && BarStyle.axes.ROND ? Font.Normal : Font.Medium
+    font.hintingPreference: Font.PreferNoHinting
     lineHeightMode: Text.FixedHeight
     lineHeight: 2 * Math.ceil(font.pixelSize * 1.3 / 2)
     verticalAlignment: Text.AlignVCenter

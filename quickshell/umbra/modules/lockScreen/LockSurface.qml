@@ -5,10 +5,10 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.bars
-import qs.modules.lockScreen.serp
+import qs.modules.lockScreen.panel
 
 // One lock surface per monitor. Umbra's clock on the wallpaper; any key opens a panel of clear glass with the weather, the
-// computer, you and the password, what came in and the song. The parts in serp/ are serpantinum's (ilyamiro, AGPL-3.0),
+// computer, you and the password, what came in and the song. The parts in panel/ are serpantinum's (ilyamiro, AGPL-3.0),
 // in Umbra's glass, colours and letters.
 // Auth state lives in LockScreen (`lock`); this file is presentation only.
 FocusScope {

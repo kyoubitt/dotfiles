@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Widgets
 import qs.services
-import "ilya" as Ilya
+import qs.modules.sounds
 
 // The panels' slider: the same thin line as the volume pop-up, with its icon before it and the number after. The icon mutes;
 // the whole height beside it takes the pointer or a finger, not just the line. While it is dragged the pointer decides; the
@@ -46,7 +46,7 @@ Item {
     MouseArea {
         id: area
         width: track.x + track.width + 10; height: parent.height; preventStealing: true        // not the number: a press there is no 100 %
-        function put(x: real): void { root.local = Math.max(0, Math.min(1, (x - track.x) / track.width)); root.holding = true; root.pending = true; const s = Math.round(root.local * 20); if (s !== step) { step = s; Ilya.Sounds.tap("step") } }
+        function put(x: real): void { root.local = Math.max(0, Math.min(1, (x - track.x) / track.width)); root.holding = true; root.pending = true; const s = Math.round(root.local * 20); if (s !== step) { step = s; Sounds.tap("step") } }
         property int step: -1
         onPressed: m => { release.stop(); put(m.x) }
         onPositionChanged: m => { if (pressed) put(m.x) }
@@ -60,7 +60,7 @@ Item {
         BarIcon { anchors.centerIn: parent; visible: root.image === ""; name: root.icon; size: 22; fill: 1; color: BarStyle.text }
         IconImage { anchors.centerIn: parent; visible: root.image !== ""; implicitSize: 24; source: root.image; opacity: root.off ? 0.45 : 1; asynchronous: true }
         HoverHandler { id: ihov; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: ima; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); root.iconTapped() } }
+        MouseArea { id: ima; anchors.fill: parent; onClicked: { Sounds.tap("press"); root.iconTapped() } }
     }
     BarText { visible: root.label !== ""; x: track.x; y: 4; width: root.width - x - 64; elide: Text.ElideRight; text: root.label; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: w => roll.wheel(w) }

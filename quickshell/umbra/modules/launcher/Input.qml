@@ -47,10 +47,12 @@ Item {
         color: root.textColor
         selectionColor: root.accentColor
         selectedTextColor: BarStyle.inkOnAccent
-        font.family: Appearance.font.family.expressive
-        font.pixelSize: Math.max(14, root.fontPixelSize)
+        font.family: Appearance.face
+        font.pixelSize: Math.max(15, root.fontPixelSize)
         font.letterSpacing: root.charSpacing * 0.1
-        renderType: Text.NativeRendering
+        renderType: Text.CurveRendering
+        font.hintingPreference: Font.PreferNoHinting
+        font.weight: Font.Medium
         clip: true
         Keys.forwardTo: [root]
         onTextEdited: root.textEdited(text)

@@ -299,8 +299,6 @@ colours() {
   for file in "$HOME/.cache/wallust/colors.json" "$state/generated/colors.json" "$CONFIG/ghostty/colors"; do
     [[ -s "$file" ]] || { warn "Some colours were not made (${file##*/}). Pick a wallpaper with Super+W to try again."; return; }
   done
-  # the welcome window is for a shell without settings
-  [[ -e "$state/first_run.txt" ]] || echo "Set up by install.sh" > "$state/first_run.txt"
 }
 
 # Eclipse is in apps/eclipse and built here. A copy you put in yourself, newer than that, is left alone.

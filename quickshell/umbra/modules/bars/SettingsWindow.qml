@@ -15,7 +15,7 @@ import "../settings/SettingsSearch.js" as Search
 // The shell's settings: headings down the left, one of them open with its pages, and cards of rows on the right. What is on
 // the pages is in SettingsPages, how a row looks and works in SettingsItem. Keys: up and down move, right opens a heading and then
 // the page, left closes it; Tab changes sides. On a row left, right and Enter change it. Typing searches. Layout after ilyamiro's settings window (umbra,
-// AGPL-3.0: sidebar, grouped rows, search that jumps to the row) and iNiR's (page header, search scoring).
+// AGPL-3.0: sidebar, grouped rows, search that jumps to the row).
 // `ipc call settings toggle|open|close|page <name>`.
 Scope {
     id: root
@@ -284,7 +284,7 @@ Scope {
                         TextInput {
                             id: searchIn
                             x: nav.textLine - parent.x; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter
-                            color: BarStyle.text; font.pixelSize: BarStyle.px(15); font.family: Appearance.font.family.expressive; clip: true
+                            color: BarStyle.text; font.pixelSize: BarStyle.px(15); font.family: Appearance.face; clip: true
                             renderType: Text.NativeRendering
                             onTextChanged: view.query = text
                             Keys.onEscapePressed: { if (text.length > 0) text = ""; else root.open = false }

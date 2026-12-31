@@ -104,7 +104,7 @@ Item {
                     color: root.ready ? BarStyle.text : BarStyle.faint
                     selectionColor: BarStyle.accent
                     renderType: Text.NativeRendering
-                    font.family: Appearance.font.family.expressive; font.pixelSize: BarStyle.px(16)
+                    font.family: Appearance.face; font.pixelSize: BarStyle.px(16)
                     onTextEdited: root.wrong = false
                     onAccepted: root.allow()
                     Keys.onEscapePressed: root.cancel()

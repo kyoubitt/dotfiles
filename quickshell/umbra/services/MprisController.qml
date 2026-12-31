@@ -1,10 +1,6 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-// From https://git.outfoxxed.me/outfoxxed/nixnew
-// It does not have a license, but the author is okay with redistribution.
-
-import QtQml.Models
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -12,201 +8,58 @@ import Quickshell.Services.Mpris
 import qs
 import qs.modules.common
 
-/**
- * A service that provides easy access to the active Mpris player.
- */
+// The media players on the bus, and the one that counts: whichever last started, stopped or was picked by hand.
 Singleton {
-	id: root;
-	
-	// Filter duplicate players (plasma-browser-integration, playerctld, etc.)
-	property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player));
-	property MprisPlayer trackedPlayer: null;
-	property MprisPlayer activePlayer: trackedPlayer ?? players[0] ?? null;
-	
-	property bool hasPlasmaIntegration: false
-	Process {
-		id: plasmaIntegrationCheckProc
-		running: false
-		command: ["/usr/bin/bash", "-c", "command -v plasma-browser-integration-host"]
-		onExited: (exitCode) => { root.hasPlasmaIntegration = (exitCode === 0); }
-	}
+    id: root
 
-	Timer {
-		id: plasmaCheckDefer
-		interval: 1200
-		repeat: false
-		onTriggered: plasmaIntegrationCheckProc.running = true
-	}
+    // Some are only another's echo: playerctld repeats them all, and Plasma's browser helper speaks for the browsers.
+    readonly property var players: {
+        const all = [...Mpris.players.values], name = p => p.dbusName.replace("org.mpris.MediaPlayer2.", "")
+        if (!(Config.options?.media?.filterDuplicatePlayers ?? true)) return all
+        const helper = all.some(p => name(p).startsWith("plasma-browser-integration"))
+        return all.filter(p => !name(p).startsWith("playerctld") && !/.\.mpd$/.test(name(p)) && !(helper && /^(firefox|chromium)/.test(name(p))))
+    }
+    property MprisPlayer picked: null
+    readonly property MprisPlayer activePlayer: players.includes(picked) ? picked : players.find(p => p.isPlaying) ?? players[0] ?? null
+    function setActivePlayer(player: MprisPlayer): void { picked = player }
+    Instantiator {
+        model: ScriptModel { values: root.players }
+        Connections {
+            required property MprisPlayer modelData
+            target: modelData
+            function onPlaybackStateChanged(): void { root.picked = target }
+            Component.onCompleted: if (modelData.isPlaying) root.picked = modelData
+        }
+    }
 
-	Connections {
-		target: Config
-		function onReadyChanged() {
-			if (Config.ready) plasmaCheckDefer.start()
-		}
-	}
-	
-	function isRealPlayer(player) {
-		if (!Config.options?.media?.filterDuplicatePlayers) return true;
-		const name = player.dbusName ?? "";
-		return !(hasPlasmaIntegration && name.startsWith('org.mpris.MediaPlayer2.firefox')) &&
-			   !(hasPlasmaIntegration && name.startsWith('org.mpris.MediaPlayer2.chromium')) &&
-			   !name.startsWith('org.mpris.MediaPlayer2.playerctld') &&
-			   !(name.endsWith('.mpd') && !name.endsWith('MediaPlayer2.mpd'));
-	}
-	signal trackChanged(reverse: bool);
+    readonly property bool isPlaying: activePlayer?.isPlaying ?? false
+    readonly property bool canGoNext: activePlayer?.canGoNext ?? false
+    readonly property bool canGoPrevious: activePlayer?.canGoPrevious ?? false
+    function togglePlaying(): void { if (activePlayer?.canTogglePlaying) activePlayer.togglePlaying() }
+    function next(): void { if (canGoNext) activePlayer.next() }
+    function previous(): void { if (canGoPrevious) activePlayer.previous() }
 
-	property bool __reverse: false;
+    // The song as one piece: title, artist and cover come one by one, and nobody should see half of the next song.
+    property var activeTrack: song()
+    function song(): var {
+        const p = activePlayer
+        return { uniqueId: p?.uniqueId ?? 0, artUrl: p?.trackArtUrl ?? "", title: p?.trackTitle || "Unknown Title", artist: p?.trackArtist || "Unknown Artist", album: p?.trackAlbum || "Unknown Album" }
+    }
+    onActivePlayerChanged: activeTrack = song()
+    Connections {
+        target: root.activePlayer
+        function onPostTrackChanged(): void { root.activeTrack = root.song() }
+        // a cover may come late, or early and then belongs to the next song
+        function onTrackArtUrlChanged(): void { if (target.uniqueId === root.activeTrack.uniqueId) root.activeTrack = root.song() }
+    }
 
-	property var activeTrack;
-
-	Instantiator {
-		model: Mpris.players;
-
-		Connections {
-			required property MprisPlayer modelData;
-			target: modelData;
-
-			Component.onCompleted: {
-				if (root.trackedPlayer == null || modelData.isPlaying) {
-					root.trackedPlayer = modelData;
-				}
-			}
-
-			Component.onDestruction: {
-				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-					for (const player of Mpris.players.values) {
-						if (player.playbackState.isPlaying) {
-							root.trackedPlayer = player;
-							break;
-						}
-					}
-
-					if (trackedPlayer == null && Mpris.players.values.length != 0) {
-						trackedPlayer = Mpris.players.values[0];
-					}
-				}
-			}
-
-			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
-			}
-		}
-	}
-
-	Connections {
-		target: activePlayer
-
-		function onPostTrackChanged() {
-			root.updateTrack();
-		}
-
-		function onTrackArtUrlChanged() {
-			// console.log("arturl:", activePlayer.trackArtUrl)
-			// root.updateTrack();
-			if (root.activePlayer.uniqueId == root.activeTrack.uniqueId && root.activePlayer.trackArtUrl != root.activeTrack.artUrl) {
-				// cantata likes to send cover updates *BEFORE* updating the track info.
-				// as such, art url changes shouldn't be able to break the reverse animation
-				const r = root.__reverse;
-				root.updateTrack();
-				root.__reverse = r;
-
-			}
-		}
-	}
-
-	onActivePlayerChanged: this.updateTrack();
-
-	function updateTrack() {
-		//console.log(`update: ${this.activePlayer?.trackTitle ?? ""} : ${this.activePlayer?.trackArtists}`)
-		this.activeTrack = {
-			uniqueId: this.activePlayer?.uniqueId ?? 0,
-			artUrl: this.activePlayer?.trackArtUrl ?? "",
-			title: this.activePlayer?.trackTitle || Translation.tr("Unknown Title"),
-			artist: this.activePlayer?.trackArtist || Translation.tr("Unknown Artist"),
-			album: this.activePlayer?.trackAlbum || Translation.tr("Unknown Album"),
-		};
-
-		this.trackChanged(__reverse);
-		this.__reverse = false;
-	}
-
-	property bool isPlaying: this.activePlayer && this.activePlayer.isPlaying;
-	property bool canTogglePlaying: this.activePlayer?.canTogglePlaying ?? false;
-	function togglePlaying() {
-		if (this.canTogglePlaying) this.activePlayer.togglePlaying();
-	}
-
-	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false;
-	function previous() {
-		if (this.canGoPrevious) {
-			this.__reverse = true;
-			this.activePlayer.previous();
-		}
-	}
-
-	property bool canGoNext: this.activePlayer?.canGoNext ?? false;
-	function next() {
-		if (this.canGoNext) {
-			this.__reverse = false;
-			this.activePlayer.next();
-		}
-	}
-
-	property bool canChangeVolume: this.activePlayer && this.activePlayer.volumeSupported && this.activePlayer.canControl;
-
-	property bool loopSupported: this.activePlayer && this.activePlayer.loopSupported && this.activePlayer.canControl;
-	property var loopState: this.activePlayer?.loopState ?? MprisLoopState.None;
-
-	property bool shuffleSupported: this.activePlayer && this.activePlayer.shuffleSupported && this.activePlayer.canControl;
-	property bool hasShuffle: this.activePlayer?.shuffle ?? false;
-	function setShuffle(shuffle: bool) {
-		if (this.shuffleSupported) {
-			this.activePlayer.shuffle = shuffle;
-		}
-	}
-
-	function setActivePlayer(player: MprisPlayer) {
-		const targetPlayer = player ?? Mpris.players[0];
-		console.log(`[Mpris] Active player ${targetPlayer} << ${activePlayer}`)
-
-		if (targetPlayer && this.activePlayer) {
-			this.__reverse = Mpris.players.indexOf(targetPlayer) < Mpris.players.indexOf(this.activePlayer);
-		} else {
-			// always animate forward if going to null
-			this.__reverse = false;
-		}
-
-		this.trackedPlayer = targetPlayer;
-	}
-
-	IpcHandler {
-		target: "mpris"
-
-		function pauseAll(): void {
-			for (const player of Mpris.players.values) {
-				if (player.canPause) player.pause();
-			}
-		}
-
-		function playPause(): void {
-			GlobalStates.osdMediaAction = root.isPlaying ? "pause" : "play";
-			root.togglePlaying();
-			GlobalStates.osdMediaOpen = true;
-		}
-		function previous(): void {
-			GlobalStates.osdMediaAction = "previous";
-			root.previous();
-			GlobalStates.osdMediaOpen = true;
-		}
-		function next(): void {
-			GlobalStates.osdMediaAction = "next";
-			root.next();
-			GlobalStates.osdMediaOpen = true;
-		}
-	}
-
-	// For the vendored iNiR visualizer widget.
-	function effectiveArtUrl(player: var): string { return player?.trackArtUrl ?? ""; }
-	function titleOf(player: var): string { return player?.trackTitle ?? ""; }
-	function artistOf(player: var): string { return player?.trackArtist ?? ""; }
+    // a media key: does it, and shows it
+    function key(what: string, act: var): void { GlobalStates.osdMediaAction = what; act(); GlobalStates.osdMediaOpen = true }
+    IpcHandler {
+        target: "mpris"
+        function pauseAll(): void { for (const p of Mpris.players.values) if (p.canPause) p.pause() }
+        function playPause(): void { root.key(root.isPlaying ? "pause" : "play", root.togglePlaying) }
+        function previous(): void { root.key("previous", root.previous) }
+        function next(): void { root.key("next", root.next) }
+    }
 }

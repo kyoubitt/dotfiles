@@ -63,7 +63,7 @@ Column {
                 id: line
                 required property var modelData
                 width: parent.width; height: 48
-                SmartAppIcon { y: 6; icon: AppSearch.windowIcon(line.modelData.app, ""); iconSize: 32 }
+                AppIcon { y: 6; icon: AppSearch.windowIcon(line.modelData.app, ""); iconSize: 32 }
                 BarText { x: 46; y: 4; width: parent.width - 46 - spent.width - 12; elide: Text.ElideRight; font.weight: Font.DemiBold
                     text: AppSearch.windowName(line.modelData.app, "") }
                 BarText { id: spent; anchors.right: parent.right; y: 4; color: BarStyle.subtext; text: ScreenTime.said(line.modelData.s) }

@@ -1,5 +1,6 @@
 import QtQuick
-import "ilya" as Ilya
+import qs.services
+import qs.modules.sounds
 
 // A switch of glass: a drop slides along the track, stretching on the way, and the track fills with the accent.
 Item {
@@ -30,5 +31,5 @@ Item {
         Behavior on color { ColorAnimation { duration: BarStyle.motionNormal } }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    MouseArea { id: ma; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("toggle"); root.toggled() } }
+    MouseArea { id: ma; anchors.fill: parent; onClicked: { Sounds.tap("toggle"); root.toggled() } }
 }

@@ -91,6 +91,7 @@ StatRing 1.0 StatRing.qml
 Level 1.0 Level.qml
 OrbitPanel 1.0 OrbitPanel.qml
 Tank 1.0 Tank.qml
+Liquid 1.0 Liquid.qml
 Eclipse 1.0 Eclipse.qml
 Dial 1.0 Dial.qml
 LockTiles 1.0 LockTiles.qml

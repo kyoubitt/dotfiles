@@ -1,29 +1,32 @@
 pragma Singleton
 
 import QtQuick
+import Quickshell
 import qs.modules.common
 import qs.modules.common.functions
-import Quickshell
 
-/**
- * - Eases fuzzy searching for applications by name
- * - Guesses icon name for window class name
- */
+// The installed apps: finding one by its name, and the name and the icon that belong to a window.
 Singleton {
     id: root
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
-    property var substitutions: ({
-        "code-url-handler": "visual-studio-code",
-        "Code": "visual-studio-code",
-        "code": "visual-studio-code",
-        "gnome-tweaks": "org.gnome.tweaks",
-        "pavucontrol-qt": "pavucontrol",
-        "wps": "wps-office2019-kprometheus",
-        "wpsoffice": "wps-office2019-kprometheus",
-        "footclient": "foot",
-        "spotify": "spotify",
-        "brave-browser": "brave-desktop",
+
+    property var list: []
+    property var prepared: []
+    property var guesses: ({})              // what was found for a name before
+    function read(): void {
+        list = [...DesktopEntries.applications.values].sort((a, b) => a.name.localeCompare(b.name))
+        prepared = list.map(e => ({ name: Fuzzy.prepare(e.name), icon: Fuzzy.prepare(e.icon), entry: e }))
+        guesses = {}
+    }
+    Component.onCompleted: read()
+    Connections { target: DesktopEntries.applications; function onValuesChanged(): void { calm.restart() } }
+    Timer { id: calm; interval: 500; onTriggered: root.read() }
+    function find(search: string, key: string): var { return Fuzzy.go(search, prepared, { all: true, key }).map(hit => hit.obj.entry) }
+    function fuzzyQuery(search: string): var { return find(search, "name") }
+
+    // ---- icons. Some names have another icon than the one they ask for:
+    readonly property var instead: ({
+        "code": "visual-studio-code", "code-url-handler": "visual-studio-code", "footclient": "foot", "pavucontrol-qt": "pavucontrol",
+        "gnome-tweaks": "org.gnome.tweaks", "wps": "wps-office2019-kprometheus", "wpsoffice": "wps-office2019-kprometheus", "brave-browser": "brave-desktop",
         // These specific icons live behind the icon theme's Dark->Light
         // symlink (apps/scalable is a symlink to the Light variant), which
         // the named icon-theme lookup fails to resolve for some icons even
@@ -51,194 +54,30 @@ Singleton {
         "org.xfce.thunar": "/usr/share/icons/hicolor/scalable/apps/org.xfce.thunar.svg",
         "thunar": "/usr/share/icons/hicolor/scalable/apps/org.xfce.thunar.svg",
     })
-    property var regexSubstitutions: [
-        {
-            "regex": /^steam_app_(\d+)$/,
-            "replace": "steam_icon_$1"
-        },
-        {
-            "regex": /Minecraft.*/,
-            // Was the generic Colloid grass-block glyph - swapped for
-            // PrismLauncher's own real icon (the launcher actually in use).
-            // Points at the same icon name the pinned PrismLauncher entry
-            // already resolves to (full color) rather than YAMIS's
-            // monochrome rendition - that one was meant to pick up the
-            // dock's accent-color wash, but that wash was removed globally
-            // from DockAppIcon, leaving it rendering as a flat pale-white
-            // blob instead of PrismLauncher's real colors.
-            "replace": "org.prismlauncher.PrismLauncher"
-        },
-        {
-            "regex": /.*polkit.*/,
-            "replace": "system-lock-screen"
-        },
-        {
-            "regex": /gcr.prompter/,
-            "replace": "system-lock-screen"
-        }
-    ]
-
-    // Cached - rebuilt with debounce to avoid UI freeze on DesktopEntries updates
-    property var _cachedList: []
-    property var _cachedPreppedNames: []
-    property var _cachedPreppedIcons: []
-
-    readonly property var list: _cachedList
-    readonly property var preppedNames: _cachedPreppedNames
-    readonly property var preppedIcons: _cachedPreppedIcons
-
-    QtObject {
-        id: internal
-        property var rebuildTimer: Timer {
-            interval: 500
-            onTriggered: root._rebuildCache()
-        }
+    function iconExists(name: string): bool { return name !== "" && Quickshell.iconPath(name, true) !== "" }
+    function guessIcon(name): string {
+        if (isShell(name)) return "umbra:settings"
+        if (!name) return "image-missing"
+        if (!(name in guesses)) guesses[name] = guess(name)
+        return guesses[name]
     }
-
-    Connections {
-        target: DesktopEntries.applications
-        function onValuesChanged() { internal.rebuildTimer.restart() }
+    function guess(name: string): string {
+        const own = DesktopEntries.heuristicLookup(name)?.icon, first = own || name
+        const other = instead[first] ?? instead[first.toLowerCase()]
+        if (other || own) return other || own
+        const steam = name.match(/^steam_app_(\d+)$/)
+        if (steam) return "steam_icon_" + steam[1]
+        if (/minecraft/i.test(name)) return "org.prismlauncher.PrismLauncher"      // the launcher in use, in its real colours
+        if (/polkit|gcr.prompter/.test(name)) return "system-lock-screen"
+        const last = name.split(".").pop(), small = name.toLowerCase()
+        return [name, small, last, last.toLowerCase(), small.replace(/[\s_]+/g, "-")].find(iconExists)
+            ?? [find(name, "icon")[0]?.icon, find(name, "name")[0]?.icon].find(i => i && iconExists(i)) ?? name
     }
-
-    Component.onCompleted: _rebuildCache()
-
-    function _rebuildCache(): void {
-        const entries = Array.from(DesktopEntries.applications.values)
-            .sort((a, b) => a.name.localeCompare(b.name))
-        _cachedList = entries
-        _cachedPreppedNames = entries.map(a => ({ name: Fuzzy.prepare(`${a.name} `), entry: a }))
-        _cachedPreppedIcons = entries.map(a => ({ name: Fuzzy.prepare(`${a.icon} `), entry: a }))
+    // where a picture for it is: an icon's name or a file
+    function resolveIcon(icon: string, fallback = "image-missing"): string {
+        return !icon ? Quickshell.iconPath(fallback, "") : icon.startsWith("/") ? "file://" + icon : fallback === "" ? Quickshell.iconPath(icon, true) : Quickshell.iconPath(icon, fallback)
     }
-
-    function fuzzyQuery(search: string): var {
-        if (_cachedList.length === 0) return []
-        if (root.sloppySearch) {
-            const results = _cachedList.map(obj => ({
-                entry: obj,
-                score: Levendist.computeScore(String(obj.name ?? "").toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
-
-        return Fuzzy.go(search, preppedNames, {
-            all: true,
-            key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
-    }
-
-    function iconExists(iconName) {
-        if (!iconName || iconName.length == 0) return false;
-        return (Quickshell.iconPath(iconName, true).length > 0) 
-            && !iconName.includes("image-missing");
-    }
-
-    function getReverseDomainNameAppName(str) {
-        return str.split('.').slice(-1)[0]
-    }
-
-    function getKebabNormalizedAppName(str) {
-        return str.toLowerCase().replace(/\s+/g, "-");
-    }
-
-    function getUndescoreToKebabAppName(str) {
-        return str.toLowerCase().replace(/_/g, "-");
-    }
-
-    function guessIcon(str) {
-        if (root.isShell(str)) return "umbra:settings"
-        if (!str || str.length == 0) return "image-missing";
-
-        // Quickshell's desktop entry lookup. Its resolved icon id can still be one
-        // of the ones broken by the theme's symlink issue (e.g. "btop" heuristically
-        // matches btop.desktop via its Exec name, short-circuiting straight back to
-        // the same unresolvable id) - so substitutions must be checked against
-        // whatever candidate we end up with, not skipped whenever heuristics hit.
-        const entry = DesktopEntries.heuristicLookup(str);
-        const candidate = entry ? entry.icon : str;
-        if (/btop|cursor|libre/i.test(str)) {
-            console.log(`[AppSearch DEBUG] str='${str}' entry=${entry ? entry.name : 'null'} candidate='${candidate}' sub=${substitutions[candidate]}`)
-        }
-
-        // Normal substitutions
-        if (substitutions[candidate]) return substitutions[candidate];
-        if (substitutions[candidate.toLowerCase()]) return substitutions[candidate.toLowerCase()];
-        if (entry) return entry.icon;
-
-        // Regex substitutions
-        for (let i = 0; i < regexSubstitutions.length; i++) {
-            const substitution = regexSubstitutions[i];
-            if (!substitution.regex.test(str)) continue;
-
-            // Multiple candidates - use the first one that actually exists in
-            // the current icon theme, instead of committing blind to the first
-            if (substitution.candidates) {
-                const found = substitution.candidates.find(c => iconExists(c));
-                if (found) return found;
-                continue;
-            }
-
-            const replacedName = str.replace(substitution.regex, substitution.replace);
-            if (replacedName != str) return replacedName;
-        }
-
-        // Icon exists -> return as is
-        if (iconExists(str)) return str;
-
-
-        // Simple guesses
-        const lowercased = str.toLowerCase();
-        if (iconExists(lowercased)) return lowercased;
-
-        const reverseDomainNameAppName = getReverseDomainNameAppName(str);
-        if (iconExists(reverseDomainNameAppName)) return reverseDomainNameAppName;
-
-        const lowercasedDomainNameAppName = reverseDomainNameAppName.toLowerCase();
-        if (iconExists(lowercasedDomainNameAppName)) return lowercasedDomainNameAppName;
-
-        const kebabNormalizedGuess = getKebabNormalizedAppName(str);
-        if (iconExists(kebabNormalizedGuess)) return kebabNormalizedGuess;
-
-        const undescoreToKebabGuess = getUndescoreToKebabAppName(str);
-        if (iconExists(undescoreToKebabGuess)) return undescoreToKebabGuess;
-
-        // Search in desktop entries
-        if (_cachedPreppedIcons.length > 0) {
-            const iconSearchResults = Fuzzy.go(str, preppedIcons, {
-                all: true,
-                key: "name"
-            }).map(r => r.obj.entry);
-            if (iconSearchResults.length > 0) {
-                const guess = iconSearchResults[0].icon
-                if (iconExists(guess)) return guess;
-            }
-        }
-
-        const nameSearchResults = root.fuzzyQuery(str);
-        if (nameSearchResults.length > 0) {
-            const guess = nameSearchResults[0].icon
-            if (iconExists(guess)) return guess;
-        }
-
-
-        // Give up
-        return str;
-    }
-
-    // Returns a ready-to-use icon source (handles both icon names and absolute paths)
-    function getIconSource(str, fallback): string {
-        fallback = fallback ?? "image-missing"
-        const icon = guessIcon(str);
-        // Absolute path - return as file:// URL
-        if (icon.startsWith("/")) {
-            return "file://" + icon;
-        }
-        // Icon name - resolve via theme
-        return fallback === "" ? Quickshell.iconPath(icon, true) : Quickshell.iconPath(icon, fallback);
-    }
+    function getIconSource(name: string, fallback = "image-missing"): string { return resolveIcon(guessIcon(name), fallback) }
 
     // The shell's own windows all carry the class org.quickshell; their title tells them apart.
     function isShell(appId): bool { return /^(org\.)?quickshell$/i.test(String(appId ?? "")) }
@@ -276,21 +115,5 @@ Singleton {
         return null
     }
 
-    function launchEntry(entry): bool {
-        if (!entry) return false
-        (entry.originalEntry ?? entry).execute()
-        return true
-    }
-
-    // Resolves an icon name/path directly (for when you already have the icon from a DesktopEntry)
-    function resolveIcon(iconNameOrPath, fallback): string {
-        fallback = fallback ?? "image-missing"
-        if (!iconNameOrPath) return Quickshell.iconPath(fallback, "");
-        // Absolute path - return as file:// URL
-        if (iconNameOrPath.startsWith("/")) {
-            return "file://" + iconNameOrPath;
-        }
-        // Icon name - resolve via theme
-        return Quickshell.iconPath(iconNameOrPath, fallback);
-    }
+    function launchEntry(entry: var): bool { entry?.execute(); return !!entry }
 }

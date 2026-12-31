@@ -1,41 +1,15 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
-import Quickshell
 import Quickshell.Services.Polkit
 
-// Internal implementation - loaded dynamically by PolkitService.qml
-// Do NOT use directly, use PolkitService singleton instead
-Scope {
+// The part of PolkitService that needs Quickshell's polkit module.
+PolkitAgent {
     id: root
-    property alias agent: polkitAgent
-    property alias active: polkitAgent.isActive
-    property alias flow: polkitAgent.flow
-    property bool interactionAvailable: false
-    readonly property bool registered: polkitAgent.isRegistered
+    property bool asking: false             // it waits for a password
     signal refused()
-
-    function cancel() {
-        root.flow?.cancelAuthenticationRequest()
-    }
-
-    function submit(string) {
-        root.flow?.submit(string)
-        root.interactionAvailable = false
-    }
-
-    Connections {
+    function answer(password: string): void { asking = false; flow?.submit(password) }
+    onAuthenticationRequestStarted: asking = true
+    readonly property Connections watch: Connections {
         target: root.flow
-        function onAuthenticationFailed() {
-            root.interactionAvailable = true;
-            root.refused()
-        }
-    }
-
-    PolkitAgent {
-        id: polkitAgent
-        onAuthenticationRequestStarted: {
-            root.interactionAvailable = true;
-        }
+        function onAuthenticationFailed(): void { root.asking = true; root.refused() }
     }
 }

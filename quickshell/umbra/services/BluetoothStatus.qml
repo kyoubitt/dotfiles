@@ -1,27 +1,15 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Io
-import QtQuick
 
-/**
- * Bluetooth status service.
- */
+// Bluetooth in a word: is there any, is it on, and what is connected.
 Singleton {
-    id: root
-
-    readonly property bool available: Bluetooth.adapters.values.length > 0
-    readonly property bool enabled: Bluetooth.defaultAdapter?.enabled ?? false
-    readonly property BluetoothDevice firstActiveDevice: Bluetooth.defaultAdapter?.devices.values.find(device => device.connected) ?? null
-    readonly property int activeDeviceCount: Bluetooth.defaultAdapter?.devices.values.filter(device => device.connected).length ?? 0
-    readonly property bool connected: Bluetooth.devices.values.some(d => d.connected)
-
-    // For the vendored iRiS controls card: name of the connected device, or a count.
-    function activeDeviceSummary(): string {
-        if (!enabled) return ""
-        if (activeDeviceCount === 0) return ""
-        return activeDeviceCount === 1 ? (firstActiveDevice?.name ?? "") : `${activeDeviceCount} devices`
-    }
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property var linked: [...Bluetooth.devices.values].filter(d => d.connected)
+    readonly property bool available: adapter !== null
+    readonly property bool enabled: adapter?.enabled ?? false
+    readonly property bool connected: linked.length > 0
+    readonly property int count: enabled ? linked.length : 0
+    readonly property string summary: count > 1 ? count + " devices" : count === 1 ? linked[0].name : ""
 }

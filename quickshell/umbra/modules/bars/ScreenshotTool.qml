@@ -9,7 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.bars.ilya as Ilya
+import qs.modules.sounds
 
 // Screenshots as quick as grim and slurp: the screen freezes, you drag a box, and letting go copies and saves it. A click takes
 // the window under it, Enter the whole screen. Afterwards the shot waits in the corner for a moment (ShotCard): click it to draw
@@ -162,7 +162,7 @@ Scope {
     // action: copy | save | edit (edit is for window shots: they open in the editor window)
     function run(action: string): void {
         if (!root.ready || root.busy || root.exporting) return
-        Ilya.Sounds.shot("shutter")
+        Sounds.shot("shutter")
         const ts = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss")
         const savePath = root.shotsDir + "/" + ts + ".png"
         const tmp = root.runtime + "/umbra-shot-last-" + root.seq + ".png"
@@ -479,7 +479,7 @@ Scope {
                             Behavior on scale { NumberAnimation { duration: BarStyle.motionFast } }
                             Rectangle {
                                 width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: BarStyle.surface
-                                SmartAppIcon { visible: !pic.ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
+                                AppIcon { visible: !pic.ready; anchors.centerIn: parent; icon: AppSearch.lookupDesktopEntry(one.modelData.app_id ?? "")?.icon || AppSearch.guessIcon(one.modelData.app_id ?? ""); iconSize: 48 }
                                 WindowShot { id: pic; anchors.fill: parent; win: one.modelData.id; radius: parent.radius }
                             }
                             Rectangle { width: parent.width; height: parent.height - 34; radius: BarStyle.radiusMedium; color: "transparent"; border.width: one.picked ? 3 : 0; border.color: BarStyle.accent }

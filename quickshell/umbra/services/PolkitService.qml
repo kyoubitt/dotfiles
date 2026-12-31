@@ -1,106 +1,40 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
 
-/**
- * PolkitService - Wrapper that gracefully handles missing Quickshell.Services.Polkit module
- * 
- * The Polkit module is optional in Quickshell and may not be compiled in all builds.
- * This wrapper provides a stub interface when the module is unavailable, preventing
- * the entire shell from failing to load.
- */
+// Asks for the password when a program wants more rights. Not every Quickshell is built with it, so the part that needs it
+// is a file of its own, and where that does not work polkit-gnome does the job: there is always one.
 Singleton {
     id: root
-    
-    // Public API - matches PolkitServiceImpl
-    property var agent: impl?.agent ?? null
-    property bool active: impl?.active ?? false
-    property var flow: impl?.flow ?? null
-    property bool interactionAvailable: impl?.interactionAvailable ?? false
-    
-    // Whether the Polkit module is available
-    readonly property bool available: impl !== null
-    
-    // a password that was not right
-    signal refused()
-    Connections { target: root.impl; ignoreUnknownSignals: true; function onRefused() { root.refused() } }
 
-    // Ours could not take the job: the old window does it, so there is always one
-    function fallBack(): void {
-        if (root.impl?.registered ?? false) return
-        console.warn("[PolkitService] not registered, starting polkit-gnome instead")
-        Quickshell.execDetached(["/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"])
-    }
-    Timer { id: registered; interval: 4000; onTriggered: root.fallBack() }
+    property var agent: null
+    readonly property bool available: agent !== null
+    readonly property bool active: agent?.isActive ?? false
+    readonly property var flow: agent?.flow ?? null
+    readonly property bool interactionAvailable: agent?.asking ?? false
+    signal refused()                        // a password that was not right
+    Connections { target: root.agent; ignoreUnknownSignals: true; function onRefused(): void { root.refused() } }
 
-    function cancel(): void {
-        if (impl) impl.cancel()
-    }
-    
-    function submit(text: string): void {
-        if (impl) impl.submit(text)
-    }
-    
-    // Private: actual implementation loaded dynamically
-    property var impl: null
+    function submit(password: string): void { agent?.answer(password) }
+    function cancel(): void { flow?.cancelAuthenticationRequest() }
 
-    function _loadImpl(): void {
-        // Try to load the real implementation
-        const component = Qt.createComponent("PolkitServiceImpl.qml", Component.Asynchronous)
-
-        function finishCreation() {
-            if (component.status === Component.Ready) {
-                root.impl = component.createObject(root)
-                registered.start()
-            } else if (component.status === Component.Error) {
-                console.warn("[PolkitService] Polkit module not available - polkit agent disabled")
-                root.fallBack()
-            }
-        }
-
-        if (component.status === Component.Ready || component.status === Component.Error) {
-            finishCreation()
-        } else {
-            component.statusChanged.connect(finishCreation)
-        }
-    }
-    
-    Component.onCompleted: {
-        if (Quickshell.env("QS_DISABLE_POLKIT") === "1") {
-            return
-        }
-        if (!(Config.options?.modules?.polkit ?? true)) {
-            return
-        }
-
-        // If another authentication agent already exists, registering will fail and spam warnings.
-        // Best-effort detection: if we can see a known agent process, skip our agent.
-        polkitAgentCheck.running = true
-    }
-
+    // two of them get in each other's way
     Process {
-        id: polkitAgentCheck
-        running: false
-
-        // Note: pidof returns 0 if ANY process exists. If pidof is missing or fails, exitCode != 0 and we proceed.
-        command: [
-            "/usr/bin/pidof",
-            "polkit-gnome-authentication-agent-1",
-            "lxqt-policykit-agent",
-            "polkit-kde-authentication-agent-1",
-            "mate-polkit"
-        ]
-
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                // Another agent exists; avoid the Quickshell polkit listener warning.
-                return
-            }
-            root._loadImpl()
-        }
+        running: Config.ready && (Config.options.modules?.polkit ?? true) && Quickshell.env("QS_DISABLE_POLKIT") !== "1"
+        command: ["pidof", "-q", "polkit-gnome-authentication-agent-1", "lxqt-policykit-agent", "polkit-kde-authentication-agent-1", "mate-polkit"]
+        onExited: code => { if (code !== 0) root.start() }
+    }
+    function start(): void {
+        const part = Qt.createComponent("PolkitServiceImpl.qml")
+        agent = part.status === Component.Ready ? part.createObject(root) : null
+        if (agent) signing.start(); else instead()
+    }
+    Timer { id: signing; interval: 4000; onTriggered: if (!root.agent.isRegistered) root.instead() }
+    function instead(): void {
+        console.warn("[Polkit] not registered, starting polkit-gnome instead")
+        Quickshell.execDetached(["/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"])
     }
 }

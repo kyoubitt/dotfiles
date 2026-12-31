@@ -1,6 +1,35 @@
 module qs.modules.desktopWidgets
 singleton DesktopWidgets 1.0 DesktopWidgets.qml
+AgendaCard 1.0 AgendaCard.qml
+AppsCard 1.0 AppsCard.qml
+Arc 1.0 Arc.qml
+BatteryCard 1.0 BatteryCard.qml
+Blob 1.0 Blob.qml
+CalendarCard 1.0 CalendarCard.qml
+CardEvent 1.0 CardEvent.qml
+CardFigure 1.0 CardFigure.qml
+CardFrame 1.0 CardFrame.qml
+CardHead 1.0 CardHead.qml
+CardLabel 1.0 CardLabel.qml
+CardView 1.0 CardView.qml
+ClockCard 1.0 ClockCard.qml
+ControlsCard 1.0 ControlsCard.qml
+CookieClock 1.0 CookieClock.qml
+DateCard 1.0 DateCard.qml
+DayCard 1.0 DayCard.qml
+GreetingCard 1.0 GreetingCard.qml
+LyricsCard 1.0 LyricsCard.qml
+MediaCard 1.0 MediaCard.qml
+NotesCard 1.0 NotesCard.qml
+PixelClock 1.0 PixelClock.qml
+RingsCard 1.0 RingsCard.qml
+ShapeCard 1.0 ShapeCard.qml
+StackedClock 1.0 StackedClock.qml
+TimerCard 1.0 TimerCard.qml
+TodoCard 1.0 TodoCard.qml
+UptimeCard 1.0 UptimeCard.qml
+WaveCard 1.0 WaveCard.qml
+WeatherCard 1.0 WeatherCard.qml
 WidgetLayer 1.0 WidgetLayer.qml
 WindCard 1.0 WindCard.qml
-CardView 1.0 CardView.qml
-LyricsCard 1.0 LyricsCard.qml
+WorldClockCard 1.0 WorldClockCard.qml

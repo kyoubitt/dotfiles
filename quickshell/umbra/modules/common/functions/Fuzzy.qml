@@ -1,18 +1,10 @@
 pragma Singleton
+
 import Quickshell
-import "fuzzysort.js" as FuzzySort
+import "fuzzysort.js" as Sort
 
-/**
- * Wrapper for FuzzySort to play nicely with Quickshell's imports
- */
-
+// fuzzysort (its author and licence are in the file) as something QML can import
 Singleton {
-    function go(...args) {
-        return FuzzySort.go(...args)
-    }
-
-    function prepare(...args) {
-        return FuzzySort.prepare(...args)
-    }
+    function prepare(words: string): var { return Sort.prepare(words) }
+    function go(search: string, things: var, options: var): var { return Sort.go(search, things, options) }
 }
-

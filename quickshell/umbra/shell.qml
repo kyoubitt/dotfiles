@@ -10,11 +10,13 @@ import qs.modules.closeConfirm
 import qs.modules.lockScreen
 import qs.modules.bars as BarsModule
 import qs.modules.music as MusicModule
-import qs.modules.iris.dock as IrisDockModule
+import qs.modules.dock
 import qs.modules.wallpaper as WallpaperModule
 import qs.modules.launcher as LauncherModule
 import qs.modules.polkit
 import qs.modules.sessionScreen
+import qs.modules.toasts
+import qs.modules.clash
 
 import QtQuick
 import Quickshell
@@ -27,46 +29,28 @@ ShellRoot {
 
     id: root
 
-    function _log(msg: string): void {
-        if (Quickshell.env("QS_DEBUG") === "1") console.log(msg);
-    }
-
     // Force singleton instantiation
     property var _idleService: Idle
     property var _gameModeService: GameMode
     property var _screenTimeService: ScreenTime
     property var _windowPreviewService: WindowPreviewService
     property var _weatherService: Weather
-    property var _powerProfilePersistence: PowerProfilePersistence
+    property var _shades: WallpaperShades
     property var _focus: Focus             // may have to carry on, or tidy up, after a restart
     // extras: not even made while they are off
     property var _phone: Config.options?.bars?.extras?.phone?.on ? Phone : null
     property var _dayWallpaper: Config.options?.bars?.extras?.day?.on ? DayWallpaper : null
 
     Component.onCompleted: {
-        root._log("[Shell] Initializing singletons");
-        Hyprsunset.load();
-        FirstRunExperience.load();
-        ConflictKiller.load();
+        void NightLight.active;
         MusicModule.Playback.ping();      // Orbit's player object exists from the start, so the bar can show its last song
     }
-
-    // Default panel set for first run / corrupted config.
-    readonly property list<string> defaultPanels: [
-        "wBackground", "wStartMenu", "wPolkit", "wNotificationPopup", "wSessionScreen"
-    ]
 
     Connections {
         target: Config
         function onReadyChanged() {
             if (Config.ready) {
-                root._log("[Shell] Config ready, applying theme");
-                Qt.callLater(() => ThemeService.applyCurrentTheme());
-                Qt.callLater(() => IconThemeService.ensureInitialized());
-                // Only reset enabledPanels if it's empty or undefined (first run / corrupted config)
-                if (!Config.options?.enabledPanels || Config.options.enabledPanels.length === 0) {
-                    Config.options.enabledPanels = [...root.defaultPanels]
-                }
+                Qt.callLater(() => Restore.start());
             }
         }
     }
@@ -100,17 +84,6 @@ ShellRoot {
     // Close confirmation dialog (always loaded, handles IPC)
     LazyLoader { active: Config.ready; component: CloseConfirm {} }
 
-    // qs -c umbra ipc call dockkind set <iris|off>
-    IpcHandler {
-        target: "dockkind"
-        function set(kind: string): string {
-            if (!["iris", "off"].includes(kind)) return "unknown kind"
-            Config.setNestedValue(["dock", "kind"], kind)
-            return kind
-        }
-        function get(): string { return Config.options?.dock?.kind ?? "iris" }
-    }
-
     // Floating bars (modules/bars), each behind its own switch.
     // The music client (its window exists only while open).
     MusicModule.MusicWindow {}
@@ -119,10 +92,9 @@ ShellRoot {
         active: Config.ready && (Config.options?.bars?.top?.enable ?? false)
         component: BarsModule.TopBar {}
     }
-    // Floating dock (modules/iris/dock), off until iris.dock.enable is set.
     LazyLoader {
-        active: Config.ready && (Config.options?.dock?.kind ?? "iris") === "iris" && (Config.options?.iris?.dock?.enable ?? false)
-        component: IrisDockModule.IrisDockHost {}
+        active: Config.ready && (Config.options?.dock?.kind ?? "iris") !== "off" && (Config.options?.iris?.dock?.enable ?? false)
+        component: Dock {}
     }
 
     // Session/power menu (toggle via IPC / keybind)
@@ -131,8 +103,8 @@ ShellRoot {
         component: SessionScreen {}
     }
 
-    // Shared (always loaded via ToastManager)
-    ToastManager {}
+    Toasts {}
+    LazyLoader { active: Config.ready; component: Clashes {} }
 
     // Native lock screen (WlSessionLock + PamContext) - always instantiated,
     // never behind a LazyLoader: the compositor leaves the screen

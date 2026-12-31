@@ -5,7 +5,7 @@ import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import qs
 import qs.services
-import "ilya" as Ilya
+import "core" as Core
 
 // The switches of the left panel: Wi-Fi and Bluetooth with their name and a way into their panel, eight round ones below.
 Column {
@@ -27,7 +27,7 @@ Column {
             visible: BluetoothStatus.available
             icon: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"; title: "Bluetooth"
             on: BluetoothStatus.enabled
-            sub: !on ? "Off" : BluetoothStatus.activeDeviceSummary() || "On"
+            sub: !on ? "Off" : BluetoothStatus.summary || "On"
             onTapped: { const a = Bluetooth.defaultAdapter; if (a) a.enabled = !a.enabled }
             onMore: root.details("bt")
         }

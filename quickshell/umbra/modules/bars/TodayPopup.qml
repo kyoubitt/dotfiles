@@ -489,7 +489,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter; y: 27
                     text: root.skyIcon(hr.modelData.code, hr.now ? DateTime.clock.hours : hr.modelData.hour); color: hr.lit ? BarStyle.accent : BarStyle.text
-                    font.family: Appearance.font.family.iconMaterial; font.pixelSize: BarStyle.px(38); font.variableAxes: ({ "FILL": 1, "wght": 500, "opsz": 40 })
+                    font.family: Appearance.icons; font.pixelSize: BarStyle.px(38); font.variableAxes: ({ "FILL": 1, "wght": 500, "opsz": 40 })
                     Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
                 }
                 BarText { anchors.horizontalCenter: parent.horizontalCenter; y: 70; renderType: Text.QtRendering; text: hr.modelData.temp + "°"; font.pixelSize: BarStyle.px(23); font.weight: Font.ExtraBold; color: BarStyle.text }
@@ -628,7 +628,7 @@ Item {
         visible: !root.hasWeather
         x: 0; width: 266; anchors.verticalCenter: parent.verticalCenter; spacing: 8
         BarText { width: parent.width; wrapMode: Text.Wrap; text: Weather.enabled ? "No weather yet. It needs the internet, or a city in Settings." : "Weather is off. Turn it on in Settings."; color: BarStyle.subtext }
-        BarButton { visible: Weather.enabled; width: 100; height: 34; onTapped: Weather.getData(); BarText { anchors.centerIn: parent; text: "Try again" } }
+        BarButton { visible: Weather.enabled; width: 100; height: 34; onTapped: Weather.refresh(); BarText { anchors.centerIn: parent; text: "Try again" } }
     }
     }
 }

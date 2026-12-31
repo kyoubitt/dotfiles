@@ -1,5 +1,6 @@
 import QtQuick
-import "ilya" as Ilya
+import qs.services
+import qs.modules.sounds
 
 // A switch with its name and a second line: the round sign takes the accent while it is on. Tap: on or off; the arrow: more.
 Rectangle {
@@ -15,7 +16,7 @@ Rectangle {
     color: "transparent"
     BarHoverFill { anchors.fill: parent; radius: parent.radius; hovered: wh.hovered; pressed: wm.pressed }
     HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
-    MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else { Ilya.Sounds.tap("toggle"); wide.tapped() } } }
+    MouseArea { id: wm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) wide.more(); else { Sounds.tap("toggle"); wide.tapped() } } }
     Rectangle {
         x: 6; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: 22
         color: wide.on ? BarStyle.accent : BarStyle.card

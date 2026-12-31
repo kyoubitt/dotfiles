@@ -1,493 +1,135 @@
 #!/usr/bin/env bash
+# The way to another wallpaper and to other colours.
+#   switchwall.sh --image FILE [--mode dark|light]     this picture or video, and its colours
+#   switchwall.sh --noswitch [--theme NAME] [--mode …]  only the colours, once more
+# palette.py makes one palette of the picture (or the theme) and the accent you picked, matugen makes the shell's shades from
+# its accent, and then every app gets its own file: terminals.sh, apps.py, and the smaller ones at the end.
 
-QUICKSHELL_CONFIG_NAME="umbra"
-XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-CONFIG_DIR="$XDG_CONFIG_HOME/quickshell/$QUICKSHELL_CONFIG_NAME"
-CACHE_DIR="$XDG_CACHE_HOME/quickshell"
-STATE_DIR="$XDG_STATE_HOME/quickshell"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/umbra-shell/config.json"
-MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
-terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
-REMEMBERED="$XDG_CACHE_HOME/umbra/palettes"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+made="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated"
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/umbra-shell/config.json"
+remembered="$cache/umbra/palettes"
 
 # One at a time. Every call leaves its number; whoever waited and is no longer the last one has nothing to do, unless it
 # brings another picture. -o: what is started from here doesn't hold the lock.
+turn="${XDG_RUNTIME_DIR:-/tmp}/umbra-colours-turn"
 if [[ -z "$UMBRA_COLOURS_TURN" ]]; then
-    turn="${XDG_RUNTIME_DIR:-/tmp}/umbra-colours-turn"
     export UMBRA_COLOURS_TURN="$$ $([[ " $* " == *" --noswitch "* ]] && echo colours || echo picture)"
     echo "$UMBRA_COLOURS_TURN" > "$turn"
     exec flock -o "$turn.lock" bash "$0" "$@"
 fi
-last="$(cat "${XDG_RUNTIME_DIR:-/tmp}/umbra-colours-turn" 2> /dev/null)"
+last="$(cat "$turn" 2> /dev/null)"
 if [[ -n "$last" && "$last" != "$UMBRA_COLOURS_TURN" && ("$UMBRA_COLOURS_TURN" == *colours || "$last" == *picture) ]]; then exit 0; fi
 
 # the quick one (quickshell/plugin/colours), or the same in Python
-palette() {
-    local quick="$HOME/.local/lib/umbra/umbra-colours"
-    if [[ -x "$quick" ]]; then "$quick" "$@"; else python3 "$SCRIPT_DIR/palette.py" "$@"; fi
-}
+quick="$HOME/.local/lib/umbra/umbra-colours"
+palette() { if [[ -x "$quick" ]]; then "$quick" "$@"; else python3 "$here/palette.py" "$@"; fi; }
+setting() { jq -r "$1" "$settings" 2> /dev/null; }
+wants() { [[ "$(setting ".appearance.wallpaperTheming.$1")" != false ]]; }
 
-handle_kde_material_you_colors() {
-    # Check if Qt app theming is enabled in config
-    if [ -f "$SHELL_CONFIG_FILE" ]; then
-        enable_qt_apps=$(jq -r '.appearance.wallpaperTheming.enableQtApps' "$SHELL_CONFIG_FILE")
-        if [ "$enable_qt_apps" == "false" ]; then
-            return
-        fi
-    fi
-
-    # Map $type_flag to allowed scheme variants for kde-material-you-colors-wrapper.sh
-    local kde_scheme_variant=""
-    case "$type_flag" in
-        scheme-content|scheme-expressive|scheme-fidelity|scheme-fruit-salad|scheme-monochrome|scheme-neutral|scheme-rainbow|scheme-tonal-spot)
-            kde_scheme_variant="$type_flag"
-            ;;
-        *)
-            kde_scheme_variant="scheme-tonal-spot" # default
-            ;;
+picture="" mode="" theme="" keep=""
+while (($#)); do
+    case "$1" in
+        --image) picture="$2"; shift ;;
+        --mode) mode="$2"; shift ;;
+        --theme) theme="$2"; shift ;;
+        --noswitch) keep=1 ;;
+        *) echo "switchwall.sh: what is $1?" >&2; exit 2 ;;
     esac
-    local kde_wrapper="$XDG_CONFIG_HOME/matugen/templates/kde/kde-material-you-colors-wrapper.sh"
-    [[ -x "$kde_wrapper" ]] || return 0
-    "$kde_wrapper" --scheme-variant "$kde_scheme_variant"
-}
-
-pre_process() {
-    local mode_flag="$1"
-    # Set GNOME color-scheme if mode_flag is dark or light
-    if [[ "$mode_flag" == "dark" ]]; then
-        gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
-        gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'
-    elif [[ "$mode_flag" == "light" ]]; then
-        gsettings set org.gnome.desktop.interface color-scheme 'prefer-light'
-        gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3'
-    fi
-
-    if [ ! -d "$CACHE_DIR"/user/generated ]; then
-        mkdir -p "$CACHE_DIR"/user/generated
-    fi
-}
-
-post_process() {
-    local screen_width="$1"
-    local screen_height="$2"
-    local wallpaper_path="$3"
-
-    handle_kde_material_you_colors &
-    "$SCRIPT_DIR/apply-brave-theme.sh" &
-    # Note: Nautilus/GTK4 theme + icon theme are static now, not wallpaper-driven.
-}
-
-get_max_monitor_resolution() {
-    local width=1920
-    local height=1080
-    # Try Niri first
-    if command -v niri >/dev/null 2>&1 && niri msg outputs >/dev/null 2>&1; then
-        # Parse niri msg outputs for resolution (e.g., "  Current mode: 1920x1080@60.000")
-        local res=$(niri msg outputs 2>/dev/null | grep -oP 'Current mode: \K\d+x\d+' | sort -t'x' -k1 -nr | head -1)
-        if [[ -n "$res" ]]; then
-            width=$(echo "$res" | cut -d'x' -f1)
-            height=$(echo "$res" | cut -d'x' -f2)
-        fi
-    # Fallback to Hyprland
-    elif command -v hyprctl >/dev/null 2>&1; then
-        width="$(hyprctl monitors -j 2>/dev/null | jq '([.[].width] | max)' | xargs)"
-        height="$(hyprctl monitors -j 2>/dev/null | jq '([.[].height] | max)' | xargs)"
-    fi
-    echo "$width $height"
-}
-
-check_and_prompt_upscale() {
-    local img="$1"
-    read min_width_desired min_height_desired <<< "$(get_max_monitor_resolution)"
-
-    if command -v identify &>/dev/null && [ -f "$img" ]; then
-        local img_width img_height
-        img_width=$(identify -format "%w" "$img" 2>/dev/null)
-        img_height=$(identify -format "%h" "$img" 2>/dev/null)
-        if [[ "$img_width" -lt "$min_width_desired" || "$img_height" -lt "$min_height_desired" ]]; then
-            action=$(notify-send "Upscale?" \
-                "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
-                -A "open_upscayl=Open Upscayl"\
-                -a "Wallpaper switcher")
-            if [[ "$action" == "open_upscayl" ]]; then
-                if command -v upscayl &>/dev/null; then
-                    nohup upscayl > /dev/null 2>&1 &
-                else
-                    action2=$(notify-send \
-                        -a "Wallpaper switcher" \
-                        -c "im.error" \
-                        -A "install_upscayl=Install Upscayl (Arch)" \
-                        "Install Upscayl?" \
-                        "yay -S upscayl-bin")
-                    if [[ "$action2" == "install_upscayl" ]]; then
-                        kitty -1 yay -S upscayl-bin
-                        if command -v upscayl &>/dev/null; then
-                            nohup upscayl > /dev/null 2>&1 &
-                        fi
-                    fi
-                fi
-            fi
-        fi
-    fi
-}
-
-mkdir -p "$STATE_DIR/user/generated"
-
-is_video() {
-    [[ "${1,,}" =~ \.(mp4|webm|mkv)$ ]]
-}
+    shift
+done
+[[ -z "$keep" ]] || picture="$(setting '.background.wallpaperPath // ""')"
+[[ -f "$picture" ]] || { echo "switchwall.sh: no picture at '$picture'" >&2; exit 1; }
 
 # A video wallpaper is a still of its first picture, and the shell plays the video over it (modules/bars/WallpaperVideo.qml).
 # So colours, lock screen, login and glass only ever see a picture. The same name as in services/Wallpapers.qml.
-still_of() {
-    local still="$XDG_CACHE_HOME/umbra/video-stills/$(printf '%s' "$1" | md5sum | cut -d' ' -f1).jpg"
-    if [[ ! -s "$still" || "$1" -nt "$still" ]]; then
-        mkdir -p "${still%/*}"
-        ffmpeg -v error -y -i "$1" -frames:v 1 -q:v 2 "${still%.jpg}.part.jpg" < /dev/null && mv -f "${still%.jpg}.part.jpg" "$still" || return 1
-    fi
-    printf '%s' "$still"
-}
-
-set_wallpaper_path() {
-    local path="$1" video="${2:-}"
-    if [ -f "$SHELL_CONFIG_FILE" ]; then
-        jq --arg path "$path" --arg video "$video" '.background.wallpaperPath = $path | .background.videoPath = $video | .background.thumbnailPath = ""' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && chmod 600 "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
-    fi
-
-    # Actually update the persistent compositor-level background (awww),
-    # since quickshell's own Background module only renders its own overlay
-    # and doesn't touch the real wallpaper daemon.
-    if command -v awww >/dev/null 2>&1; then
-        # not in ~/.cache/awww: awww clears out that folder
-        mkdir -p "$HOME/.local/state/umbra"
-        echo "$path" > "$HOME/.local/state/umbra/last-wallpaper"
-        # --transition-duration doesn't override step-driven timing here: actual
-        # time is (255 / transition-step) / transition-fps regardless of what
-        # duration claims. transition-step defaults to 90, which finishes in ~3
-        # frames (an abrupt snap); step=2 (the earlier fix for that) actually
-        # takes 255/2/30 =~ 4.25s, way slower than intended. step=10 @ 60fps
-        # gives ~25 frames (still smooth) in ~0.43s.
-        nice -n 19 awww img "$path" -t fade --transition-step 10 --transition-fps 60 &
-    fi
-}
-
-switch() {
-    local prefer
-    prefer="$(jq -r '.appearance.palette.prefer // "saturation"' "$SHELL_CONFIG_FILE" 2> /dev/null)"
-    [[ -n "$prefer" ]] || prefer="saturation"
-    imgpath="$1"
-    mode_flag="$2"
-    type_flag="$3"
-    color_flag="$4"
-    color="$5"
-
-    # A theme picked in Settings > Look (themes/<name>.json) wins over the picture's own colours.
-    local theme="$theme_flag" theme_file=""
-    [[ -n "$theme" ]] || theme="$(jq -r '.bars.theme // "wallpaper"' "$SHELL_CONFIG_FILE" 2> /dev/null)"
-    if [[ "$theme" =~ ^[a-z-]+$ && -f "$SCRIPT_DIR/../../themes/$theme.json" ]]; then
-        theme_file="$(realpath "$SCRIPT_DIR/../../themes/$theme.json")"
-    fi
-
-    # Hyprland-specific cursor/monitor math: only run if hyprctl is available.
-    # On Niri or other compositors we fall back to centered defaults to avoid
-    # spamming errors while still producing valid colors.
-    if command -v hyprctl >/dev/null 2>&1; then
-        read scale screenx screeny screensizey < <(hyprctl monitors -j | jq '.[] | select(.focused) | .scale, .x, .y, .height' | xargs)
-        cursorposx=$(hyprctl cursorpos -j | jq '.x' 2>/dev/null) || cursorposx=960
-        cursorposx=$(bc <<< "scale=0; ($cursorposx - $screenx) * $scale / 1")
-        cursorposy=$(hyprctl cursorpos -j | jq '.y' 2>/dev/null) || cursorposy=540
-        cursorposy=$(bc <<< "scale=0; ($cursorposy - $screeny) * $scale / 1")
-        cursorposy_inverted=$((screensizey - cursorposy))
-    else
-        scale=1
-        screenx=0
-        screeny=0
-        screensizey=1080
-        cursorposx=960
-        cursorposy=540
-        cursorposy_inverted=$((screensizey - cursorposy))
-    fi
-
-    if [[ "$color_flag" == "1" ]]; then
-        matugen_args=(color hex "$color")
-        generate_colors_material_args=(--color "$color")
-    else
-        if [[ -z "$imgpath" ]]; then
-            echo 'Aborted'
-            exit 0
-        fi
-
-        if [[ -n "$noswitch_flag" ]]; then
-            # only other colours: the wallpaper stays as it is
-            matugen_args=(image "$imgpath" --prefer "$prefer")
-            generate_colors_material_args=(--path "$imgpath")
-        else
-            matugen_args=(image "$imgpath" --prefer "$prefer")
-            generate_colors_material_args=(--path "$imgpath")
-            # Update wallpaper path in config
-            set_wallpaper_path "$imgpath" "$video"
-        fi
-    fi
-
-    # wallust's palette comes first and everything else is made from it: picture or theme, then a picked accent on top.
-    local pick picture="$imgpath" accent=""
-    pick="$(jq -r '.colours.accent // ""' "$SHELL_CONFIG_FILE" 2> /dev/null)"
-    [[ "$pick" =~ ^#?[A-Fa-f0-9]{6}$ ]] || pick=""
-    [[ -z "$pick" && "$color_flag" == "1" ]] && pick="$color"
-    if command -v wallust >/dev/null 2>&1 && [[ -f "$picture" ]]; then
-        accent="$(palette make --image "$picture" ${theme_file:+--theme "$theme_file"} ${pick:+--accent "$pick"})"
-    fi
-    if [[ "$accent" =~ ^#[A-Fa-f0-9]{6}$ ]]; then
-        matugen_args=(color hex "$accent")
-        generate_colors_material_args=(--color "$accent")
-        [[ -n "$theme_file$pick" ]] && type_flag="scheme-tonal-spot"
-    fi
-
-    if [[ "$type_flag" == "auto" ]]; then
-        type_flag=""
-        [[ -n "$detected_fd" ]] && { read -r type_flag <&"$detected_fd"; exec {detected_fd}<&-; }
-        if [[ ! "$type_flag" =~ ^scheme-(content|expressive|fidelity|fruit-salad|monochrome|neutral|rainbow|tonal-spot)$ ]]; then
-            echo "[switchwall] Warning: Could not auto-detect a valid scheme, defaulting to 'scheme-tonal-spot'" >&2
-            type_flag="scheme-tonal-spot"
-        fi
-    fi
-
-    # Determine mode if not set
-    if [[ -z "$mode_flag" ]]; then
-        current_mode=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'")
-        # dark unless light was picked: a fresh install has no preference yet
-        if [[ "$current_mode" == "prefer-light" ]]; then
-            mode_flag="light"
-        else
-            mode_flag="dark"
-        fi
-    fi
-
-    # enforce dark mode for terminal
-    if [[ -n "$mode_flag" ]]; then
-        matugen_args+=(--mode "$mode_flag")
-        if [[ $(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode' "$SHELL_CONFIG_FILE") == "true" ]]; then
-            generate_colors_material_args+=(--mode "dark")
-        else
-            generate_colors_material_args+=(--mode "$mode_flag")
-        fi
-    fi
-    [[ -n "$type_flag" ]] && matugen_args+=(--type "$type_flag") && generate_colors_material_args+=(--scheme "$type_flag")
-    generate_colors_material_args+=(--termscheme "$terminalscheme" --blend_bg_fg)
-    generate_colors_material_args+=(--cache "$STATE_DIR/user/generated/color.txt")
-
-    pre_process "$mode_flag"
-
-    # Check if app and shell theming is enabled in config
-    if [ -f "$SHELL_CONFIG_FILE" ]; then
-        enable_apps_shell=$(jq -r '.appearance.wallpaperTheming.enableAppsAndShell' "$SHELL_CONFIG_FILE")
-        if [ "$enable_apps_shell" == "false" ]; then
-            echo "App and shell theming disabled, skipping matugen and color generation"
-            return
-        fi
-    fi
-
-    # Set harmony and related properties
-    if [ -f "$SHELL_CONFIG_FILE" ]; then
-        harmony=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmony' "$SHELL_CONFIG_FILE")
-        harmonize_threshold=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold' "$SHELL_CONFIG_FILE")
-        term_fg_boost=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost' "$SHELL_CONFIG_FILE")
-        [[ "$harmony" != "null" && -n "$harmony" ]] && generate_colors_material_args+=(--harmony "$harmony")
-        [[ "$harmonize_threshold" != "null" && -n "$harmonize_threshold" ]] && generate_colors_material_args+=(--harmonize_threshold "$harmonize_threshold")
-        [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
-    fi
-
-    # these two write different files, so they run side by side
-    local bg_pids=()
-
-    matugen "${matugen_args[@]}" &
-    bg_pids+=($!)
-
-    local venv_activate=""
-    [[ -n "$UMBRA_SHELL_VIRTUAL_ENV" ]] && venv_activate="$(eval echo "$UMBRA_SHELL_VIRTUAL_ENV")/bin/activate"
-    [[ -n "$venv_activate" && -f "$venv_activate" ]] && source "$venv_activate"
-    if python3 -c "import materialyoucolor" 2>/dev/null; then
-        python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-            > "$STATE_DIR"/user/generated/material_colors.scss &
-        bg_pids+=($!)
-    fi
-
-    wait "${bg_pids[@]}"
-    if [[ -n "$accent" ]]; then
-        palette fill
-        # kept for the next time: the shell shows these at once and the rest follows (services/Palettes.qml)
-        local key="$(basename "${theme_file%.json}")"
-        [[ -n "$key" ]] || key="$(printf '%s' "$imgpath" | md5sum | cut -d' ' -f1)"
-        key+="${pick:+-${pick#\#}}"
-        mkdir -p "$REMEMBERED"
-        cp "$XDG_CACHE_HOME/wallust/colors.json" "$REMEMBERED/$key.json"
-        cp "$STATE_DIR/user/generated/colors.json" "$REMEMBERED/$key.m3.json"
-        echo "$key" > "$REMEMBERED/now"
-    fi
-
-    # Discord reads what matugen just wrote; it reloads by itself
-    enable_vesktop=$(jq -r '.appearance.wallpaperTheming.enableVesktop // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")
-    [[ "$enable_vesktop" != "false" ]] && python3 "$SCRIPT_DIR/system24_palette.py" &
-
-    # window border, fastfetch's eclipse, Thunar and the login screen
-    (
-        if [[ -x "$HOME/.local/lib/umbra/umbra-colours" ]]; then palette border "$HOME/.config/niri/config.kdl" && niri msg action load-config-file > /dev/null 2>&1
-        else "$HOME/.config/niri/scripts/sync-colors.sh"; fi
-        [[ ! -f "$HOME/.config/fastfetch/logo.py" ]] || python3 "$HOME/.config/fastfetch/logo.py" 2>/dev/null
-        [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
-        [[ ! -f "$HOME/.config/scripts/browser.sh" ]] || bash "$HOME/.config/scripts/browser.sh" "$picture"
-        if [[ -f "$HOME/.config/scripts/theme-sync.sh" && -f "$picture" ]]; then
-            source "$HOME/.config/scripts/theme-sync.sh"
-            update_sddm_theme "$picture"
-        fi
-    ) &
-
-    "$SCRIPT_DIR"/applycolor.sh
-    [[ -n "$venv_activate" && -f "$venv_activate" ]] && command -v deactivate >/dev/null 2>&1 && deactivate
-
-    # Pass screen width, height, and wallpaper path to post_process
-    read max_width_desired max_height_desired <<< "$(get_max_monitor_resolution)"
-    post_process "$max_width_desired" "$max_height_desired" "$imgpath"
-}
-
-main() {
-    imgpath=""
-    mode_flag=""
-    type_flag=""
-    color_flag=""
-    color=""
-    noswitch_flag=""
-    theme_flag=""
-
-    get_type_from_config() {
-        jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
-    }
-
-    get_accent_color_from_config() {
-        jq -r '.appearance.palette.accentColor' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""
-    }
-
-    set_accent_color() {
-        local color="$1"
-        jq --arg color "$color" '.appearance.palette.accentColor = $color' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && chmod 600 "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
-    }
-
-    detect_scheme_type_from_image() {
-        local img="$1"
-        local venv_activate=""
-        [[ -n "$UMBRA_SHELL_VIRTUAL_ENV" ]] && venv_activate="$(eval echo "$UMBRA_SHELL_VIRTUAL_ENV")/bin/activate"
-        [[ -n "$venv_activate" && -f "$venv_activate" ]] && source "$venv_activate"
-        "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
-        [[ -n "$venv_activate" && -f "$venv_activate" ]] && command -v deactivate >/dev/null 2>&1 && deactivate
-    }
-
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --mode)
-                mode_flag="$2"
-                shift 2
-                ;;
-            --type)
-                type_flag="$2"
-                shift 2
-                ;;
-            --color)
-                if [[ "$2" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
-                    set_accent_color "$2"
-                    shift 2
-                elif [[ "$2" == "clear" ]]; then
-                    set_accent_color ""
-                    shift 2
-                else
-                    set_accent_color $(hyprpicker --no-fancy)
-                    shift
-                fi
-                ;;
-            --theme)
-                theme_flag="$2"
-                shift 2
-                ;;
-            --image)
-                imgpath="$2"
-                shift 2
-                ;;
-            --noswitch)
-                noswitch_flag="1"
-                imgpath=$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "")
-                shift
-                ;;
-            *)
-                if [[ -z "$imgpath" ]]; then
-                    imgpath="$1"
-                fi
-                shift
-                ;;
-        esac
-    done
-
-    # If type_flag is not set, get it from config
-    if [[ -z "$type_flag" ]]; then
-        type_flag="$(get_type_from_config)"
-    fi
-
-    # If accentColor is set in config, use it
-    config_color="$(get_accent_color_from_config)"
-    if [[ "$config_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
-        color_flag="1"
-        color="$config_color"
-    fi
-
-    # Validate type_flag (allow 'auto' as well)
-    allowed_types=(scheme-content scheme-expressive scheme-fidelity scheme-fruit-salad scheme-monochrome scheme-neutral scheme-rainbow scheme-tonal-spot auto)
-    valid_type=0
-    for t in "${allowed_types[@]}"; do
-        if [[ "$type_flag" == "$t" ]]; then
-            valid_type=1
-            break
-        fi
-    done
-    if [[ $valid_type -eq 0 ]]; then
-        echo "[switchwall.sh] Warning: Invalid type '$type_flag', defaulting to 'auto'" >&2
-        type_flag="auto"
-    fi
-
-    # Only prompt for wallpaper if not using --color and not using --noswitch and no imgpath set
-    if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
-        cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
-        imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')"
-    fi
-
-    # from here on there is only a picture
-    video=""
-    if [[ -z "$noswitch_flag" ]] && is_video "$imgpath"; then
-        video="$imgpath"
-        if ! imgpath="$(still_of "$video")"; then
+video=""
+if [[ -z "$keep" && "${picture,,}" =~ \.(mp4|webm|mkv)$ ]]; then
+    video="$picture"
+    picture="$cache/umbra/video-stills/$(printf '%s' "$video" | md5sum | cut -d' ' -f1).jpg"
+    if [[ ! -s "$picture" || "$video" -nt "$picture" ]]; then
+        mkdir -p "${picture%/*}"
+        if ! ffmpeg -v error -y -i "$video" -frames:v 1 -q:v 2 "${picture%.jpg}.part.jpg" < /dev/null || ! mv -f "${picture%.jpg}.part.jpg" "$picture"; then
             notify-send -a "Wallpaper switcher" "Can't use this video" "${video##*/} could not be read."
             exit 1
         fi
     fi
+fi
 
-    # with a theme or an accent of your own it is always the same kind
-    if [[ "$type_flag" == "auto" ]]; then
-        local own="${theme_flag:-$(jq -r '.bars.theme // "wallpaper"' "$SHELL_CONFIG_FILE" 2> /dev/null)}"
-        [[ "$own" != "wallpaper" || -n "$(jq -r '.colours.accent // ""' "$SHELL_CONFIG_FILE" 2> /dev/null)" ]] && type_flag="scheme-tonal-spot"
+# ---- the picture
+if [[ -z "$keep" ]]; then
+    if new="$(jq --arg picture "$picture" --arg video "$video" '.background += {wallpaperPath: $picture, videoPath: $video, thumbnailPath: ""}' "$settings")" && [[ -n "$new" ]]; then
+        (umask 077; printf '%s\n' "$new" > "$settings.tmp") && mv "$settings.tmp" "$settings"
     fi
-
-    # If type_flag is 'auto', detect scheme type from image (after imgpath is set)
-    if [[ "$type_flag" == "auto" ]]; then
-        if [[ -n "$imgpath" && -f "$imgpath" ]]; then
-            # beside the rest, so neither the picture nor the palette waits for it; switch() reads the answer
-            exec {detected_fd}< <(detect_scheme_type_from_image "$imgpath")
-        else
-            echo "[switchwall] Warning: No image to auto-detect scheme from, defaulting to 'scheme-tonal-spot'" >&2
-            type_flag="scheme-tonal-spot"
-        fi
+    # awww shows it while the shell is not there: after signing in, and after a crash
+    if command -v awww > /dev/null; then
+        # not in ~/.cache/awww: awww clears out that folder
+        mkdir -p "$HOME/.local/state/umbra"
+        echo "$picture" > "$HOME/.local/state/umbra/last-wallpaper"
+        # the step decides how long it takes, not the duration: 25 pictures, a bit under half a second
+        nice -n 19 awww img "$picture" -t fade --transition-step 10 --transition-fps 60 &
     fi
+fi
 
-    switch "$imgpath" "$mode_flag" "$type_flag" "$color_flag" "$color"
-}
+# ---- the palette
+# dark unless light was picked: a fresh install has no preference yet
+[[ "$mode" == dark || "$mode" == light ]] || mode="$([[ "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" == *light* ]] && echo light || echo dark)"
+# a theme picked in Settings > Look (themes/NAME.json) wins over the picture's own colours, a picked accent over both
+[[ -n "$theme" ]] || theme="$(setting '.bars.theme // ""')"
+themefile="$here/../../themes/$theme.json"
+[[ "$theme" =~ ^[a-z-]+$ && -f "$themefile" ]] || themefile=""
+own="$(setting '.colours.accent // ""')"
+[[ "$own" =~ ^#?[A-Fa-f0-9]{6}$ ]] || own=""
+own="${own#\#}"
 
-main "$@"
+# matugen's scheme. A picture with little colour gets a quiet one; that is found out beside the rest, so nothing waits for it.
+scheme="$(setting '.appearance.palette.type // "auto"')"
+if [[ -n "$themefile$own" ]]; then scheme=scheme-tonal-spot
+elif [[ ! "$scheme" =~ ^scheme-[a-z-]+$ ]]; then scheme=""; exec {guess}< <(python3 "$here/apps.py" scheme "$picture"); fi
+
+accent="$(palette make --image "$picture" ${themefile:+--theme "$themefile"} ${own:+--accent "$own"})"
+[[ "$accent" =~ ^#[A-Fa-f0-9]{6}$ ]] || accent=""
+
+gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode"
+gsettings set org.gnome.desktop.interface gtk-theme "$([[ "$mode" == dark ]] && echo adw-gtk3-dark || echo adw-gtk3)"
+wants enableAppsAndShell || exit 0
+
+[[ -n "$scheme" ]] || read -r scheme <&"$guess"
+mkdir -p "$made" "$remembered"
+if [[ -n "$accent" ]]; then
+    matugen color hex "$accent" --mode "$mode" --type "${scheme:-scheme-tonal-spot}"
+    # the names `palette fill` looks for; it puts the colours in
+    for name in background onBackground surface surfaceDim onSurface primary onPrimary term{0..15}; do echo "\$$name: #000000;"; done > "$made/material_colors.scss"
+    palette fill
+    # kept for the next time: the shell shows these at once and the rest follows (services/Palettes.qml)
+    if [[ -n "$themefile" ]]; then key="$theme"; else key="$(printf '%s' "$picture" | md5sum | cut -d' ' -f1)"; fi
+    key+="${own:+-$own}"
+    cp "$cache/wallust/colors.json" "$remembered/$key.json"
+    cp "$made/colors.json" "$remembered/$key.m3.json"
+    echo "$key" > "$remembered/now"
+else
+    # without wallust the terminals stay as they are
+    matugen image "$picture" --prefer "$(setting '.appearance.palette.prefer // "saturation"')" --mode "$mode" --type "${scheme:-scheme-tonal-spot}"
+fi
+
+# ---- the apps
+kinds=()
+wants enableQtApps && kinds+=(kde)
+wants enableVesktop && kinds+=(discord)
+((${#kinds[@]})) && python3 "$here/apps.py" "${kinds[@]}" &
+
+# window border, fastfetch's eclipse, Thunar and the login screen
+(
+    if [[ -x "$quick" ]]; then palette border "$HOME/.config/niri/config.kdl" && niri msg action load-config-file > /dev/null 2>&1
+    else "$HOME/.config/niri/scripts/sync-colors.sh"; fi
+    [[ ! -f "$HOME/.config/fastfetch/logo.py" ]] || python3 "$HOME/.config/fastfetch/logo.py" 2> /dev/null
+    [[ -x "$HOME/.config/wallust/sync-thunar-theme.sh" ]] && "$HOME/.config/wallust/sync-thunar-theme.sh"
+    [[ ! -f "$HOME/.config/scripts/browser.sh" ]] || bash "$HOME/.config/scripts/browser.sh" "$picture"
+    if [[ -f "$HOME/.config/scripts/theme-sync.sh" ]]; then
+        source "$HOME/.config/scripts/theme-sync.sh"
+        update_sddm_theme "$picture"
+    fi
+) &
+"$here/apply-brave-theme.sh" &
+"$here/terminals.sh"

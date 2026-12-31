@@ -23,9 +23,9 @@ Item {
     // The same places the lock screen looks for a picture, first one that loads wins.
     readonly property var candidates: [
         Config.options?.account?.avatar ?? "",
-        Directories.userAvatarPathAccountsService,
-        Directories.userAvatarPathRicersAndWeirdSystems,
-        Directories.userAvatarPathRicersAndWeirdSystems2
+        Directories.loginPicture,
+        Directories.face,
+        Directories.faceIcon
     ].filter(p => p && p.length > 0)
     property int tryIndex: 0
     onCandidatesChanged: tryIndex = 0

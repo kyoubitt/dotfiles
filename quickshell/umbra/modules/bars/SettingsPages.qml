@@ -46,8 +46,7 @@ QtObject {
                 { t: "themes", icon: "format_paint", hint: "From wallpaper takes the colours of the picture", label: "Theme", keep: true },
                 { t: "swatches", icon: "colorize", label: "Accent" } ] },
             { title: "Light and dark", rows: [
-                { t: "choice", art: "scheme", icon: "contrast", hint: "Auto uses the glass above", label: "Scheme", path: "iris.appearance.scheme", opts: ["auto", "dark", "ink", "light"], def: "auto" },
-                { t: "toggle", icon: "format_color_fill", label: "Dock and widgets follow the wallpaper", path: "iris.wallust", def: true } ] } ] },
+                { t: "choice", art: "scheme", icon: "contrast", hint: "Auto uses the glass above", label: "Scheme", path: "iris.appearance.scheme", opts: ["auto", "dark", "ink", "light"], def: "auto" } ] } ] },
         { head: "Look", name: "Wallpaper", icon: "wallpaper", blurb: "", groups: [
             { title: "", rows: [
                 { t: "wallpaper", icon: "wallpaper", label: "Wallpaper", acts: [ { text: "Choose…", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"] }, { text: "Random", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"] } ] } ] },

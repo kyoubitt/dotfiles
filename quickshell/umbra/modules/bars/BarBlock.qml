@@ -1,5 +1,5 @@
 import QtQuick
-import "ilya/bar"
+import "core/bar"
 
 // One bar block: his BarModule (pill plus face) for a block id, given the bar window facts the faces read.
 Item {

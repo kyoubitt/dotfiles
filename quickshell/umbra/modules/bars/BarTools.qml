@@ -6,10 +6,10 @@ import Quickshell.Io
 import qs
 import qs.modules.common
 import qs.services
-import qs.modules.bars.ilya as Ilya
+import qs.modules.sounds
 
 // Screen recording, caffeine and night light, shared by the tools capsule and the quick panel.
-// Night light goes through the shell's own Hyprsunset service: it already owns the single
+// Night light goes through the shell's own NightLight service: it already owns the single
 // wlsunset instance, and a second one cannot take the gamma control.
 Singleton {
     id: root
@@ -28,7 +28,7 @@ Singleton {
     property var recordWant: ({})               // what is being recorded: mode, target, box (on its screen), output, computer, mic
     readonly property var shots: Config.options?.bars?.shots ?? ({})
     readonly property bool caffeine: inhibit.running
-    readonly property bool nightLight: Hyprsunset.active
+    readonly property bool nightLight: NightLight.active
     // recordings go where OBS saves its own (read from the OBS profile), so they all land in one folder,
     // unless Settings > Screen capture names another
     property string obsDir: ""
@@ -43,15 +43,15 @@ Singleton {
     }
 
     // Wi-Fi and Bluetooth, switched or connected while a panel is open: what happens by itself stays silent
-    function heard(what: string): void { if (BarState.sidebar !== "" || GlobalStates.barPopup) Ilya.Sounds.tap(what) }
+    function heard(what: string): void { if (BarState.sidebar !== "" || GlobalStates.barPopup) Sounds.tap(what) }
     readonly property bool wifiOn: NetLink.iwd ? NetLink.wifiEnabled : Network.wifiEnabled
     readonly property string wifiName: NetLink.iwd ? (NetLink.connected ? NetLink.ssid : "") : Network.networkName
     readonly property bool blueOn: BluetoothStatus.enabled
-    readonly property int blueCount: BluetoothStatus.activeDeviceCount
+    readonly property int blueCount: BluetoothStatus.count
     property int blueWas: 0
-    onWifiOnChanged: root.heard(wifiOn ? "powerOn" : "powerOff")
+    onWifiOnChanged: root.heard(wifiOn ? "on" : "off")
     onWifiNameChanged: if (wifiOn) root.heard(wifiName !== "" ? "connect" : "disconnect")
-    onBlueOnChanged: root.heard(blueOn ? "powerOn" : "powerOff")
+    onBlueOnChanged: root.heard(blueOn ? "on" : "off")
     onBlueCountChanged: { if (blueOn) root.heard(blueCount > blueWas ? "connect" : "disconnect"); blueWas = blueCount }
 
     // mode: screen, area ("x,y WxH") or window (its id); box is the area on its own screen. scripts/record.py does the work
@@ -74,10 +74,10 @@ Singleton {
         if (root.recordPhase !== "counting") return
         root.recordPhase = "starting"
         // it has ended before the recorder listens (`quiet`)
-        Ilya.Sounds.shot("record-start")
+        Sounds.shot("record-start")
         const file = root.recordDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".mp4"
         root.recordSeconds = 0
-        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, JSON.stringify(Object.assign({ quiet: Ilya.Sounds.capture ? 0.5 : 0 }, root.recordWant))])
+        Quickshell.execDetached(["/usr/bin/python3", Quickshell.shellPath("scripts/record.py"), file, JSON.stringify(Object.assign({ quiet: Sounds.capture ? 0.5 : 0 }, root.recordWant))])
         recordLook.quick = 24
     }
     function recordCancel(): void { if (root.recordPhase === "counting") root.recordPhase = "idle" }
@@ -94,7 +94,7 @@ Singleton {
         if (root.recordMuted[key]) root.recordMuted = Object.assign({}, root.recordMuted, { [key]: false })
     }
     readonly property string levels: root.recordLevel("computer") + " " + root.recordLevel("mic")
-    onRecordingChanged: { Ilya.Sounds.recording = recording; if (!recording) { root.recordMuted = ({}); sayLevels.restart() } }
+    onRecordingChanged: { Sounds.recording = recording; if (!recording) { root.recordMuted = ({}); sayLevels.restart() } }
     onLevelsChanged: sayLevels.restart()
     Timer {
         id: sayLevels; interval: 60
@@ -143,7 +143,7 @@ Singleton {
             const s = JSON.parse(line)
             if (s.held !== undefined) root.replayHeld = s.held
             if (s.saving) root.replaySaving = true
-            if (s.saved) { root.replaySaving = false; root.recorded(s.saved, s.ok, s.why); Ilya.Sounds.shot("record-stop") }
+            if (s.saved) { root.replaySaving = false; root.recorded(s.saved, s.ok, s.why); Sounds.shot("record-stop") }
         } catch (e) {} } }
         stderr: SplitParser { onRead: line => { if (line.trim() !== "") keeper.last = line.trim() } }
         onExited: code => {
@@ -181,12 +181,12 @@ Singleton {
     FileView {
         id: lastView
         path: root.runDir + "/umbra-record-last.json"; printErrors: false
-        onLoaded: { try { const s = JSON.parse(text()); if (s.at > root.lastSeen) { root.lastSeen = s.at; root.recorded(s.file, s.ok, s.why); Ilya.Sounds.shot("record-stop") } } catch (e) {} }
+        onLoaded: { try { const s = JSON.parse(text()); if (s.at > root.lastSeen) { root.lastSeen = s.at; root.recorded(s.file, s.ok, s.why); Sounds.shot("record-stop") } } catch (e) {} }
     }
     // a few quick looks after starting or stopping, then twice a second while it runs
     Timer { id: recordLook; property int quick: 2; interval: quick > 0 ? 200 : 500; repeat: true; running: quick > 0 || root.recording; onTriggered: { if (quick > 0) quick--; recordFileView.reload() } }
     function toggleCaffeine(): void { inhibit.running = !inhibit.running }
-    function toggleNightLight(): void { Hyprsunset.toggle() }
+    function toggleNightLight(): void { NightLight.toggle() }
     function clock(sec: int): string { return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) }
 
     Process { id: inhibit; command: ["systemd-inhibit", "--what=idle:sleep", "--who=umbra", "--why=caffeine", "sleep", "infinity"] }

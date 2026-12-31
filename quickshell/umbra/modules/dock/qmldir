@@ -1,0 +1,5 @@
+module qs.modules.dock
+singleton DockApps 1.0 DockApps.qml
+Dock 1.0 Dock.qml
+DockMenu 1.0 DockMenu.qml
+DockWave 1.0 DockWave.qml

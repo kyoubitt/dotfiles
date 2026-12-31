@@ -36,7 +36,6 @@ Singleton {
         function units(unit: string): string {
             const f = unit.toLowerCase().startsWith("f")
             if (Config.options?.bar?.weather) Config.options.bar.weather.useUSCS = f
-            Weather.fetchWeather()
             return f ? "fahrenheit" : "celsius"
         }
         function list(): string {

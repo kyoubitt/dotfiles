@@ -50,8 +50,8 @@ out="$(awk '/^#/ || !NF {next} /^\[/ {part = $0; seen[part]++; next}
 step "Wallpaper picker"
 python3 tests/wallpapers.py > /dev/null || { python3 tests/wallpapers.py; fail tests/wallpapers.py; }
 
-step "README"
-while read -r f; do [[ -e "$f" ]] || fail "README.md points to $f, which is missing"; done < <(grep -oE '\]\([^)#:]+\)|src="[^":]+"' README.md | sed -E 's/^\]\(|\)$|^src="|"$//g')
+step "README and credits"
+while read -r f; do [[ -e "$f" ]] || fail "README.md or CREDITS.md points to $f, which is missing"; done < <(grep -hoE '\]\([^)#:]+\)|src="[^":]+"' README.md CREDITS.md | sed -E 's/^\]\(|\)$|^src="|"$//g')
 
 [[ $bad -eq 0 ]] && echo "All good" || echo "Something is wrong, see ✗ above"
 exit $bad

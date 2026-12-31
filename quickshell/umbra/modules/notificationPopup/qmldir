@@ -1,2 +1,5 @@
 module qs.modules.notificationPopup
 NotificationPopup 1.0 NotificationPopup.qml
+Banner 1.0 Banner.qml
+BannerFace 1.0 BannerFace.qml
+BannerNote 1.0 BannerNote.qml

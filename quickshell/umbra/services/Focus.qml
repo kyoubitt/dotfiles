@@ -75,7 +75,7 @@ Singleton {
         save({ on: false, mine: {} })
         left = usual * 60; total = left
 
-        if (done && (Config.options?.sounds?.timer ?? false)) Audio.playEvent("timerDone")
+        if (done && (Config.options?.sounds?.timer ?? false)) Audio.playSystemSound("alarm-clock-elapsed")
         if (!done && count === 0) return                       // stopped by hand and nobody wrote: nothing to say
         card.running = false
         card.command = ["notify-send", "-a", "Focus"].concat(count > 0 ? ["-A", "show=Show them"] : [], ["--", done ? spent + (spent === 1 ? " minute" : " minutes") + " done" : "Focus stopped",

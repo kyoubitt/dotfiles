@@ -211,7 +211,7 @@ Scope {
                     Row {
                         x: Math.round((box.width - width) / 2); y: Math.round(box.height / 2 + (stack.item?.drop ?? 0) + 230 * box.k + 30 * box.k); spacing: 14
                         opacity: root.revealed ? 1 : 0; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
-                        SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(box.w); iconSize: 38 }
+                        AppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(box.w); iconSize: 38 }
                         BarText {
                             anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 760 * box.k); elide: Text.ElideRight; textFormat: Text.PlainText
                             text: root.nameOf(box.w); font.pixelSize: BarStyle.px(23); font.weight: Font.Bold; color: "#ffffff"
@@ -276,12 +276,12 @@ Scope {
                                 Rectangle { anchors { fill: parent; margins: 4 } radius: BarStyle.radiusMedium; color: BarStyle.card; visible: hover.hovered && !one.picked }
                                 Item {
                                     x: box.pad; y: box.pad; width: parent.width - 2 * box.pad; height: parent.height - 2 * box.pad - box.foot + 8
-                                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.cardHighSolid; visible: !shot.ready; SmartAppIcon { anchors.centerIn: parent; icon: root.iconFor(one.modelData); iconSize: Math.min(96, parent.height * 0.4) } }
+                                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusMedium; color: BarStyle.cardHighSolid; visible: !shot.ready; AppIcon { anchors.centerIn: parent; icon: root.iconFor(one.modelData); iconSize: Math.min(96, parent.height * 0.4) } }
                                     WindowShot { id: shot; anchors.fill: parent; win: one.modelData.id; live: one.picked && root.revealed; radius: BarStyle.radiusMedium }
                                 }
                                 Row {
                                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 11 } spacing: 9
-                                    SmartAppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(one.modelData); iconSize: 26 }
+                                    AppIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(one.modelData); iconSize: 26 }
                                     BarText {
                                         anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, one.width - 2 * box.pad - 36); elide: Text.ElideRight; textFormat: Text.PlainText
                                         text: root.nameOf(one.modelData); font.pixelSize: BarStyle.px(15); font.weight: one.picked ? Font.Bold : Font.Medium; color: one.ink
@@ -323,7 +323,7 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 width: ListView.view.width; height: panel.line
-                                SmartAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData); iconSize: 28 }
+                                AppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; icon: root.iconFor(line.modelData); iconSize: 28 }
                                 BarText { x: 54; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
                                     text: root.nameOf(line.modelData); color: root.index === line.index ? BarStyle.inkOnAccent : BarStyle.text }
                                 MouseArea {

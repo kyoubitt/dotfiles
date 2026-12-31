@@ -54,7 +54,7 @@ Singleton {
     // the terminal follows its switch and the size of the screen as well
     readonly property string terminal: `${Config.options?.appearance?.wallpaperTheming?.tuneTerminal ?? true} ${Quickshell.screens.map(s => s.height).join(" ")}`
     onTerminalChanged: if (awake) tune.restart()
-    Timer { id: tune; interval: 600; onTriggered: Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/colors/applycolor.sh"), "--terminal"]) }
+    Timer { id: tune; interval: 600; onTriggered: Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/colors/terminals.sh")]) }
 
     Process {
         running: true

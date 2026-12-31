@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Effects
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.bars
 import qs.services
 
@@ -16,9 +15,9 @@ Item {
 
     readonly property var candidates: [
         Config.options?.account?.avatar ?? "",
-        Directories.userAvatarPathAccountsService,
-        Directories.userAvatarPathRicersAndWeirdSystems,
-        Directories.userAvatarPathRicersAndWeirdSystems2,
+        Directories.loginPicture,
+        Directories.face,
+        Directories.faceIcon,
     ].filter(p => p && p.length > 0)
 
     property int tryIndex: 0
@@ -27,7 +26,7 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
-    Rectangle { anchors.fill: parent; visible: picture.status !== Image.Ready; radius: root.corner; color: ColorUtils.applyAlpha(ScreenColors.accent, 0.2) }
+    Rectangle { anchors.fill: parent; visible: picture.status !== Image.Ready; radius: root.corner; color: Qt.alpha(ScreenColors.accent, 0.2) }
 
     Image {
         id: picture

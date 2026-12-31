@@ -3,8 +3,9 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import qs.services
-import "ilya" as Ilya
-import "ilya/reusables/media"
+import "core" as Core
+import "core/reusables/media"
+import qs.modules.sounds
 
 // Music: the song and its controls, then the equaliser or the words.
 Item {
@@ -24,13 +25,13 @@ Item {
     property bool reading: false
     readonly property bool wantsWords: visible && page === "lyrics" && has
     onWantsWordsChanged: words()
-    onPChanged: if (reading) Ilya.Lyrics.customPlayer = p
-    Component.onDestruction: if (reading) { Ilya.Lyrics.customPlayer = null; Ilya.Lyrics.unsubscribe() }
+    onPChanged: if (reading) Core.Lyrics.customPlayer = p
+    Component.onDestruction: if (reading) { Core.Lyrics.customPlayer = null; Core.Lyrics.unsubscribe() }
     function words(): void {
         if (wantsWords === reading) return
         reading = wantsWords
-        Ilya.Lyrics.customPlayer = reading ? p : null
-        if (reading) Ilya.Lyrics.subscribe(); else Ilya.Lyrics.unsubscribe()
+        Core.Lyrics.customPlayer = reading ? p : null
+        if (reading) Core.Lyrics.subscribe(); else Core.Lyrics.unsubscribe()
     }
 
     component Key: Item {
@@ -46,7 +47,7 @@ Item {
         }
         BarIcon { anchors.centerIn: parent; name: key.icon; size: key.main ? 26 : 24; fill: 1; color: key.main ? BarStyle.inkOnAccent : BarStyle.text }
         HoverHandler { id: kh; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: km; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); key.tapped() } }
+        MouseArea { id: km; anchors.fill: parent; onClicked: { Sounds.tap("press"); key.tapped() } }
     }
     component Chip: Rectangle {
         id: chip
@@ -59,7 +60,7 @@ Item {
         Behavior on color { ColorAnimation { duration: BarStyle.motionFast } }
         BarText { id: ct; anchors.centerIn: parent; text: chip.text; color: chip.on ? BarStyle.inkOnAccent : BarStyle.text; font.weight: chip.on ? Font.DemiBold : Font.Normal }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor }
-        MouseArea { anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); chip.tapped() } }
+        MouseArea { anchors.fill: parent; onClicked: { Sounds.tap("press"); chip.tapped() } }
     }
 
     PanelBody {
@@ -135,7 +136,7 @@ Item {
                 BarText { x: fl.x + fl.width + 10; anchors.verticalCenter: parent.verticalCenter; text: fold.said; color: BarStyle.subtext; visible: !fold.open }
                 BarIcon { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } name: "expand_more"; size: 20; color: BarStyle.subtext; rotation: fold.open ? 180 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionNormal; easing.type: Easing.OutCubic } } }
                 HoverHandler { id: fh; cursorShape: Qt.PointingHandCursor }
-                MouseArea { id: fm; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); fold.open = !fold.open } }
+                MouseArea { id: fm; anchors.fill: parent; onClicked: { Sounds.tap("press"); fold.open = !fold.open } }
             }
             // left and right
             Rectangle {
@@ -180,8 +181,8 @@ Item {
         }
         Item {
             visible: root.page === "lyrics"; width: parent.width; height: 300
-            LyricsView { anchors.fill: parent; baseActiveFont: BarStyle.px(17); activeLineColor: BarStyle.accent; inactiveLineColor: BarStyle.text; fontFamily: Ilya.ThemeBackend.fontFamily }
-            BarText { visible: !Ilya.Lyrics.hasLyrics; anchors.centerIn: parent; color: BarStyle.subtext; text: !root.has ? "Nothing playing" : Ilya.Lyrics.loading ? "Looking for the words…" : "No words found for this song" }
+            LyricsView { anchors.fill: parent; baseActiveFont: BarStyle.px(17); activeLineColor: BarStyle.accent; inactiveLineColor: BarStyle.text; fontFamily: Core.ThemeBackend.fontFamily }
+            BarText { visible: !Core.Lyrics.hasLyrics; anchors.centerIn: parent; color: BarStyle.subtext; text: !root.has ? "Nothing playing" : Core.Lyrics.loading ? "Looking for the words…" : "No words found for this song" }
         }
     }
 }

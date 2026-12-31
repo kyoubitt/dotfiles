@@ -19,5 +19,5 @@ QtObject {
     readonly property real elementOpacity: BarStyle.glassTint
     readonly property bool liquidGlass: false
     readonly property bool glassActive: false
-    readonly property string fontFamily: Appearance.font.family.expressive
+    readonly property string fontFamily: Appearance.face
 }

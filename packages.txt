@@ -19,7 +19,6 @@ qt6-wayland                         Qt apps on Wayland
 python                              the shell's helper scripts
 python-pillow                       reads wallpapers
 python-numpy                        reads wallpapers
-python-materialyoucolor             makes the shell's palette
 ttf-material-symbols-variable-git   the shell's icons
 
 [optional]

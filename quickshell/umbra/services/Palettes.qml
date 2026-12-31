@@ -10,10 +10,10 @@ import qs.modules.common
 // way and what is still being written for the one before is not shown.
 Singleton {
     id: root
-    readonly property string folder: Directories.genericCache.toString().replace("file://", "") + "/umbra/palettes"
+    readonly property string folder: Directories.genericCache + "/umbra/palettes"
     property string waiting: ""
     signal shown(palette: var)              // wallust's sixteen, for WallustTheme and WallustColors
-    signal shades(palette: var)             // matugen's shades, for MaterialThemeLoader
+    signal shades(palette: var)             // matugen's shades, for WallpaperShades
     signal done()                           // the files are new: read them
 
     function keyOf(theme: string, picture: string, accent: string): string {

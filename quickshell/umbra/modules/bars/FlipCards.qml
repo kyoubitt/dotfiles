@@ -29,7 +29,7 @@ Item {
     // the plugin gets each app's icon as a picture, once
     Repeater {
         model: [...new Set(root.list.map(c => c.icon))].filter(n => !cards.hasIcon(n))
-        delegate: SmartAppIcon {
+        delegate: AppIcon {
             id: sign
             required property string modelData
             x: -400; icon: modelData; iconSize: 128

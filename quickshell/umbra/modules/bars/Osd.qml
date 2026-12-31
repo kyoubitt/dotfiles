@@ -8,7 +8,7 @@ import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
-import "ilya" as Ilya
+import "core" as Core
 
 // One pill for volume, brightness, the microphone and Caps Lock: it appears on the screen you are working on and changes
 // shape from one to the other. The level is a thin line, like Orbit's; drag it, scroll on it, press the speaker to
@@ -26,7 +26,7 @@ Scope {
     property real value: 0           // 0..1; for a switch 1 is on
     property string text: ""
     property string detail: ""       // under the level: which speaker
-    readonly property string output: Ilya.Audio.friendlyName(Audio.sink) || "Volume"      // Headphones, not what its chip is called
+    readonly property string output: Core.Audio.friendlyName(Audio.sink) || "Volume"      // Headphones, not what its chip is called
     property bool muted: false
     property bool shown: false
     property real lift: 0            // the dock is in use: the pill stands on top of it

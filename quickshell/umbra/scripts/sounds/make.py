@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Makes Umbra's own sounds: lock screen, screenshots and recordings. Everything else sounds like serpantinum (modules/bars/ilya/assets/sounds). Only sums, nothing sampled.
+"""Makes Umbra's own sounds: lock screen, screenshots and recordings. Everything else sounds like serpantinum by ilyamiro (assets/sounds/shell). Only sums, nothing sampled.
 make.py [FOLDER]    writes them to FOLDER, or to where the shell looks for them
 One family: soft round tones from one chord (D, A, D, F#, A), a breath of air at the start, all quieter than speech.
 """

@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
-import "ilya" as Ilya
+import "core" as Core
 
 // The capture panel (Alt+Z): start a recording, keep the last moments, how loud each sound is, the computer and the latest clips.
 // The same sheet of glass as the quick panel, out of the same edge. BarTools does the work.
