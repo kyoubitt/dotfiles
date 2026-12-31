@@ -26,7 +26,7 @@ SettingsRow {
     readonly property var saved: Config.getNestedValue(spec.path, spec.def)
     // an old name for a choice counts as the usual one
     readonly property var value: spec.t === "choice" && !(spec.opts ?? []).some(o => (typeof o === "object" ? o.v : o) === saved) ? spec.def : saved
-    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "glasspreview", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime"].includes(spec.t)
+    readonly property bool block: ["list", "profiles", "binds", "cards", "swatches", "overview", "user", "wallpaper", "fingerprint", "themes", "flags", "lookpreview", "looktiles", "glasspreview", "locktiles", "readertiles", "changed", "browser", "dayslots", "phone", "boot", "screentime", "transitions"].includes(spec.t)
     rowId: "p" + pageIndex + "g" + groupIndex + "r" + index
     registry: view.rows
     carded: !["overview", "changed", "glasspreview"].includes(spec.t)
@@ -56,7 +56,7 @@ SettingsRow {
     }
 
     Loader {
-        sourceComponent: ({ browser: browserC, looktiles: looksC, glasspreview: glassC, locktiles: lockC, readertiles: lockC, changed: changedC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
+        sourceComponent: ({ browser: browserC, looktiles: looksC, glasspreview: glassC, locktiles: lockC, readertiles: lockC, changed: changedC, transitions: movesC, themes: themesC, flags: flagsC, reset: resetC, text: textC, toggle: toggleC, slider: sliderC, choice: row.spec.art ? artC : (row.stacked ? wrapC : chipsC), step: (row.spec.max - row.spec.min) / row.spec.by > 8 ? rangeC : stepC, actions: actionsC, info: infoC,
             preview: previewC, user: userC, profiles: profilesC, binds: bindsC, cards: cardsC, swatches: swatchC, list: listC,
             overview: overviewC, wallpaper: wallpaperC, fingerprint: fingerC, dayslots: dayC, phone: phoneC, boot: bootC, screentime: timeC, forget: forgetC })[row.spec.t]
     }
@@ -153,6 +153,18 @@ SettingsRow {
                 Repeater { model: row.spec.opts ?? []; delegate: chipC } }
         }
     }
+    Component { id: movesC; Flow { width: row.inner; spacing: 6
+        Repeater {
+            model: [{ v: "random", l: "Random each time" }].concat(WallpaperState.fancy, WallpaperState.simple)
+            delegate: BarButton {
+                id: mv
+                required property var modelData
+                readonly property bool on: WallpaperState.fixedKind === modelData.v
+                tone: "outlined"; toggled: on; width: mvText.implicitWidth + 24; height: 32; radius: 16
+                onTapped: { Config.setNestedValue(row.spec.path, mv.modelData.v); WallpaperState.preview(WallpaperState.pickKind()) }
+                BarText { id: mvText; anchors.centerIn: parent; text: mv.modelData.l; color: mv.ink; font.weight: mv.on ? Font.DemiBold : Font.Medium }
+            }
+        } } }
     Component { id: wrapC; Flow { width: row.inner; spacing: 6; Repeater { model: row.spec.opts ?? []; delegate: chipC } } }
     Component {
         id: artC
@@ -228,7 +240,22 @@ SettingsRow {
             spacing: 14
             ClippingRectangle {
                 width: row.inner; height: Math.round(width * 0.44); radius: BarStyle.radiusMedium; color: BarStyle.surface
-                Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1000 }
+                // a transition picked below is shown here, with another of the pictures and back
+                WallpaperStage {
+                    id: demo
+                    anchors.fill: parent
+                    readonly property string usual: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.still
+                    property string other: ""
+                    source: other || usual
+                    function show(kind: string): void {
+                        const pool = WallpaperState.items.map(i => WallpaperState.thumbUrl(i.path)).filter(u => u !== "" && u !== usual)
+                        next = { kind: kind, x: 0.5, y: 0.5, seed: Math.random() * 9 }
+                        other = other === "" && pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : ""
+                        back.stop(); if (other !== "") back.restart()
+                    }
+                    Timer { id: back; interval: 3200 * Math.max(1, WallpaperState.slow); onTriggered: { demo.next = { kind: "fade" }; demo.other = "" } }
+                    Connections { target: WallpaperState; function onPreview(kind) { demo.show(kind) } }
+                }
             }
             Row {
                 spacing: 8
@@ -513,7 +540,7 @@ SettingsRow {
                 width: parent.width; height: 168
                 ClippingRectangle {
                     anchors.fill: parent; radius: BarStyle.radiusLarge; color: BarStyle.surface
-                    Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1200 }
+                    Image { anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.still; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1200 }
                     Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.7) } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.1) } } }
                 }
                 LockAvatar { x: 26; anchors.verticalCenter: parent.verticalCenter; size: 92 }

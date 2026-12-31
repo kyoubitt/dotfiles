@@ -1,7 +1,7 @@
-# Live pictures of the open windows, keys and the most used apps, for Quickshell. `qmake6 && make` puts the module into ./Umbra/Windows.
+# Live pictures of the open windows, keys, the most used apps and pictures from the web, for Quickshell. `qmake6 && make` puts the module into ./Umbra/Windows.
 TEMPLATE = lib
 CONFIG += plugin c++20 release link_pkgconfig qmltypes
-QT = core gui qml quick dbus
+QT = core gui qml quick dbus network
 PKGCONFIG += libpipewire-0.3 egl glesv2 libdrm sqlite3
 QML_IMPORT_NAME = Umbra.Windows
 QML_IMPORT_MAJOR_VERSION = 1
@@ -10,7 +10,7 @@ DESTDIR = Umbra/Windows
 OBJECTS_DIR = build
 MOC_DIR = build
 RCC_DIR = build
-SOURCES += plugin.cpp caster.cpp grabber.cpp windowview.cpp flipview.cpp keypipe.cpp appuse.cpp
-HEADERS += caster.h grabber.h picture.h windowview.h flipview.h keypipe.h appuse.h
+SOURCES += plugin.cpp caster.cpp grabber.cpp windowview.cpp flipview.cpp keypipe.cpp appuse.cpp webpictures.cpp
+HEADERS += caster.h grabber.h picture.h windowview.h flipview.h keypipe.h appuse.h webpictures.h
 RESOURCES += shaders.qrc
 QMAKE_POST_LINK = cp $$PWD/qmldir Umbra/Windows/qmldir

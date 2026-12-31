@@ -53,3 +53,6 @@ ghostty/colors
 __pycache__/
 *.pyc
 .qmlls.ini
+
+# what the wallpaper picker downloads
+wallpapers/Online/

@@ -9,7 +9,7 @@ Flow {
     spacing: 12
     readonly property int across: width > 500 ? 4 : 3
     Repeater {
-        model: [{ id: "wallpaper", name: "From wallpaper", picture: WallpaperState.current, back: String(WallustTheme.rawBackground), ink: String(WallustTheme.textPrimary), accent: String(WallustTheme.wallAccent) }].concat(Themes.list)
+        model: [{ id: "wallpaper", name: "From wallpaper", picture: WallpaperState.still, back: String(WallustTheme.rawBackground), ink: String(WallustTheme.textPrimary), accent: String(WallustTheme.wallAccent) }].concat(Themes.list)
         delegate: Item {
             id: tile
             required property var modelData

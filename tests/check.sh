@@ -47,6 +47,9 @@ out="$(awk '/^#/ || !NF {next} /^\[/ {part = $0; seen[part]++; next}
   END {n = split("[required] [optional] [fingerprint]", need, " "); for (i = 1; i <= n; i++) if (!seen[need[i]]) print "packages.txt has no " need[i]}' packages.txt)"
 [[ -z "$out" ]] || fail "$out"
 
+step "Wallpaper picker"
+python3 tests/wallpapers.py > /dev/null || { python3 tests/wallpapers.py; fail tests/wallpapers.py; }
+
 step "README"
 while read -r f; do [[ -e "$f" ]] || fail "README.md points to $f, which is missing"; done < <(grep -oE '\]\([^)#:]+\)|src="[^":]+"' README.md | sed -E 's/^\]\(|\)$|^src="|"$//g')
 

@@ -25,7 +25,7 @@ Singleton {
         if (n.length === 0) return
         const settings = {}
         for (const k of root.keys) { const v = Config.getNestedValue(k, undefined); if (v !== undefined) settings[k] = v }
-        const p = { name: n, wallpaper: Config.options?.background?.wallpaperPath ?? "", settings: settings, colours: [BarStyle.accent, BarStyle.surface, BarStyle.text].map(c => String(c)) }
+        const p = { name: n, wallpaper: WallpaperState.current, settings: settings, colours: [BarStyle.accent, BarStyle.surface, BarStyle.text].map(c => String(c)) }
         const at = root.list.findIndex(x => x.name === n)
         root.list = at < 0 ? root.list.concat([p]) : root.list.map((x, i) => i === at ? p : x)
         root.active = n
@@ -49,7 +49,7 @@ Singleton {
     }
     // a name to begin with: the wallpaper's own, or a number behind it when that one is taken
     function suggest(): string {
-        const file = String(Config.options?.background?.wallpaperPath ?? "").split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim()
+        const file = String(WallpaperState.current).split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim()
         const base = file === "" ? "My look" : file.charAt(0).toUpperCase() + file.slice(1)
         let n = base
         for (let i = 2; root.list.some(x => x.name === n); i++) n = base + " " + i

@@ -60,7 +60,7 @@ Column {
                     component Pick: PanelButton { size: 30; iconSize: 17; radius: 15 }
                     Pick { icon: "image"; tip: "Pick a picture"; onTapped: root.choose(tile.modelData.v, false) }
                     Pick { icon: "folder"; tip: "Pick a folder: another picture each time"; onTapped: root.choose(tile.modelData.v, true) }
-                    Pick { icon: "wallpaper"; tip: "Use the wallpaper of right now"; onTapped: root.put(tile.modelData.v, WallpaperState.current) }
+                    Pick { icon: "wallpaper"; tip: "Use the wallpaper of right now"; onTapped: root.put(tile.modelData.v, WallpaperState.still) }
                     Pick { visible: tile.path !== ""; tone: "plain"; icon: "close"; tip: "Leave the wallpaper alone then"; onTapped: root.put(tile.modelData.v, "") }
                 }
             }

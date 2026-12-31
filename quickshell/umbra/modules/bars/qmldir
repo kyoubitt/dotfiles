@@ -49,6 +49,9 @@ AnnotationStyle 1.0 AnnotationStyle.qml
 singleton WallpaperState 1.0 WallpaperState.qml
 WallpaperStage 1.0 WallpaperStage.qml
 WallpaperPicker 1.0 WallpaperPicker.qml
+WallpaperSlices 1.0 WallpaperSlices.qml
+WallpaperBar 1.0 WallpaperBar.qml
+singleton WallpaperOnline 1.0 WallpaperOnline.qml
 SettingsWindow 1.0 SettingsWindow.qml
 singleton Profiles 1.0 Profiles.qml
 singleton NiriBinds 1.0 NiriBinds.qml

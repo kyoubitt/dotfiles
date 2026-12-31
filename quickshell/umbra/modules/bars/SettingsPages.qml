@@ -50,7 +50,19 @@ QtObject {
                 { t: "toggle", icon: "format_color_fill", label: "Dock and widgets follow the wallpaper", path: "iris.wallust", def: true } ] } ] },
         { head: "Look", name: "Wallpaper", icon: "wallpaper", blurb: "", groups: [
             { title: "", rows: [
-                { t: "wallpaper", icon: "wallpaper", label: "Wallpaper", acts: [ { text: "Choose…", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"] }, { text: "Random", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"] } ] } ] } ] },
+                { t: "wallpaper", icon: "wallpaper", label: "Wallpaper", acts: [ { text: "Choose…", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "open"] }, { text: "Random", cmd: ["qs", "ipc", "--pid", String(Quickshell.processId), "call", "wallpaper", "random"] } ] } ] },
+            { title: "When it changes", rows: [
+                { t: "transitions", icon: "animation", label: "Transition", hint: "Click one to see it above and keep it. Random never shows the same one twice in a row", path: "bars.wallpaper.transition", def: "random" },
+                { t: "choice", icon: "speed", label: "Speed", path: "bars.wallpaper.speed", def: "normal", opts: [{ v: "slow", l: "Slow" }, { v: "normal", l: "Normal" }, { v: "fast", l: "Fast" }] } ] },
+            { title: "Picker", rows: [
+                { t: "choice", icon: "blur_on", label: "Background", hint: "Clear shows the wallpaper sharp, Frosted softens it", path: "bars.wallpaper.glass", def: "clear", opts: [{ v: "clear", l: "Clear" }, { v: "frosted", l: "Frosted" }, { v: "dark", l: "Dark" }] },
+                { t: "step", icon: "opacity", label: "Darkness", path: "bars.wallpaper.dark", min: 0, max: 90, by: 5, def: 25, unit: "%" },
+                { t: "choice", icon: "photo_size_select_large", label: "Size of the pictures", path: "bars.wallpaper.size", def: "medium", opts: [{ v: "small", l: "Small" }, { v: "medium", l: "Medium" }, { v: "large", l: "Large" }] },
+                { t: "choice", icon: "palette", label: "Colours match", hint: "Any colour in the picture, or only its main one", path: "bars.wallpaper.match", def: "any", opts: [{ v: "any", l: "Any" }, { v: "main", l: "Main" }] },
+                { t: "toggle", icon: "123", label: "Numbers on the colours", hint: "How many pictures have it", path: "bars.wallpaper.numbers", def: true } ] },
+            { title: "Video wallpapers", rows: [
+                { t: "toggle", icon: "movie", label: "Play videos", hint: "Put mp4, webm or mkv files in Pictures/Wallpapers. Off shows a still picture", path: "bars.wallpaper.video", def: true },
+                { t: "toggle", icon: "battery_saver", label: "Pause on battery", path: "bars.wallpaper.battery", def: true } ] } ] },
         { head: "Look", name: "Motion and text", icon: "animation", blurb: "", groups: [
             { title: "", rows: [
                 { t: "choice", icon: "animation", label: "Motion", path: "bars.motion", def: "liquid", opts: [{ v: "liquid", l: "Liquid" }, { v: "quick", l: "Quick" }, { v: "off", l: "Off" }] } ] },

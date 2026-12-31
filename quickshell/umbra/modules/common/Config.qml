@@ -260,6 +260,17 @@ Singleton {
                     property int rim: 100                  // light on the edge, %
                     property int bend: 100                 // how far the lock screen and power menu bend the picture, %
                 }
+                property JsonObject wallpaper: JsonObject { // Settings > Look > Wallpaper
+                    property string transition: "random"   // or one of WallpaperState.kinds
+                    property string speed: "normal"        // slow, normal, fast
+                    property string glass: "clear"         // behind the picker: clear, frosted, dark
+                    property int dark: 25                  // and how dark, %
+                    property string size: "medium"         // small, medium, large
+                    property string match: "any"           // a picture has several colours: any of them, or the main one
+                    property bool numbers: true            // on the colours
+                    property bool video: true
+                    property bool battery: true            // pause videos on battery
+                }
                 property JsonObject shape: JsonObject {
                     property int corners: 100              // %
                     property int text: 100                 // %
@@ -758,7 +769,8 @@ Singleton {
                         property real y: 240
                     }
                 }
-                property string wallpaperPath: ""
+                property string wallpaperPath: ""      // always a picture; for a video its first one
+                property string videoPath: ""
                 property string thumbnailPath: ""
                 property string fillMode: "fill" // "fill", "fit", "center", "tile"
                 property bool hideWhenFullscreen: true

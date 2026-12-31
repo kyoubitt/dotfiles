@@ -17,10 +17,17 @@ Singleton {
     readonly property string thumbDir: Quickshell.env("HOME") + "/.cache/umbra/wallpaper-thumbs"
     readonly property string indexPath: Quickshell.env("HOME") + "/.cache/umbra/wallpaper-index.json"
     readonly property string stateFile: Quickshell.env("HOME") + "/.local/state/umbra-wallpaper.json"
-    readonly property var kinds: ["fade", "wipe-l", "wipe-r", "wipe-u", "wipe-d", "open", "circle", "blinds", "zoom"]
-    readonly property string current: Config.options?.background?.wallpaperPath ?? ""
+    readonly property var options: Config.options?.bars?.wallpaper ?? ({})
+    // `fancy` are drawn by shaders/wallpaper.frag in this order, `simple` by WallpaperStage itself
+    readonly property var fancy: [{ v: "sand", l: "Sand" }, { v: "ripple", l: "Ripple" }, { v: "burn", l: "Burn" }, { v: "ink", l: "Ink" }, { v: "curl", l: "Page curl" }, { v: "shatter", l: "Shatter" }, { v: "pixelate", l: "Pixelate" }, { v: "glitch", l: "Glitch" }, { v: "slats", l: "Slats" }, { v: "swirl", l: "Swirl" }]
+    readonly property var simple: [{ v: "fade", l: "Fade" }, { v: "zoom", l: "Zoom" }, { v: "circle", l: "Circle" }, { v: "blinds", l: "Blinds" }, { v: "open", l: "From the middle" }, { v: "wipe-l", l: "From the left" }, { v: "wipe-r", l: "From the right" }, { v: "wipe-u", l: "From the top" }, { v: "wipe-d", l: "From the bottom" }]
+    readonly property var kinds: fancy.concat(simple).map(k => k.v)
+    readonly property string still: Config.options?.background?.wallpaperPath ?? ""      // always a picture
+    readonly property string video: Config.options?.background?.videoPath ?? ""
+    readonly property string current: video || still                                     // what was picked
+    property bool picking: false           // the picker is open
 
-    property var items: []                 // [{ path, name, color }]
+    property var items: []                 // [{ path, name, color, cs: all its colours, light, mtime, w, h, video }]
     property var thumbReady: ({})          // md5 of the path -> true, once the thumbnail exists
 
     // The picture to show for a wallpaper: its small thumbnail, or nothing until that exists.
@@ -30,20 +37,32 @@ Singleton {
     }
     property bool loading: false
     property bool ready: false             // favourites and history are read; saving before that would empty them
-    property string sortMode: "colour"     // colour, name or newest
-    readonly property var sortModes: ["colour", "name", "newest"]
-    property string fixedKind: "random"    // random or one of `kinds`
+    property string sortMode: "colour"     // one of sortModes
+    readonly property var sortModes: ["colour", "name", "newest", "size"]
+    readonly property string fixedKind: root.kinds.includes(root.options.transition) ? root.options.transition : "random"
+    readonly property real slow: ({ slow: 1.7, fast: 0.55 })[root.options.speed] ?? 1
     property var favourites: []
     property var history: []
-    // Asked for by whoever applies the wallpaper, taken by the stage when the new picture arrives.
-    property var request: null
+    // How the next picture comes in: written by whoever applies it, read by every stage (one per screen, one in the picker).
+    property var change: null
+    property string lastKind: ""
 
-    function take(): var { const r = root.request; root.request = null; return r }
-    function pickKind(): string { return root.fixedKind !== "random" ? root.fixedKind : root.kinds[Math.floor(Math.random() * root.kinds.length)] }
+    function changeTo(url: string): var {
+        if (root.change?.url !== url) root.change = { url: url, kind: root.pickKind(), x: 0.5, y: 0.5, seed: Math.random() * 9 }
+        return root.change
+    }
+    // by chance, but never the same one twice in a row; without motion only a short fade
+    function pickKind(): string {
+        if (BarStyle.pace === 0) return "fade"
+        if (root.fixedKind !== "random") return root.fixedKind
+        const pool = root.fancy.map(k => k.v).filter(k => k !== root.lastKind)
+        return root.lastKind = pool[Math.floor(Math.random() * pool.length)]
+    }
+    signal preview(kind: string)           // the settings page shows this one
 
     function apply(path: string, kind: string, ox: real, oy: real): void {
         if (!path || path === root.current) return
-        root.request = { kind: kind && kind.length > 0 && root.fixedKind === "random" ? kind : root.pickKind(), x: ox, y: oy }
+        root.change = { url: String(Qt.resolvedUrl("file://" + Wallpapers.stillOf(path))), kind: kind && kind.length > 0 && root.fixedKind === "random" ? kind : root.pickKind(), x: ox, y: oy, seed: Math.random() * 9 }
         Wallpapers.apply(path)
         root.history = [path].concat(root.history.filter(h => h !== path)).slice(0, 40)
         root.save()
@@ -52,7 +71,7 @@ Singleton {
         root.favourites = root.favourites.includes(path) ? root.favourites.filter(f => f !== path) : root.favourites.concat([path])
         root.save()
     }
-    function setKind(k: string): void { root.fixedKind = k; root.save() }
+    function setKind(k: string): void { Config.setNestedValue("bars.wallpaper.transition", k) }
     function cycleSort(): void { root.sortMode = root.sortModes[(root.sortModes.indexOf(root.sortMode) + 1) % root.sortModes.length]; root.save() }
 
     function refresh(): void {
@@ -82,7 +101,8 @@ Singleton {
                 const p = line.split("\t")
                 if (p.length < 2) return
                 const path = p[0]
-                indexer.buffer.push({ path: path, name: path.split("/").pop().replace(/\.[^.]+$/, ""), color: p[1].trim(), light: parseInt(p[2] ?? "50"), mtime: parseInt(p[3] ?? "0") })
+                indexer.buffer.push({ path: path, name: path.split("/").pop().replace(/\.[^.]+$/, ""), color: p[1].trim(), cs: (p[4] ?? p[1]).trim().split(","),
+                    light: parseInt(p[2] ?? "50"), mtime: parseInt(p[3] ?? "0"), w: parseInt(p[5] ?? "0"), h: parseInt(p[6] ?? "0"), video: (p[7] ?? "").trim() === "video" })
             }
         }
         onExited: {
@@ -103,7 +123,7 @@ Singleton {
     }
     Component.onCompleted: Qt.callLater(root.refresh)
 
-    function save(): void { file.setText(JSON.stringify({ favourites: root.favourites, history: root.history, kind: root.fixedKind, sort: root.sortMode })) }
+    function save(): void { file.setText(JSON.stringify({ favourites: root.favourites, history: root.history, sort: root.sortMode })) }
     FileView {
         id: file
         path: root.stateFile
@@ -112,7 +132,6 @@ Singleton {
                 const d = JSON.parse(file.text())
                 root.favourites = d.favourites ?? []
                 root.history = d.history ?? []
-                root.fixedKind = d.kind ?? "random"
                 root.sortMode = d.sort ?? "colour"
             } catch (e) {}
             root.ready = true

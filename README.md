@@ -52,7 +52,7 @@ If a package fails, only the feature that needs it is missing, and the installer
 | --- | --- |
 | `Mod+A` | open an app, find a file or setting, do sums, pick emoji |
 | `Mod+Return` | terminal |
-| `Mod+W` | pick a wallpaper |
+| `Mod+W` | pick a wallpaper: type to search, arrows to browse, `Ctrl+O` for new ones from the web |
 | `Mod+Q` | close the window |
 | `Mod+Left`, `Mod+Right` | go to the window beside this one |
 | `Mod+1` to `Mod+9` | go to a workspace, with `Shift` take the window along |
@@ -75,6 +75,7 @@ If a package fails, only the feature that needs it is missing, and the installer
 ## Features
 
 - **Colours from the wallpaper** for the desktop, terminal, GTK and Qt apps, LibreWolf, Firefox and Zen (browsers show new colours the next time they start). The glass comes clear, frosted or dark. More than 300 wallpapers are included.
+- **Wallpaper picker** with search, colour filters, ten animated transitions, video wallpapers, and new pictures from Wallhaven and Bing.
 - **Bar and dock** with panels for weather by the hour, Wi-Fi, Bluetooth, volume, battery, clipboard and music.
 - **Music** with lyrics that follow the song and a ten-band equaliser for all sound.
 - **Side panels** with quick buttons, volume per app, wallpapers, screenshots, apps and folders, tasks, messages, a timer and a translator. Move, fold or hide each part.
@@ -139,7 +140,7 @@ There is no uninstaller. To get your old setup back:
 | Folder | |
 | --- | --- |
 | `quickshell/umbra/` | the desktop itself. `modules/bars` has the bar, panels and settings, `modules/lockScreen` the lock screen, `modules/music` Orbit |
-| `quickshell/plugin/` | the parts in C++: window pictures, Alt+Tab, keys, colours |
+| `quickshell/plugin/` | the parts in C++: window pictures, Alt+Tab, keys, colours, online wallpapers |
 | `niri/` | keys, window rules, what starts at login |
 | `umbra-shell/config.json` | the settings you start with. Yours are in `~/.config/umbra-shell/config.json` |
 | `wallust/`, `matugen/`, `scripts/theme-sync.sh` | colours from the wallpaper, for every app |

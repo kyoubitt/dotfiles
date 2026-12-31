@@ -19,7 +19,7 @@ Row {
             ClippingRectangle {
                 id: face
                 width: parent.width; height: 104; radius: BarStyle.radiusMedium; color: "#000000"
-                Image { id: pic; anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 480 }
+                Image { id: pic; anchors.fill: parent; source: WallpaperState.thumbUrl(WallpaperState.current) || "file://" + WallpaperState.still; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 480 }
                 Item {
                     id: pane
                     x: Math.round(parent.width * 0.2); width: Math.round(parent.width * 0.6); height: 74

@@ -5,8 +5,8 @@ import QtQuick.Effects
 
 // Draws the wallpaper and, when `source` changes, reveals the new picture over the old one with a
 // transition: fade, a wipe from any side, an opening from the middle, a circle growing from a point,
-// blinds, or a zoom. No shaders: clipped copies and masks. The kind and the circle's origin come from
-// WallpaperState.request (the picker), or a random one.
+// blinds, or a zoom, all of clipped copies and masks; or one of the ten in shaders/wallpaper.frag. The kind and where it
+// starts come from WallpaperState.changeTo. A video wallpaper plays over its still picture once that has arrived.
 Item {
     id: root
 
@@ -20,6 +20,11 @@ Item {
     property bool running: false
     property bool finishing: false
     readonly property int blindCount: 12
+    readonly property int fancy: WallpaperState.fancy.findIndex(k => k.v === root.kind) + 1       // the shader's number, 0 for none
+    property real seed: 0
+    property var next: null                // how the next picture comes in, instead of asking WallpaperState
+    property string video: ""
+    property bool paused: false
 
     onSourceChanged: {
         if (root.from.toString() === "") { root.from = root.source; return }
@@ -30,10 +35,11 @@ Item {
             root.from = root.to
             root.running = false
             root.p = 0
-            root.pending = { kind: "fade", x: 0.5, y: 0.5, quick: true }
+            root.pending = { kind: "fade", quick: true }
         } else {
-            root.pending = WallpaperState.take() ?? { kind: WallpaperState.pickKind(), x: 0.5, y: 0.5 }
+            root.pending = root.next ?? WallpaperState.changeTo(String(root.source))
         }
+        root.next = null
         root.to = root.source
         root.arm = true
         root.tryStart()
@@ -47,7 +53,9 @@ Item {
         root.kind = root.pending.kind
         root.ox = root.pending.x ?? 0.5
         root.oy = root.pending.y ?? 0.5
-        anim.duration = root.kind === "fade" ? (root.pending.quick ? 350 : 700) : (root.kind === "circle" || root.kind === "blinds" ? 1000 : 900)
+        root.seed = root.pending.seed ?? 0
+        anim.easing.type = root.fancy ? Easing.InOutQuad : Easing.InOutCubic
+        anim.duration = root.pending.quick || BarStyle.pace === 0 ? 350 : (root.kind === "fade" ? 700 : root.fancy ? 1250 : root.kind === "circle" || root.kind === "blinds" ? 1000 : 900) * WallpaperState.slow
         root.p = 0
         root.running = true
         anim.restart()
@@ -106,6 +114,24 @@ Item {
             sourceSize: Qt.size(root.width, root.height)
         }
 
+        // the ten shaders
+        Loader {
+            anchors.fill: parent
+            active: root.running && root.fancy > 0
+            sourceComponent: ShaderEffect {
+                property var older: base
+                property var newer: probe
+                property real p: root.p
+                property real kind: root.fancy
+                property real seed: root.seed
+                property real oldRatio: base.implicitWidth / Math.max(1, base.implicitHeight)
+                property real newRatio: probe.implicitWidth / Math.max(1, probe.implicitHeight)
+                property vector2d size: Qt.vector2d(Math.max(1, width), Math.max(1, height))
+                property vector2d at: Qt.vector2d(root.ox, root.oy)
+                blending: false
+                fragmentShader: Qt.resolvedUrl("shaders/wallpaper.frag.qsb")
+            }
+        }
         // fade and zoom
         Pic {
             anchors.fill: parent
@@ -170,6 +196,22 @@ Item {
                 clip: true
                 Pic { x: -strip.x; y: 0; width: root.width; height: root.height }
             }
+        }
+    }
+
+    // ---- The video. It stays while it fades, so a change never starts with a jump.
+    property string playing: ""
+    onVideoChanged: if (video !== "") playing = video; else if (!film.item || film.item.opacity === 0) playing = ""
+    Loader {
+        id: film
+        anchors.fill: parent
+        active: root.playing !== ""
+        source: Qt.resolvedUrl("WallpaperVideo.qml")          // by name: without Qt Multimedia the picture still shows
+        onLoaded: {
+            item.source = Qt.binding(() => root.playing === "" ? "" : "file://" + root.playing)
+            item.on = Qt.binding(() => root.video === root.playing && !root.running && !root.arm)
+            item.paused = Qt.binding(() => root.paused)
+            item.gone.connect(() => { if (root.video === "") root.playing = "" })
         }
     }
 }

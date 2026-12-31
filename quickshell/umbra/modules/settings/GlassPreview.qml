@@ -19,7 +19,7 @@ ClippingRectangle {
     function note(what: string): void { about = what; calm.restart() }
     Timer { id: calm; interval: 1600; onTriggered: root.about = "" }
 
-    Image { id: pic; anchors.fill: parent; source: "file://" + WallpaperState.current; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 900 }
+    Image { id: pic; anchors.fill: parent; source: "file://" + WallpaperState.still; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 900 }
     ShaderEffectSource { id: behind; visible: false; anchors.fill: parent; sourceItem: pic; textureSize: Qt.size(root.width * 1.5, root.height * 1.5) }
 
     // a panel, open from the bar

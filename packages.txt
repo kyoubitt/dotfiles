@@ -14,6 +14,7 @@ qt6-declarative                     interface parts for the shell
 qt6-svg                             icons
 qt6-5compat                         blur and colour effects
 qt6-multimedia                      sound and video
+qt6-multimedia-ffmpeg               plays video wallpapers
 qt6-wayland                         Qt apps on Wayland
 python                              the shell's helper scripts
 python-pillow                       reads wallpapers

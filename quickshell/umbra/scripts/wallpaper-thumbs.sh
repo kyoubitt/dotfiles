@@ -9,24 +9,36 @@ mkdir -p "$out"
 
 hash() { printf '%s' "$1" | md5sum | cut -d' ' -f1; }
 make() {
-  local f="$1" h
-  h="$(hash "$f")"
-  if nice -n 19 vipsthumbnail "$f" -s 1100x620 -o "$out/$h.jpg[Q=82]" 2> /dev/null ||
-    nice -n 19 magick "$f[0]" -thumbnail 1100x620 -quality 82 "$out/$h.jpg" 2> /dev/null; then echo "$h"; else rm -f "$out/$h.jpg"; fi
+  local f="$1" h t
+  h="$(hash "$f")"; t="$out/.$h.$$.jpg"         # moved into place when it is whole
+  case "${f,,}" in
+    *.mp4 | *.webm | *.mkv) nice -n 19 ffmpeg -v error -y -i "$f" -frames:v 1 -vf "scale=1100:620:force_original_aspect_ratio=decrease" -q:v 3 "$t" < /dev/null 2> /dev/null ;;
+    *) nice -n 19 vipsthumbnail "$f" -s 1100x620 -o "$t[Q=82]" 2> /dev/null || nice -n 19 magick "$f[0]" -thumbnail 1100x620 -quality 82 "$t" 2> /dev/null ;;
+  esac
+  if [[ -s "$t" ]] && mv -f "$t" "$out/$h.jpg"; then echo "$h"; else rm -f "$t"; fi
 }
 export -f hash make
 export out
 
-todo=()
-while IFS= read -r -d '' f; do
-  h="$(hash "$f")"
-  t="$out/$h.jpg"
-  if [[ -s "$t" && ! "$f" -nt "$t" ]]; then echo "$h"
-  elif [[ "$f" == "$cur" ]]; then todo=("$f" "${todo[@]}")
-  else todo+=("$f")
-  fi
-# the slash matters: ~/Pictures/Wallpapers is a link into the repo, and find does not enter a bare link
-done < <(find "${src%/}/" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) -print0)
+# one look at all of them in one go: a process per picture took a second each time the picker opened.
+# The slash matters: ~/Pictures/Wallpapers is a link into the repo, and a bare link is not entered.
+exec 4>&1
+mapfile -d '' -t todo < <(python3 - "${src%/}/" "$cur" "$out" 3>&1 >&4 << 'PY'
+import hashlib, os, sys
+src, cur, out = sys.argv[1:]
+have, todo = [], []
+for where, _, files in os.walk(src):
+    for f in files:
+        if f.startswith('.') or not f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.mp4', '.webm', '.mkv')): continue
+        p = os.path.join(where, f); h = hashlib.md5(os.fsencode(p)).hexdigest()
+        try: made, new = os.stat(f'{out}/{h}.jpg'), os.stat(p).st_mtime_ns
+        except OSError: todo.append(p); continue
+        have.append(h) if made.st_size and made.st_mtime_ns >= new else todo.append(p)
+if have: print(*have, sep='\n', flush=True)
+todo.sort(key=lambda p: p != cur)
+with os.fdopen(3, 'wb') as f: f.write(b''.join(os.fsencode(p) + b'\0' for p in todo))
+PY
+)
 
 if (( ${#todo[@]} > 0 )); then
   printf '%s\0' "${todo[@]}" | xargs -0 -P3 -n1 bash -c 'make "$0"'

@@ -10,6 +10,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 
 Variants {
     id: root
@@ -107,6 +108,8 @@ Variants {
                 id: wallpaper
                 anchors.fill: parent
                 source: panelRoot.wallpaperUrl
+                video: (panelRoot.wBg.useMainWallpaper ?? true) && (WallpaperState.options.video ?? true) ? WallpaperState.video : ""
+                paused: !panelRoot.visible || GlobalStates.screenLocked || GameMode.active || WallpaperState.picking || ((WallpaperState.options.battery ?? true) && UPower.onBattery)
 
                 layer.enabled: Appearance.effectsEnabled && panelRoot.blurProgress > 0
                 layer.effect: MultiEffect {
