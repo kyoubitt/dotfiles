@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
+import "ilya" as Ilya
 
 // One pill for volume, brightness, the microphone and Caps Lock: it appears on the screen you are working on and changes
 // shape from one to the other. The level is a thin line, like Orbit's; drag it, scroll on it, press the speaker to
@@ -25,6 +26,7 @@ Scope {
     property real value: 0           // 0..1; for a switch 1 is on
     property string text: ""
     property string detail: ""       // under the level: which speaker
+    readonly property string output: Ilya.Audio.friendlyName(Audio.sink) || "Volume"      // Headphones, not what its chip is called
     property bool muted: false
     property bool shown: false
     property real lift: 0            // the dock is in use: the pill stands on top of it
@@ -55,7 +57,7 @@ Scope {
         const a = Audio.sink?.audio
         if (!a) return
         root.muted = a.muted || (a.volume ?? 0) <= 0
-        root.show("volume", a.muted ? 0 : Math.min(1, a.volume ?? 0), a.muted ? "Muted" : Math.round((a.volume ?? 0) * 100) + "%", Audio.friendlyDeviceName(Audio.sink))
+        root.show("volume", a.muted ? 0 : Math.min(1, a.volume ?? 0), a.muted ? "Muted" : Math.round((a.volume ?? 0) * 100) + "%", root.output)
     }
     function showBrightness(): void {
         const m = Brightness.monitors[0]
@@ -84,7 +86,7 @@ Scope {
         target: LevelKeys
         function onMoved(): void {
             if (LevelKeys.kind === "volume") root.muted = (LevelKeys.sink?.muted ?? false) || LevelKeys.goal <= 0
-            root.show(LevelKeys.kind, LevelKeys.value, Math.round(LevelKeys.value * 100) + "%", LevelKeys.kind === "volume" ? Audio.friendlyDeviceName(Audio.sink) : "Brightness")
+            root.show(LevelKeys.kind, LevelKeys.value, Math.round(LevelKeys.value * 100) + "%", LevelKeys.kind === "volume" ? root.output : "Brightness")
         }
     }
     readonly property bool gliding: LevelKeys.kind !== ""
@@ -99,7 +101,7 @@ Scope {
             root.warm = true
             const n = isNaN(p) ? 0.5 : p
             root.muted = false
-            if (kind === "volume") root.show("volume", n, Math.round(n * 100) + "%", Audio.friendlyDeviceName(Audio.sink))
+            if (kind === "volume") root.show("volume", n, Math.round(n * 100) + "%", root.output)
             else if (kind === "brightness") root.show("brightness", n, Math.round(n * 100) + "%", "Brightness")
             else if (kind === "mic") root.show("mic", percent === "1" ? 1 : 0, percent === "1" ? "Microphone on" : "Microphone muted", "")
             else if (kind === "caps") { BarState.capsOn = percent !== "0"; root.show("caps", percent !== "0" ? 1 : 0, percent !== "0" ? "Caps Lock on" : "Caps Lock off", "") }

@@ -1,16 +1,18 @@
 import QtQuick
 import Quickshell.Widgets
+import qs.services
 import "ilya" as Ilya
 
-// The panels' slider: a thick bar of the same liquid as the volume pop-up. Its icon mutes, the rest follows the pointer
-// exactly. While it is dragged the pointer decides; the service catches up on its own time.
+// The panels' slider: the same thin line as the volume pop-up, with its icon before it and the number after. The icon mutes;
+// the whole height beside it takes the pointer or a finger, not just the line. While it is dragged the pointer decides; the
+// service catches up on its own time.
 Item {
     id: root
     property real value: 0
     property string icon: ""
     property string image: ""
     property string label: ""                 // a name after the icon
-    property bool off: false                  // muted: the liquid goes grey
+    property bool off: false                  // muted: the line goes grey
     property int thick: 46
     signal moved(real v)
     signal iconTapped()
@@ -21,40 +23,30 @@ Item {
     property bool holding: false
     readonly property real goal: Math.max(0, Math.min(1, holding ? local : roll.shown))
     property real shown: goal
-    Behavior on shown { enabled: !area.pressed; NumberAnimation { duration: BarStyle.ms(160); easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: !area.pressed && LevelKeys.kind === ""; NumberAnimation { duration: BarStyle.ms(160); easing.type: Easing.OutCubic } }
     Timer { id: release; interval: 350; onTriggered: root.holding = false }
     property bool pending: false
     FrameAnimation { running: root.pending; onTriggered: { root.pending = false; root.moved(root.local) } }
 
-    // a change makes it slosh and come to rest; nothing is drawn while it rests
-    property real slosh: 0
-    property real clock: 0
-    property bool born: false
-    Component.onCompleted: born = true
-    onGoalChanged: if (born && BarStyle.motion !== "off") still.restart()
-    NumberAnimation { id: still; target: root; property: "slosh"; from: 1; to: 0; duration: BarStyle.ms(900); easing.type: Easing.OutCubic }
-    FrameAnimation { running: root.visible && root.slosh > 0; onTriggered: root.clock += Math.min(0.05, frameTime) }
-
-    readonly property color tone: off ? Qt.hsva(0, 0, BarStyle.accent.hsvValue, 1) : Qt.hsva(BarStyle.accent.hsvHue, Math.min(1, BarStyle.accent.hsvSaturation * 1.45), BarStyle.accent.hsvValue, 1)
-    scale: area.pressed ? 0.985 : 1
-    Behavior on scale { NumberAnimation { duration: BarStyle.motionFast; easing.type: Easing.OutCubic } }
-
-    Rectangle { anchors.fill: parent; radius: height / 2; color: thov.hovered ? BarStyle.cardHigh : BarStyle.card; Behavior on color { ColorAnimation { duration: BarStyle.motionFast } } }
-    ShaderEffect {
-        anchors.fill: parent
-        property vector2d itemSize: Qt.vector2d(width, height)
-        // the words lie on it: deep under light ones, pale under dark ones
-        property color toneA: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.5, 0.84, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.68, 1)
-        property color toneB: BarStyle.pale ? Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation * 0.55, 0.83, 1) : Qt.hsva(root.tone.hsvHue, root.tone.hsvSaturation, root.tone.hsvValue * 0.72, 1)
-        property vector4d params: Qt.vector4d(root.shown, 0.6 + 3.2 * root.slosh, root.clock, height / 2)
-        property vector4d more: Qt.vector4d(0, 0.95, 0, 0)
-        fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
+    Item {
+        id: track
+        readonly property bool lit: thov.hovered || area.pressed
+        x: head.width + 6; y: root.label === "" ? (root.height - height) / 2 : root.height - 14
+        width: root.width - x - (root.label === "" ? 58 : 14); height: 6
+        Rectangle { anchors.fill: parent; radius: 3; color: BarStyle.track }
+        Rectangle { width: track.width * root.shown; height: 6; radius: 3; color: root.off ? BarStyle.faint : track.lit ? BarStyle.accent : BarStyle.text }
+        Rectangle {
+            property real size: area.pressed ? 18 : 14
+            visible: track.lit; width: size; height: size; radius: size / 2; color: BarStyle.text
+            x: track.width * root.shown - width / 2; anchors.verticalCenter: parent.verticalCenter
+            Behavior on size { NumberAnimation { duration: BarStyle.motionFast; easing.type: BarStyle.settle } }
+        }
     }
     HoverHandler { id: thov; cursorShape: Qt.PointingHandCursor }
     MouseArea {
         id: area
-        anchors.fill: parent; preventStealing: true
-        function put(x: real): void { root.local = Math.max(0, Math.min(1, x / width)); root.holding = true; root.pending = true; const s = Math.round(root.local * 20); if (s !== step) { step = s; Ilya.Sounds.tap("step") } }
+        width: track.x + track.width + 10; height: parent.height; preventStealing: true        // not the number: a press there is no 100 %
+        function put(x: real): void { root.local = Math.max(0, Math.min(1, (x - track.x) / track.width)); root.holding = true; root.pending = true; const s = Math.round(root.local * 20); if (s !== step) { step = s; Ilya.Sounds.tap("step") } }
         property int step: -1
         onPressed: m => { release.stop(); put(m.x) }
         onPositionChanged: m => { if (pressed) put(m.x) }
@@ -70,7 +62,7 @@ Item {
         HoverHandler { id: ihov; cursorShape: Qt.PointingHandCursor }
         MouseArea { id: ima; anchors.fill: parent; onClicked: { Ilya.Sounds.tap("press"); root.iconTapped() } }
     }
-    BarText { visible: root.label !== ""; x: head.width + 2; anchors.verticalCenter: parent.verticalCenter; width: root.width - x - 64; elide: Text.ElideRight; text: root.label; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
+    BarText { visible: root.label !== ""; x: track.x; y: 4; width: root.width - x - 64; elide: Text.ElideRight; text: root.label; font.pixelSize: BarStyle.px(14); font.weight: Font.DemiBold }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: w => roll.wheel(w) }
-    RollingNumber { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } value: Math.round(root.goal * 100); pixelSize: BarStyle.px(16); weight: Font.Bold; color: BarStyle.text }
+    RollingNumber { anchors.right: parent.right; anchors.rightMargin: 14; y: root.label === "" ? (root.height - height) / 2 : 3; counting: area.pressed || LevelKeys.kind !== ""; value: Math.round(root.goal * 100); pixelSize: BarStyle.px(16); weight: Font.Bold; color: BarStyle.text }
 }

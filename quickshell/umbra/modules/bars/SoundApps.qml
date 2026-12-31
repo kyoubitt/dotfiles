@@ -5,7 +5,7 @@ import "ilya" as Ilya
 // A slider for every app that is making sound; its icon mutes it.
 Column {
     id: root
-    width: parent?.width ?? 300; spacing: 8
+    width: parent?.width ?? 300; spacing: 2
     function icon(node): string {
         const p = node?.properties ?? {}
         for (const k of [p["application.icon-name"], p["application.process.binary"], p["application.name"]]) {

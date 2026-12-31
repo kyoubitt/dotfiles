@@ -7,7 +7,7 @@ Column {
     property var screen: null
     readonly property var mon: Brightness.getMonitorForScreen(root.screen) ?? Brightness.monitors[0]
     readonly property var a: Audio.sink?.audio ?? null
-    spacing: 10
+    spacing: 0
     Level {
         value: Audio.value; off: root.a?.muted ?? false
         icon: off || value <= 0 ? "volume_off" : value < 0.5 ? "volume_down" : "volume_up"

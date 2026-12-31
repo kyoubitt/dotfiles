@@ -20,9 +20,6 @@ Singleton {
     // Used by UI sliders to avoid overshooting when protection is enabled.
     property string audioTheme: Config.options?.sounds?.theme ?? "freedesktop"
     property real value: sink?.audio.volume ?? 0
-    function friendlyDeviceName(node) {
-        return node ? (node.nickname || node.description || Translation.tr("Unknown")) : Translation.tr("Unknown");
-    }
 
     // Lists
     function correctType(node, isSink) {
