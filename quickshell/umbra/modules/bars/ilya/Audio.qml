@@ -189,8 +189,12 @@ Singleton {
         return d.length > 0 ? d : getNodeName(node);
     }
 
-    // Orbit's own player (Soloist) calls itself Spotify
-    function isOrbit(node) { return node?.properties?.["application.process.binary"] === "soloist"; }
+    // Orbit's own player (Soloist) calls itself Spotify too. Its stream doesn't say which program it is from, the one of
+    // the Spotify app does.
+    function isOrbit(node) {
+        const p = node?.properties ?? ({}), from = p["application.process.binary"] ?? "";
+        return from === "soloist" || (from === "" && p["application.name"] === "Spotify" && p["node.name"] === "spotify");
+    }
 
     function getNodeAppName(node) {
         if (!node) return "";
