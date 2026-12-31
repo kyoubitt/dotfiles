@@ -54,22 +54,43 @@ Singleton {
     readonly property real brightest: seen.colors.reduce((a, k) => Math.max(a, luma(k), 0.62 * Math.max(k.r, k.g, k.b)), 0.3) * 1.06
     readonly property color shade: solid || pale || tint !== "theme" ? umbra : themed ? deep(WallustTheme.rawBackground, 0.17) : deep(Qt.hsva(Math.max(0, average.hsvHue), Math.min(0.6, average.hsvSaturation * 1.7), average.hsvValue, 1), 0.105)
     readonly property real wish: Math.max(0, Math.min(100, look?.glassTint ?? 65)) / 100            // Settings > Panels > Glass darkness; 65 is what the text needs
-    readonly property real need: Math.max(0.4, Math.min(0.9, (brightest - 0.32) / Math.max(0.05, brightest - luma(shade))))
     // how bright the picture is: 0 for a dark one, 1 for a pale one. The clear bar has no blur to calm what is behind it.
     readonly property real glare: Math.max(0, Math.min(1, (luma(average) - 0.3) / 0.3))
-    readonly property real glassTint: solid ? 1 : pale ? Math.max(0.8, Math.min(0.95, wish)) : wish > 0.65 ? need + (0.95 - need) * Math.min(1, (wish - 0.65) / 0.35) : need - (0.65 - wish) * 0.5
+    // Orbit's glass (music/parts/OrbitStyle), for everything: a deeper shade of the ground, never thinner than the text on it needs
+    // over the wallpaper's worst spot. Darkness only adds to that. (The rule lives here too: OrbitStyle reads BarStyle, not the other way round.)
+    readonly property bool lightGround: luma(surface) > 0.5
+    readonly property color deepShade: lightGround ? Qt.tint(surface, Qt.rgba(1, 1, 1, 0.6)) : Qt.rgba(surface.r * 0.5, surface.g * 0.5, surface.b * 0.5, 1)
+    readonly property real worst: lightGround ? seen.colors.reduce((a, k) => Math.min(a, luma(k)), 0.3) * 0.9 : Math.min(1, brightest)
+    function thick(k: color, wished: real, style: string, small = false): real {
+        if (style === "dark") return 1
+        const limit = lightGround ? (style === "clear" ? 0.66 : 0.71) : (style === "clear" ? 0.35 : 0.313)
+        const least = Math.max(0, Math.min(0.96, (worst - limit) / (worst - luma(k) || 1)))
+        return Math.max(style === "clear" ? (small ? 0.65 + Math.max(0, wish - 0.4) * 0.5 : 0.82 + Math.max(0, wish - 0.4) * 0.22) : Math.min(0.96, wished + (wish - 0.4) * 0.3), least)
+    }
+    readonly property color ground: solid ? surface : deepShade
+    readonly property real glassTint: thick(ground, 0.73, glassStyle)
     readonly property real baseTint: solid ? 1 : clear ? Math.min(0.95, wish * (tint === "clear" ? 0.5 : 1) * (0.75 + 0.45 * glare)) : glassTint
     readonly property bool frosted: glassStyle === "frosted" && (look?.glass?.blur ?? true)
-    readonly property bool blur: frosted || (clear && (look?.glass?.blur ?? true))                 // what opens; the bar and the dock only when `frosted`
+    readonly property bool blur: frosted                 // clear glass is sharp: you see what is really behind it
     // up to 100 % it is hardly more than a hint; from there on it can be seen
     readonly property real rim: (v => v <= 1 ? v : 1 + (v - 1) * 4)(Math.max(0, Math.min(200, look?.glass?.rim ?? 100)) / 100) * (clear ? 1.25 : solid ? 0.45 : 1)
     readonly property real bend: Math.max(0, Math.min(200, look?.glass?.bend ?? 100)) / 100
     readonly property real thin: solid ? 1 : clear ? 0.86 : 0.96           // the bar is a little clearer than what opens from it
-    readonly property color glass: Qt.alpha(surface, glassTint)                       // panes with text in them
-    readonly property color barShade: clear ? umbra : surface
+    readonly property color glass: Qt.alpha(ground, glassTint)                       // panes with text in them
+    // clear glass over a page of text: a panel is thicker than a pill with a word or two, else the page reads through it
+    readonly property color glassPill: Qt.alpha(ground, thick(ground, 0.73, glassStyle, true))
+    readonly property color glassSide: Qt.alpha(deepShade, glassTint)                // a sidebar; the page beside it is `pageVeil` laid over the same glass
+    readonly property color pageVeil: {
+        if (solid) return surface
+        const p = thick(surface, 0.80, glassStyle), o = 1 - (1 - p) / (1 - glassTint)
+        if (o < 0.05) return Qt.alpha(text, 0.04)
+        const mix = (s, d) => Math.max(0, Math.min(1, (s * p - d * glassTint * (1 - o)) / o))
+        return Qt.rgba(mix(surface.r, deepShade.r), mix(surface.g, deepShade.g), mix(surface.b, deepShade.b), o)
+    }
+    readonly property color barShade: clear ? umbra : ground
     readonly property color glassClear: Qt.alpha(barShade, baseTint * thin)          // the bar, the volume pill: a word or two
     // a tab is as clear as the bar and gets the popup's tint as it grows into one
-    function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); const a = barShade, b = surface; return Qt.rgba(a.r + (b.r - a.r) * q, a.g + (b.g - a.g) * q, a.b + (b.b - a.b) * q, baseTint * thin * (1 - q) + glassTint * q) }
+    function pouring(p: real): color { const q = Math.max(0, Math.min(1, p)); const a = barShade, b = ground; return Qt.rgba(a.r + (b.r - a.r) * q, a.g + (b.g - a.g) * q, a.b + (b.b - a.b) * q, baseTint * thin * (1 - q) + glassTint * q) }
     readonly property color ice: pale ? "#17171b" : Qt.tint(themed ? Qt.tint("#f2f2f5", Qt.alpha(WallustTheme.textPrimary, 0.5)) : "#e9e9ee", Qt.rgba(accent.r, accent.g, accent.b, 0.08))
     // The scheme picked on the Colours page: Dark, Ink or Light take the surfaces, text and accent from the solved palette
     // (the same one the dock and launcher use); Auto keeps the wallpaper's Material layers.
@@ -98,6 +119,8 @@ Singleton {
     // shared look tokens for the other bar widgets
     readonly property color hoverFill: Qt.rgba(text.r, text.g, text.b, 0.08)
     readonly property color pressFill: Qt.rgba(text.r, text.g, text.b, 0.12)
+    readonly property color picked: Qt.rgba(text.r, text.g, text.b, 0.15)            // the open page, the lit row
+    readonly property color track: Qt.rgba(text.r, text.g, text.b, 0.24)             // the empty part of a line
     readonly property color focusRing: Qt.rgba(accent.r, accent.g, accent.b, 0.9)
 
     readonly property real textScale: Math.max(80, Math.min(125, look?.shape?.text ?? 100)) / 100

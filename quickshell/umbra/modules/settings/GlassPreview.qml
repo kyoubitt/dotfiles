@@ -43,7 +43,7 @@ ClippingRectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 18 } height: 40; radius: BarStyle.radiusMedium; color: BarStyle.card
             Row { x: 12; spacing: 10; anchors.verticalCenter: parent.verticalCenter
                 BarIcon { name: "volume_up"; size: 20; color: BarStyle.accent; anchors.verticalCenter: parent.verticalCenter }
-                Rectangle { width: pane.width - 106; height: 6; radius: 3; color: BarStyle.cardHigh; anchors.verticalCenter: parent.verticalCenter; Rectangle { width: parent.width * 0.6; height: 6; radius: 3; color: BarStyle.accent } }
+                Rectangle { width: pane.width - 106; height: 6; radius: 3; color: BarStyle.track; anchors.verticalCenter: parent.verticalCenter; Rectangle { width: parent.width * 0.6; height: 6; radius: 3; color: BarStyle.text } }
             }
         }
         scale: root.about === "light" ? 1.03 : 1; transformOrigin: Item.Top

@@ -18,6 +18,8 @@ Item {
     property color light: "transparent"
     property string lightFrom: "top"
     property bool fieldBacked: false
+    property SoftWallpaper wall: null       // what its glass lies on, and where its parent begins on the screen
+    property point offset
     property int animationDuration: 0
     default property alias content: contentHost.data
 
@@ -52,6 +54,7 @@ Item {
         height: root.bodyRect.height
         radius: root.grows ? Math.min(root.origin.radius ?? root.radius, root.radius) + (root.radius - Math.min(root.origin.radius ?? root.radius, root.radius)) * root.progress : root.radius
         color: root.color
+        backdrop: root.wall?.ready ? root.wall : null; bend: 0; origin: Qt.point(root.offset.x + root.bodyRect.x, root.offset.y + root.bodyRect.y)
         opacity: root.grows ? 1 : Math.min(1, root.progress * 1.6)
     }
 

@@ -138,7 +138,8 @@ Scope {
 
             // the bar stays within reach
             MouseArea { id: outside; y: BarStyle.barHeight; width: parent.width; height: parent.height - y; hoverEnabled: root.beside; onPositionChanged: if (root.beside && win.visited) win.typing = false; onClicked: if (root.beside) win.typing = false; else root.open = false }
-            GlassSheet { id: sheet; edge: "left"; visible: width > 0; y: BarStyle.barHeight + BarStyle.flare + 8; width: Math.round(view.width * root.p); height: win.height - y - BarStyle.flare - 8 }
+            SoftWallpaper { id: paper; screen: Qt.size(win.width, win.height); on: BarStyle.blur }
+            GlassSheet { id: sheet; wall: paper; edge: "left"; visible: width > 0; y: BarStyle.barHeight + BarStyle.flare + 8; width: Math.round(view.width * root.p); height: win.height - y - BarStyle.flare - 8; color: BarStyle.glassSide }
             BackgroundEffect.blurRegion: SheetBlur { sheet: sheet }
 
             Item {
@@ -251,6 +252,9 @@ Scope {
                     }
                 }
 
+                // the page's ground: a thicker shade than the sidebar's, as in Orbit
+                Rectangle { x: nav.x + nav.width; width: parent.width - x; height: parent.height; color: BarStyle.pageVeil; topRightRadius: sheet.r; bottomRightRadius: sheet.r }
+
                 // ---- Sidebar
                 Rectangle {
                     id: nav
@@ -362,7 +366,7 @@ Scope {
                                 Behavior on a { NumberAnimation { duration: BarStyle.ms(mark.down ? 220 : 130); easing.type: mark.down ? BarStyle.settle : Easing.OutCubic; easing.overshoot: 0.6 } }
                                 Behavior on b { NumberAnimation { duration: BarStyle.ms(mark.down ? 130 : 220); easing.type: mark.down ? Easing.OutCubic : BarStyle.settle; easing.overshoot: 0.6 } }
                                 y: Math.min(a, b - 12); height: Math.max(12, b - a); width: parent.width; radius: Math.min(BarStyle.radiusMedium, 16)
-                                color: BarStyle.accent
+                                color: BarStyle.picked
                             }
                             Repeater {
                                 model: nav.entries
@@ -379,12 +383,12 @@ Scope {
                                     Behavior on y { NumberAnimation { duration: BarStyle.ms(200); easing.type: Easing.OutCubic } }
                                     Behavior on opacity { NumberAnimation { duration: BarStyle.ms(140) } }
                                     Rectangle { visible: !ent.on && (navHover.hovered || nav.cursor === ent.index); anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: BarStyle.hoverFill; z: -1 }
-                                    Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: ent.on ? BarStyle.inkOnAccent : BarStyle.accent }
+                                    Rectangle { visible: nav.cursor === ent.index; anchors.fill: parent; radius: Math.min(BarStyle.radiusMedium, 16); color: "transparent"; border.width: 2; border.color: BarStyle.accent }
                                     // the line the pages of a heading hang from
                                     Rectangle { visible: ent.sub && !ent.on; x: nav.iconLine - navBody.x - 1; y: -2; width: 2; height: 40; color: BarStyle.cardHigh }
-                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.inkOnAccent : BarStyle.subtext }
-                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 15 : 16); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.inkOnAccent : ent.sub ? BarStyle.subtext : BarStyle.text }
-                                    BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.inkOnAccent : BarStyle.faint
+                                    BarIcon { visible: !ent.sub; x: nav.iconLine - navBody.x - 9; anchors.verticalCenter: parent.verticalCenter; name: ent.modelData.icon; size: 20; fill: ent.on ? 1 : 0; color: ent.on ? BarStyle.text : BarStyle.subtext }
+                                    BarText { x: nav.textLine - navBody.x; width: parent.width - x - (ent.folds ? 30 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ent.modelData.name; font.pixelSize: BarStyle.px(ent.sub ? 15 : 16); font.weight: ent.on ? Font.DemiBold : Font.Medium; color: ent.on ? BarStyle.text : ent.sub ? BarStyle.subtext : BarStyle.text }
+                                    BarIcon { visible: ent.folds; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "chevron_right"; size: 18; color: ent.on ? BarStyle.text : BarStyle.faint
                                         rotation: root.heading === ent.modelData.head ? 90 : 0; Behavior on rotation { NumberAnimation { duration: BarStyle.motionFast } } }
                                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: { searchIn.text = ""; nav.cursor = -1; view.focusId = ""; nav.press(ent.index); view.forceActiveFocus() } }
@@ -528,16 +532,16 @@ Scope {
                                     required property int index
                                     width: resCol.width; height: 58
                                     readonly property bool sel: view.picked === index
-                                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusSmall; color: res.sel ? BarStyle.accent : (resHov.hovered ? BarStyle.plateHover : "transparent") }
+                                    Rectangle { anchors.fill: parent; radius: BarStyle.radiusSmall; color: res.sel ? BarStyle.picked : resHov.hovered ? BarStyle.hoverFill : "transparent" }
                                     Rectangle {
                                         x: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: BarStyle.radiusSmall
-                                        color: res.sel ? BarStyle.accent : BarStyle.cardHigh
-                                        BarIcon { anchors.centerIn: parent; name: root.pages[res.modelData.page]?.icon ?? "settings"; size: 20; color: res.sel ? BarStyle.inkOnAccent : BarStyle.subtext }
+                                        color: BarStyle.cardHigh
+                                        BarIcon { anchors.centerIn: parent; name: root.pages[res.modelData.page]?.icon ?? "settings"; size: 20; color: res.sel ? BarStyle.text : BarStyle.subtext }
                                     }
                                     Column {
                                         x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 76; spacing: 1
-                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(res.sel ? BarStyle.inkOnAccent : BarStyle.accent)); font.weight: Font.DemiBold; color: res.sel ? BarStyle.inkOnAccent : BarStyle.text }
-                                        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: res.sel ? BarStyle.inkOnAccent : BarStyle.subtext
+                                        BarText { width: parent.width; elide: Text.ElideRight; textFormat: Text.StyledText; text: Search.mark(res.modelData.label, view.query, String(BarStyle.accent)); font.weight: Font.DemiBold; color: BarStyle.text }
+                                        BarText { width: parent.width; elide: Text.ElideRight; font.pixelSize: BarStyle.px(12); color: BarStyle.subtext
                                             text: res.modelData.pageName + (res.modelData.group ? "  ›  " + res.modelData.group : "") }
                                     }
                                     HoverHandler { id: resHov; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) view.picked = res.index }

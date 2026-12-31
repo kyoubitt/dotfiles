@@ -10,6 +10,11 @@ Item {
     property color color: BarStyle.glass
     property color glow: "transparent"     // a light on the glass, strongest at the edge
     property real glowDeep: 1000
+    // the softened wallpaper it lies on, and where the item it is in begins on the screen. Without one the window asks the compositor
+    // to soften what is behind (SheetBlur), which cuts round corners into steps over a window
+    property SoftWallpaper wall: null
+    property point offset
+    readonly property bool brings: wall?.ready ?? false
     property bool bare: false              // draws nothing, for a sheet that floats for a moment
     property real radius: BarStyle.radiusSheet
     property real flare: BarStyle.flare
@@ -56,6 +61,12 @@ Item {
         property real rim: BarStyle.rim + root.still * 0.0005
         property color glow: root.glow
         property real glowDeep: root.glowDeep
-        fragmentShader: Qt.resolvedUrl("shaders/sheet.frag.qsb")
+        property vector2d origin: Qt.vector2d(root.offset.x + root.x + x, root.offset.y + root.y + y)
+        property vector2d screen: root.brings ? Qt.vector2d(root.wall.width, root.wall.height) : Qt.vector2d(1, 1)
+        property real brings: root.brings ? 1 : 0
+        property var backdrop: root.brings ? root.wall : none
+        // a running shell keeps a compiled shader by its name: change what it takes in, and it needs a new name or a restart
+        fragmentShader: Qt.resolvedUrl("shaders/edge.frag.qsb")
     }
+    ShaderEffectSource { id: none; width: 1; height: 1; visible: false; sourceItem: dot; Item { id: dot; width: 1; height: 1 } }
 }

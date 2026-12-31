@@ -108,7 +108,9 @@ Scope {
             Shortcut { sequence: "Escape"; enabled: root.popup !== null; onActivated: root.back() }
 
             // Each tab and what has grown out of it. Two can be on screen for a moment, one leaving while the other arrives.
+            SoftWallpaper { id: wall_; screen: Qt.size(win.width, win.height); on: BarStyle.blur }
             component Fall: GlassSheet {
+                wall: wall_
                 required property string side
                 readonly property var sheet: BarState.sheet(side)
                 visible: sheet.p > 0.001
@@ -126,7 +128,6 @@ Scope {
                 SheetBlur { sheet: fallLeft }
                 SheetBlur { sheet: fallMiddle }
                 SheetBlur { sheet: fallRight }
-                Region { item: BarStyle.blur && (card.visible) ? card : null; radius: BarStyle.radiusLarge }
             }
 
             // The content keeps its full size and is uncovered as the sheet grows over it.
@@ -199,7 +200,7 @@ Scope {
                 radius: BarStyle.radiusLarge
                 antialiasing: true
                 color: "transparent"
-                GlassPane { anchors.fill: parent; radius: card.radius }
+                GlassPane { anchors.fill: parent; radius: card.radius; backdrop: wall_.ready ? wall_ : null; bend: 0; origin: Qt.point(card.x, card.y) }
                 opacity: 0
                 property real slide: 8
                 transform: Translate { y: card.slide }

@@ -65,8 +65,9 @@ Item {
             NumberAnimation { target: pane; property: "sway"; to: -8; duration: 75 }
             NumberAnimation { target: pane; property: "sway"; to: 0; duration: 130; easing.type: Easing.OutCubic }
         }
-        // solid in every glass style: what is behind it must never mix with what you are asked
-        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: BarStyle.glass }
+        // never see-through, in Clear neither: what is behind it must never mix with what you are asked
+        SoftWallpaper { id: wall; screen: Qt.size(root.width, root.height); on: !BarStyle.solid }
+        GlassPane { anchors.fill: parent; radius: BarStyle.radiusPane; color: wall.ready ? BarStyle.glass : BarStyle.ground; backdrop: wall.ready ? wall : null; bend: 0; origin: Qt.point(pane.x, pane.y) }
         MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
 
         Column {

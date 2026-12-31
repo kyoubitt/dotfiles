@@ -88,10 +88,13 @@ Scope {
                 implicitWidth: 380
                 implicitHeight: Math.min(listview.contentHeight + 2 * gap + 24, screen?.height * 0.8 ?? 600)
 
+                SoftWallpaper { id: paper; screen: Qt.size(popupWindow.modelData.width, popupWindow.modelData.height); on: BarStyle.blur }
                 // one sheet out of the screen's side holds every banner
                 GlassSheet {
                     edge: notificationPopup.isLeft ? "left" : "right"
                     id: pane
+                    wall: paper
+                    offset: Qt.point(notificationPopup.isLeft ? 0 : paper.width - popupWindow.width, notificationPopup.isTop ? (BarState.barShown ? BarStyle.barHeight : 0) : paper.height - popupWindow.height)
                     property real out: Notifications.popupList.length > 0 && listview.contentHeight > 0 ? 1 : 0
                     Behavior on out { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
                     width: parent.width * out

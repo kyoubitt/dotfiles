@@ -66,9 +66,10 @@ Scope {
             implicitWidth: 300; implicitHeight: 460
             WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "quickshell:umbra-shot-card"
             mask: Region { item: card }
-            BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? card : null; radius: BarStyle.radiusLarge }
+            SoftWallpaper { id: wall; screen: Qt.size(win.screen.width, win.screen.height); on: BarStyle.blur }
             GlassPane {
                 id: card
+                backdrop: wall.ready ? wall : null; bend: 0; origin: Qt.point(wall.width - win.width + x, wall.height - win.height + y)
                 readonly property real ratio: pic.implicitHeight > 0 ? pic.implicitWidth / pic.implicitHeight : 1.6
                 readonly property real picH: Math.max(60, Math.min(160, 228 / ratio))
                 width: 248; height: picH + 20 + 38 + (told.visible ? told.height + 8 : 0); radius: BarStyle.radiusLarge

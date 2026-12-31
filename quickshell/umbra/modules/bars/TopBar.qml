@@ -117,6 +117,7 @@ Scope {
 
             // One tab. While its popup is open it widens to the popup's width and the popup carries on below it, so the
             // two read as one sheet growing out of the edge (BarPopupHost draws the lower part).
+            SoftWallpaper { id: paper; screen: Qt.size(win.modelData.width, win.modelData.height); on: BarStyle.frosted }
             component Tab: Item {
                 id: tab
                 required property string side
@@ -134,6 +135,7 @@ Scope {
                 property alias glass: glass
                 GlassSheet {
                     id: glass
+                    wall: paper; offset: Qt.point(tab.x, content.y)
                     anchors.fill: parent; visible: !win.strip && !(tab.primary && (BarState.popupTaken && tab.sheet.p > 0 || tab.hosts && BarState.islandTaken))
                     radius: Math.min(BarStyle.radiusSheet, height / 2)
                     readonly property real p: tab.primary ? tab.grown.p : 0
@@ -184,7 +186,6 @@ Scope {
             WlrLayershell.namespace: "quickshell:umbra-bar-top"
             // what the compositor softens behind the glass
             BackgroundEffect.blurRegion: Region {
-                Region { item: BarStyle.frosted && (win.onScreen && win.strip && !BarState.editingBar) ? stripPane : null }
                 component TabBlur: SheetBlur { required property Item tab; sheet: tab.glass; on: BarStyle.frosted && win.onScreen && tab.glass.visible && !BarState.editingBar; at: Qt.point(tab.x, 0) }
                 TabBlur { tab: left }
                 TabBlur { tab: centre }
@@ -235,7 +236,7 @@ Scope {
                     onTapped: point => { BarState.sidebar = ""; GlobalStates.barPopup = { kind: "desktopmenu", x: Math.round(point.scenePosition.x - 20), y: BarStyle.underBar, tab: "" } }
                 }
 
-                GlassPane { id: stripPane; visible: win.strip; width: parent.width; height: win.barHeight; radius: 0; color: BarStyle.glassClear }
+                GlassPane { id: stripPane; visible: win.strip; width: parent.width; height: win.barHeight; radius: 0; color: BarStyle.glassClear; backdrop: paper.ready ? paper : null; bend: 0; origin: Qt.point(0, content.y) }
                 Tab { id: left; side: "left" }
                 Tab { id: right; side: "right"; x: parent.width - width }
                 // in the middle, unless a long song title needs the room

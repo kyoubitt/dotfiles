@@ -66,6 +66,7 @@ Translator 1.0 Translator.qml
 BarBlock 1.0 BarBlock.qml
 RollingNumber 1.0 RollingNumber.qml
 GlassPane 1.0 GlassPane.qml
+SoftWallpaper 1.0 SoftWallpaper.qml
 GlassSheet 1.0 GlassSheet.qml
 SheetBlur 1.0 SheetBlur.qml
 BarItem 1.0 BarItem.qml

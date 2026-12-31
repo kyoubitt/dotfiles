@@ -105,7 +105,8 @@ Scope {
                 HoverHandler { id: holdHover }
             }
 
-            GlassSheet { id: glass; visible: panel.visible; edge: win.onRight ? "right" : "left"; x: panel.x; y: panel.y; width: panel.width; height: panel.height }
+            SoftWallpaper { id: paper; screen: Qt.size(win.width, win.height); on: BarStyle.blur }
+            GlassSheet { id: glass; wall: paper; visible: panel.visible; edge: win.onRight ? "right" : "left"; x: panel.x; y: panel.y; width: panel.width; height: panel.height }
             BackgroundEffect.blurRegion: SheetBlur { sheet: glass }
             Item {
                 id: panel

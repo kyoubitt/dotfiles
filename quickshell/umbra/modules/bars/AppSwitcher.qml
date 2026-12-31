@@ -182,8 +182,8 @@ Scope {
             }
             onVisibleChanged: if (visible) keys.forceActiveFocus()
 
-            property Item glass: null
-            BackgroundEffect.blurRegion: Region { item: !BarStyle.blur || !root.revealed ? null : root.look === "flip" ? veil : win.glass; radius: root.look === "flip" ? 0 : BarStyle.radiusPane }
+            BackgroundEffect.blurRegion: Region { item: BarStyle.blur && root.revealed && root.look === "flip" ? veil : null }
+            SoftWallpaper { id: wall; screen: Qt.size(win.width, win.height); on: BarStyle.blur && root.open && root.look !== "flip" }
             Loader { anchors.fill: parent; active: root.open && win.mine && root.look !== "none"; sourceComponent: ({ list: listLook, row: rowLook })[root.look] ?? flipLook }
 
             // ---- Circle: all windows round a circle, the chosen one in front
@@ -249,12 +249,11 @@ Scope {
                     }
                     Item {
                         id: panel
-                        Component.onCompleted: win.glass = panel
                         anchors.centerIn: parent; width: box.plan.w + 32; height: box.plan.h + 32
                         opacity: root.revealed ? 1 : 0; scale: root.revealed ? 1 : 0.97
                         Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
                         Behavior on scale { NumberAnimation { duration: BarStyle.ms(150); easing.type: Easing.OutCubic } }
-                        GlassPane { anchors.fill: parent }
+                        GlassPane { anchors.fill: parent; backdrop: wall.ready ? wall : null; bend: 0; origin: Qt.point(parent.x, parent.y) }
                         // the plate slides to the chosen one
                         Rectangle {
                             readonly property var to: box.plan.at[root.index] ?? { x: 0, y: 0, w: 0, h: 0 }
@@ -304,7 +303,6 @@ Scope {
                 Item {
                     Rectangle {
                         id: panel
-                        Component.onCompleted: win.glass = panel
                         readonly property int line: 48
                         anchors.centerIn: parent
                         width: Math.min(win.width - 80, 620); height: Math.min(win.height - 160, root.entries.length * line + 20)
@@ -313,7 +311,7 @@ Scope {
                         scale: root.revealed ? 1 : 0.97
                         Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } }
                         Behavior on scale { NumberAnimation { duration: BarStyle.ms(130); easing.type: Easing.OutCubic } }
-                        GlassPane { anchors.fill: parent }
+                        GlassPane { anchors.fill: parent; backdrop: wall.ready ? wall : null; bend: 0; origin: Qt.point(parent.x, parent.y) }
                         ListView {
                             anchors { fill: parent; margins: 10 }
                             clip: true; model: root.entries; currentIndex: root.index; boundsBehavior: Flickable.StopAtBounds

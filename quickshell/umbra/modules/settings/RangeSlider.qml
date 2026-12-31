@@ -1,7 +1,7 @@
 import QtQuick
 import qs.modules.bars
 
-// A number with a range: a thin track, a glass thumb and the value beside it. Drag, click, or roll the wheel over it.
+// A number with a range: Orbit's thin line, a thumb while the pointer is on it, and the value beside it. Drag, click, or roll the wheel over it.
 Item {
     id: root
     property real value: 0
@@ -17,12 +17,13 @@ Item {
 
     Rectangle {
         id: track
-        width: parent.width - Math.max(58, said.implicitWidth + 14); height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter
-        color: BarStyle.cardHigh
-        Rectangle { width: thumb.x + thumb.width / 2; height: 6; radius: 3; color: BarStyle.accent }
+        width: parent.width - Math.max(58, said.implicitWidth + 14); height: 5; radius: 2.5; anchors.verticalCenter: parent.verticalCenter
+        color: BarStyle.track
+        Rectangle { width: thumb.x + thumb.width / 2; height: 5; radius: 2.5; color: thumb.visible ? BarStyle.accent : BarStyle.text }
         Rectangle {
             id: thumb
-            property real size: area.pressed ? 22 : 18
+            property real size: area.pressed ? 18 : 14
+            visible: area.containsMouse || area.pressed
             width: size; height: size; radius: size / 2; anchors.verticalCenter: parent.verticalCenter
             x: 10 + (track.width - 20) * root.at - width / 2
             color: BarStyle.text
@@ -33,6 +34,7 @@ Item {
     BarText { id: said; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: root.value + root.unit; font.weight: Font.DemiBold }
     MouseArea {
         id: area
+        hoverEnabled: true
         width: track.width; height: parent.height; cursorShape: Qt.PointingHandCursor; preventStealing: true
         onPressed: m => root.put(m.x)
         onPositionChanged: m => { if (pressed) root.put(m.x) }

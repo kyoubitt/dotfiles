@@ -22,12 +22,9 @@ Item {
     // pipeline's colPrimary, which read as washed-out/near-white.
     property color accentColor: WallustColors.cyan
 
-    // This toast window's own absolute screen origin (fixed, set by
-    // ToastManager.qml) - composed with this card's own position within
-    // that window (via mapToItem) to align backdrop blur correctly even as
-    // toasts stack/reorder.
-    property real windowScreenX: 0
-    property real windowScreenY: 0
+    // the softened wallpaper of its window, and where this toast is on the screen
+    property SoftWallpaper behind: null
+    property point place
 
     signal dismissed()
     signal copyRequested()
@@ -77,7 +74,7 @@ Item {
         antialiasing: true
         readonly property color tone: root.isError ? BarStyle.danger : BarStyle.accent
         color: "transparent"
-        GlassPane { anchors.fill: parent; radius: card.radius }
+        GlassPane { anchors.fill: parent; radius: card.radius; backdrop: root.behind?.ready ? root.behind : null; bend: 0; origin: Qt.point(root.place.x + card.x, root.place.y + card.y) }
 
         MouseArea {
             id: mouseArea

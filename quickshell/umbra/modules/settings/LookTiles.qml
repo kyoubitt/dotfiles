@@ -25,9 +25,9 @@ Row {
                     x: Math.round(parent.width * 0.2); width: Math.round(parent.width * 0.6); height: 74
                     ShaderEffectSource { id: piece; visible: false; sourceItem: pic; sourceRect: Qt.rect(pane.x, 0, pane.width, pane.height); width: pane.width; height: pane.height }
                     MultiEffect { anchors.fill: parent; visible: tile.v === "frosted"; source: piece; blurEnabled: true; blur: 1; blurMax: 28; autoPaddingEnabled: false }
-                    GlassSheet { anchors.fill: parent; radius: 14; flare: 10; color: Qt.alpha(BarStyle.surface, tile.v === "dark" ? 1 : tile.v === "clear" ? 0.38 : 0.6) }
+                    GlassSheet { anchors.fill: parent; radius: 14; flare: 10; color: Qt.alpha(tile.v === "dark" ? BarStyle.surface : BarStyle.deepShade, BarStyle.thick(BarStyle.deepShade, 0.73, tile.v)) }
                     BarText { x: 14; y: 8; text: "Aa"; font.pixelSize: BarStyle.px(24); font.weight: Font.Bold }
-                    Rectangle { x: 14; y: 50; width: pane.width - 28; height: 6; radius: 3; color: BarStyle.cardHigh; Rectangle { width: parent.width * 0.6; height: 6; radius: 3; color: BarStyle.accent } }
+                    Rectangle { x: 14; y: 50; width: pane.width - 28; height: 6; radius: 3; color: BarStyle.track; Rectangle { width: parent.width * 0.6; height: 6; radius: 3; color: BarStyle.text } }
                 }
             }
             Rectangle { width: parent.width; height: 104; radius: BarStyle.radiusMedium; color: "white"; opacity: hov.hovered && !tile.on ? 0.08 : 0 }

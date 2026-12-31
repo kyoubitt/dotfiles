@@ -520,8 +520,10 @@ Item {
             // the glass rises with the icon that grows, so it never sticks out
             property real rise: window.pointerSlotX !== null ? Math.max(0, 15 * root.d + root.iconSize * (1 + root.magnifyGain) - window.dockHeight) : 0
             Behavior on rise { NumberAnimation { duration: IrisStyle.duration(120); easing.type: IrisStyle.feedbackEasing } }
+            SoftWallpaper { id: paper; screen: Qt.size(root.width, root.height); on: BarStyle.frosted }
             GlassSheet {
                 id: sheet
+                wall: paper; offset: Qt.point(window.x, window.y)
                 visible: root.tileStyle && dock.opacity > 0.01 && window.edgeOffset > -window.dockHeight
                 edge: root.edge
                 color: BarStyle.glassClear
@@ -533,6 +535,7 @@ Item {
                 id: pane
                 visible: !root.tileStyle && dock.opacity > 0.01 && window.edgeOffset > -window.dockHeight
                 color: BarStyle.glassClear; radius: dock.radius
+                backdrop: paper.ready ? paper : null; bend: 0; origin: Qt.point(window.x + x, window.y + y)
                 x: dock.x; y: dock.y; width: dock.width; height: dock.height
                 opacity: dock.opacity
             }
@@ -1134,6 +1137,7 @@ Item {
             IrisMorphSurface {
                 id: menu
                 z: -1
+                wall: paper; offset: Qt.point(window.x, window.y)
                 open: window.menuOpen
                 motionSurface: "menus"
                 origin: window.menuOriginRect

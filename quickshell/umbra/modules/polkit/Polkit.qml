@@ -15,7 +15,6 @@ LazyLoader {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         WlrLayershell.layer: WlrLayer.Overlay
         exclusionMode: ExclusionMode.Ignore
-        BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? content.pane : null; radius: BarStyle.radiusPane }
         PolkitContent { id: content; anchors.fill: parent }
     }
 }

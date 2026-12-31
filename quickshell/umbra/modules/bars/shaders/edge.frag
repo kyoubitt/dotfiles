@@ -18,7 +18,11 @@ layout(std140, binding = 0) uniform buf {
     float rim;
     vec4 glow;          // premultiplied: a light laid over the glass
     float glowDeep;     // how far from the edge it reaches
+    vec2 origin;        // where this item is on the screen
+    vec2 screen;
+    float brings;       // 1: it brings the softened wallpaper itself, 0: the compositor shows what is behind
 };
+layout(binding = 1) uniform sampler2D backdrop;
 
 float join(float a, float b, float r) {
     vec2 u = max(vec2(r - a, r - b), vec2(0.0));
@@ -59,5 +63,6 @@ void main() {
     light += max(rim - 1.3, 0.0) * 0.035 * smoothstep(0.6, 0.0, at.y / body.y);
     vec4 lamp = glow * (1.0 - smoothstep(glowDeep, glowDeep * 1.8, at.y));
     vec4 glass = tint * (1.0 - lamp.a) + lamp;
+    if (brings > 0.5) glass = vec4(texture(backdrop, clamp((origin + p) / screen, 0.001, 0.999)).rgb * (1.0 - glass.a) + glass.rgb, 1.0);
     fragColor = (glass * (1.0 - light) + vec4(light)) * cover * qt_Opacity;
 }

@@ -28,7 +28,6 @@ PanelWindow {
     mask: Region { item: topBarHole; intersection: Intersection.Xor }
     BackgroundEffect.blurRegion: Region {
         SheetBlur { sheet: glass }
-        Region { item: BarStyle.blur && launcherWindow.isVisible && !glass.visible ? bgCard : null; radius: container.dynamicCornerRadius }
     }
 
     anchors {
@@ -1020,8 +1019,9 @@ PanelWindow {
     }
 
     // the part of the launcher that is out of its edge
+    SoftWallpaper { id: paper; screen: Qt.size(launcherWindow.width, launcherWindow.height); on: BarStyle.blur }
     GlassSheet {
-        id: glass
+        id: glass; wall: paper
         edge: ["left", "right"].includes(launcherWindow.attachEdge) ? launcherWindow.attachEdge : "bottom"
         visible: ["left", "right", "bottom"].includes(launcherWindow.attachEdge) && container.animProgress > 0.01
         radius: container.dynamicCornerRadius
@@ -1070,7 +1070,7 @@ PanelWindow {
             radius: container.dynamicCornerRadius
             color: "transparent"
             clip: true
-            GlassPane { anchors.fill: parent; radius: bgCard.radius; visible: !glass.visible }
+            GlassPane { anchors.fill: parent; radius: bgCard.radius; visible: !glass.visible; backdrop: paper.ready ? paper : null; bend: 0; origin: Qt.point(container.x, container.y) }
 
             Item {
                 id: contentContainer

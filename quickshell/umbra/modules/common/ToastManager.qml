@@ -276,19 +276,11 @@ Scope {
                 item: toastColumn
             }
             
-            BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? toastColumn : null; radius: BarStyle.radiusMedium }
+            SoftWallpaper { id: wall; screen: Qt.size(popup.screen?.width ?? 1920, popup.screen?.height ?? 1080); on: BarStyle.blur }
 
             implicitHeight: toastColumn.implicitHeight + 20
             color: "transparent"
 
-            // This window's own absolute screen origin - fixed, since it's
-            // anchored top+left+right (full width) with a 10px top margin.
-            // Wayland's layer-shell protocol doesn't hand a client its own
-            // placed position back, so each toast composes this with its
-            // own mapToItem(null, ...) position to get its true screen
-            // position for backdrop blur alignment.
-            readonly property real screenX: 0
-            readonly property real screenY: 10
             
             ColumnLayout {
                 id: toastColumn
@@ -311,8 +303,7 @@ Scope {
                         duration: modelData.duration
                         source: modelData.source
                         accentColor: modelData.accentColor
-                        windowScreenX: popup.screenX
-                        windowScreenY: popup.screenY
+                        behind: wall; place: Qt.point(toastColumn.x + x, popup.margins.top + (BarState.barShown ? BarStyle.barHeight : 0) + toastColumn.y + y)
 
                         opacity: 1
                         scale: 1

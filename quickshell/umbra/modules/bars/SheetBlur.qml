@@ -7,7 +7,7 @@ Region {
     required property var sheet
     property bool on: sheet.visible
     property point at: Qt.point(sheet.x, sheet.y)
-    readonly property bool live: BarStyle.blur && on && sheet.width >= 1 && sheet.height >= 1
+    readonly property bool live: BarStyle.blur && on && !sheet.brings && sheet.width >= 1 && sheet.height >= 1
     readonly property string e: sheet.edge
     readonly property int r: sheet.after > 0 || sheet.r < 1 ? 0 : Math.round(sheet.r) + 2        // a little inside the drawn corner, whose edge is smooth and this one is not
     readonly property int f: sheet.before > 0 ? 0 : Math.round(sheet.f)

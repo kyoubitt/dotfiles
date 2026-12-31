@@ -9,7 +9,7 @@ import qs.services
 import qs.modules.common
 
 // One pill for volume, brightness, the microphone and Caps Lock: it appears on the screen you are working on and changes
-// shape from one to the other. The level is liquid and moves with the song; drag it, scroll on it, press the speaker to
+// shape from one to the other. The level is a thin line, like Orbit's; drag it, scroll on it, press the speaker to
 // mute. `ipc call osd display <kind> [percent]` shows one for testing.
 Scope {
     id: root
@@ -108,15 +108,16 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             readonly property bool upright: root.position === "side"
             implicitWidth: upright ? 110 : 420
-            implicitHeight: upright ? 380 : 110 + root.lift
+            implicitHeight: upright ? 380 : root.position === "top" ? BarStyle.underBar + 90 : 110 + root.lift
             anchors { top: root.position === "top"; bottom: root.position === "bottom"; right: win.upright }
             WlrLayershell.namespace: "quickshell:umbra-osd"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region { item: root.shown ? pill : null }              // only the pill itself takes the pointer
-            BackgroundEffect.blurRegion: Region { item: BarStyle.blur && pill.visible ? pill : null; radius: pill.round }
+            // it brings its own softened wallpaper: the corners stay smooth over a window
+            SoftWallpaper { id: wall; screen: Qt.size(win.modelData.width, win.modelData.height); on: BarStyle.blur }
 
-            // one pill for all of it: it changes shape instead of closing and opening. It fades in where it stands: its blur cannot keep up with a slide.
+            // one pill for all of it: it changes shape instead of closing and opening. It fades in where it stands.
             Item {
                 id: pill
                 readonly property bool level: root.kind === "volume" || root.kind === "brightness"
@@ -133,29 +134,31 @@ Scope {
                 opacity: there
                 visible: out > 0.01
 
-                GlassPane { anchors.fill: parent; radius: pill.round }
+                GlassPane {
+                    anchors.fill: parent; radius: pill.round; color: BarStyle.glassPill; bend: 0; backdrop: wall.ready ? wall : null
+                    origin: Qt.point(pill.x + (win.upright ? wall.width - win.width : (wall.width - win.width) / 2), pill.y + (win.upright ? (wall.height - win.height) / 2 : root.position === "top" ? 0 : wall.height - win.height))
+                }
 
-                // the song moves the front of the level; without one a change makes it slosh and come to rest
-                SoundLevels { id: ear; live: root.shown && win.mine && root.kind === "volume" && NowPlaying.isPlaying && !root.muted }
-                property real slosh: 0
-                property real clock: 0
-                FrameAnimation { running: pill.visible && pill.level && (pill.slosh > 0 || ear.loud > 0); onTriggered: pill.clock += Math.min(0.05, frameTime) }
-                NumberAnimation { id: still; target: pill; property: "slosh"; from: 1; to: 0; duration: BarStyle.ms(900); easing.type: Easing.OutCubic }
                 property real shownLevel: Math.max(0, Math.min(1, root.value))
                 Behavior on shownLevel { enabled: !grip.pressed && pill.there > 0; NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
-                Connections { target: root; function onChanged(): void { if (pill.level) still.restart(); else turn.restart() } }
+                Connections { target: root; function onChanged(): void { if (!pill.level) turn.restart() } }
 
-                ShaderEffect {
-                    anchors { fill: parent; margins: 5 }
-                    opacity: pill.level ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: BarStyle.motionNormal } }
-                    property vector2d itemSize: Qt.vector2d(width, height)
-                    property color toneA: Qt.hsva(BarStyle.accent.hsvHue, Math.min(1, BarStyle.accent.hsvSaturation * 1.7), BarStyle.accent.hsvValue * 0.5, 1)
-                    property color toneB: Qt.hsva(BarStyle.accent.hsvHue, Math.min(1, BarStyle.accent.hsvSaturation * 1.45), BarStyle.accent.hsvValue * 0.86, 1)
-                    property vector4d params: Qt.vector4d(pill.shownLevel, 0.6 + 3.4 * pill.slosh + 9 * Math.min(1, ear.loud * 1.6), pill.clock, Math.max(0, pill.round - 5))
-                    property vector4d more: Qt.vector4d(win.upright ? 1 : 0, 0.95, 0, 0)
-                    fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
+                // the level: Orbit's line
+                Item {
+                    id: track
+                    readonly property bool lit: grip.containsMouse || grip.pressed
+                    visible: pill.level
+                    x: win.upright ? (pill.width - 6) / 2 : 58; y: win.upright ? 52 : 38
+                    width: win.upright ? 6 : pill.width - x - 22; height: win.upright ? pill.height - y - 58 : 6
+                    Rectangle { anchors.fill: parent; radius: 3; color: BarStyle.track }
+                    Rectangle {
+                        width: win.upright ? 6 : Math.round(track.width * pill.shownLevel); height: win.upright ? Math.round(track.height * pill.shownLevel) : 6
+                        anchors.bottom: parent.bottom; radius: 3; color: track.lit ? BarStyle.accent : BarStyle.text
+                    }
+                    Rectangle {
+                        visible: track.lit; width: 14; height: 14; radius: 7; color: BarStyle.text
+                        x: win.upright ? -4 : Math.round(track.width * pill.shownLevel) - 7; y: win.upright ? Math.round(track.height * (1 - pill.shownLevel)) - 7 : -4
+                    }
                 }
 
                 // the sign: a speaker, a sun whose rays grow, or a switch that turns over
@@ -195,12 +198,12 @@ Scope {
                 }
 
                 // lying: which speaker, and the number at the end. Upright: only the number, on top.
-                BarText { visible: pill.level && !win.upright; x: 58; width: pill.width - x - 78; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: root.detail; font.weight: Font.Medium }
+                BarText { visible: pill.level && !win.upright; x: 58; y: 10; width: pill.width - x - 78; elide: Text.ElideRight; text: root.detail; font.weight: Font.Medium }
                 Item {
                     visible: pill.level
                     readonly property bool number: /^\d+%$/.test(root.text)
                     width: number ? digits.implicitWidth : word.implicitWidth; height: 24
-                    x: win.upright ? (pill.width - width) / 2 : pill.width - width - 22; y: win.upright ? 16 : 18
+                    x: win.upright ? (pill.width - width) / 2 : pill.width - width - 22; y: win.upright ? 16 : 8
                     RollingNumber { id: digits; visible: parent.number; anchors.verticalCenter: parent.verticalCenter; value: parseInt(root.text) || 0; pixelSize: BarStyle.px(win.upright ? 16 : 18); weight: Font.Bold }
                     BarText { id: word; visible: !parent.number; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.pixelSize: BarStyle.px(win.upright ? 11 : 15); font.weight: Font.Bold }
                 }
@@ -218,12 +221,12 @@ Scope {
                         if (!pill.level) return
                         const by = win.upright ? from - m.y : m.x - from
                         if (Math.abs(by) > 4) dragged = true
-                        if (dragged) root.put(at + by / (win.upright ? pill.height : pill.width))
+                        if (dragged) root.put(at + by / (win.upright ? track.height : track.width))
                     }
                     // a press beside the sign goes there, on the sign it mutes
                     onReleased: m => {
                         const onSign = win.upright ? m.y > pill.height - 56 : m.x < 56
-                        if (!dragged) { if (!pill.level || onSign) root.flip(); else root.put(win.upright ? 1 - m.y / pill.height : m.x / pill.width) }
+                        if (!dragged) { if (!pill.level || onSign) root.flip(); else root.put(win.upright ? 1 - (m.y - track.y) / track.height : (m.x - track.x) / track.width) }
                         hide.restart()
                     }
                     onWheel: w => root.put(root.value + (w.angleDelta.y > 0 ? 0.02 : -0.02))

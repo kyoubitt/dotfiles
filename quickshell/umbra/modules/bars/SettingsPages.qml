@@ -33,14 +33,14 @@ QtObject {
         // ---- Look
         { head: "Look", name: "Glass", icon: "blur_on", blurb: "What panels, bar and windows are made of", groups: [
             { title: "", rows: [
-                { t: "looktiles", icon: "blur_on", label: "Glass", hint: "Clear: bar and dock see-through. Frosted: softer. Dark: solid. The file manager follows", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
+                { t: "looktiles", icon: "blur_on", label: "Glass", hint: "Clear: see-through and sharp. Frosted: blurred. Dark: solid. The file manager follows", path: "bars.glass.style", def: "frosted", opts: BarStyle.looks.map(k => ({ v: k.v, l: k.l })) } ] },
             { title: "Fine-tune", rows: [
                 { t: "glasspreview", label: "" },
-                { t: "step", icon: "opacity", hint: "Raise it if text is hard to read", label: "Darkness", path: "bars.glassTint", min: 0, max: 100, by: 5, def: 65, unit: "%" },
+                { t: "step", icon: "opacity", hint: "0 is as thin as text can still be read on", label: "Darkness", path: "bars.glassTint", min: 0, max: 100, by: 5, def: 65, unit: "%" },
                 { t: "step", icon: "flare", hint: "From above, as if a lamp hung over it", label: "Light on the glass", path: "bars.glass.rim", min: 0, max: 200, by: 10, def: 100, unit: "%" },
                 { t: "step", icon: "lens_blur", hint: "The round buttons of the power menu", label: "Bend", path: "bars.glass.bend", min: 0, max: 200, by: 10, def: 100, unit: "%" },
                 { t: "choice", icon: "water_drop", hint: "White is milk glass", label: "Tint", path: "bars.glass.tint", def: "theme", opts: [{ v: "theme", l: "Theme" }, { v: "clear", l: "Clear" }, { v: "black", l: "Black" }, { v: "white", l: "White" }, { v: "accent", l: "Accent" }] },
-                { t: "toggle", icon: "blur_on", hint: "Softens the wallpaper behind the glass", label: "Blur", path: "bars.glass.blur", def: true } ] } ] },
+                { t: "toggle", icon: "blur_on", hint: "Frosted only: softens the wallpaper behind it", label: "Blur", path: "bars.glass.blur", def: true } ] } ] },
         { head: "Look", name: "Theme", icon: "format_paint", blurb: "Everything takes its colours from here", groups: [
             { title: "", rows: [
                 { t: "themes", icon: "format_paint", hint: "From wallpaper takes the colours of the picture", label: "Theme", keep: true },

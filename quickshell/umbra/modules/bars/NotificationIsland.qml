@@ -62,6 +62,7 @@ Scope {
         id: win
         readonly property var sheet: BarState.island
         readonly property real pad: 18
+        readonly property SoftWallpaper paper: wall
         visible: root.calm && (root.open || sheet.p > 0.001)
         screen: Quickshell.screens.find(s => s.name === GlobalStates.focusedScreen?.name) ?? Quickshell.screens[0]
         color: "transparent"
@@ -81,17 +82,18 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region { item: message }
 
-        BackgroundEffect.blurRegion: root.under ? floating : hanging
+        BackgroundEffect.blurRegion: root.under ? null : hanging
         SheetBlur { id: hanging; sheet: body }
-        Region { id: floating; item: BarStyle.blur && body.visible ? body : null; radius: BarStyle.radiusSheet }
+        SoftWallpaper { id: wall; screen: Qt.size(win.screen.width, win.screen.height); on: BarStyle.blur }
         GlassSheet {
             id: body
             // the bar's middle tab grown down, or out of the bare edge when the bar is away
             readonly property real head: !root.under && BarState.barShown && !BarState.covered ? BarStyle.barHeight : 0     // the tab's part
             y: root.under ? BarStyle.barHeight + BarState.middle.drop + BarStyle.gutter : BarStyle.strip ? head : 0
             bare: root.under
+            wall: win.paper; offset: Qt.point((win.paper.width - win.width) / 2, 0)
             color: BarStyle.pouring(win.sheet.p)
-            GlassPane { visible: root.under; anchors.fill: parent; radius: BarStyle.radiusSheet }
+            GlassPane { visible: root.under; anchors.fill: parent; radius: BarStyle.radiusSheet; backdrop: wall.ready ? wall : null; bend: 0; origin: Qt.point((wall.width - win.width) / 2 + body.x, body.y) }
             visible: win.sheet.p > 0.001
             width: root.under ? win.sheet.w : win.sheet.width; height: (BarStyle.strip ? 0 : head) + win.sheet.drop
             x: Math.round((win.width - width) / 2)

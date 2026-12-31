@@ -46,7 +46,7 @@ Singleton {
     }
 
     // Eclipse, the file manager, is made of the same glass: this is where it reads it
-    readonly property string glass: JSON.stringify({ shade: String(BarStyle.surface), tint: Math.round(BarStyle.glassTint * 1000) / 1000 })
+    readonly property string glass: JSON.stringify({ shade: String(BarStyle.ground), tint: Math.round(BarStyle.glassTint * 1000) / 1000 })
     onGlassChanged: tell.restart()
     Timer { id: tell; running: true; interval: 700; onTriggered: if (Config.ready) glassFile.setText(root.glass + "\n") }
     FileView { id: glassFile; path: Quickshell.env("HOME") + "/.local/state/umbra/glass.json"; printErrors: false }

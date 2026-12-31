@@ -47,10 +47,11 @@ Scope {
             anchors { left: true; right: true; top: true; bottom: true }
             WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "quickshell:umbra-record-pill"
             mask: Region { item: pill }
-            BackgroundEffect.blurRegion: Region { item: BarStyle.blur ? pill : null; radius: pill.radius }
+            SoftWallpaper { id: wall; screen: Qt.size(win.width, win.height); on: BarStyle.blur }
 
             GlassPane {
                 id: pill
+                backdrop: wall.ready ? wall : null; bend: 0
                 property bool ready: false
                 property point from
                 width: row.width + 12; height: row.height + 12; radius: Math.min(width, height) / 2
