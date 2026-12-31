@@ -54,7 +54,7 @@ def no_password():
 def fresh():
     fake("sparse"); fake("shell", "/bin/bash"); old_configs(); fake("slow", "0.01"); os.environ.update(WAYLAND_DISPLAY="wayland-0", UMBRA_KIOSK="1") # the window on a text console
     plan = lines("--plan"); kinds = {k: [e for e in plan if e["t"] == k] for k in ("about", "package", "sizes", "move", "end")}
-    is_("it knows it is new", not kinds["about"][0]["installed"]); is_("all packages are listed", len(kinds["package"]) == 81)
+    is_("it knows it is new", not kinds["about"][0]["installed"]); is_("all packages are listed", len(kinds["package"]) == 83)
     is_("the sizes are there", kinds["sizes"][0]["packages"] > 60 and kinds["sizes"][0]["wallpapers"] > 700)
     is_("what is moved is shown", [e["from"] for e in kinds["move"]] == ["~/.config/niri", "~/.config/fish"])
     i = Install(answers="themes=yes\nskip=cava kitty\n", look=None); i.until("waiting")

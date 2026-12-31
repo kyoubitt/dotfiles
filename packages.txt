@@ -70,6 +70,8 @@ wl-clipboard                        clipboard
 cliphist                            clipboard history
 ydotool                             pastes from the clipboard history
 wireplumber                         sound
+pipewire-pulse                      sound in browsers and most apps
+bluez                               Bluetooth
 pavucontrol                         sound mixer
 brightnessctl                       screen brightness
 cava                                moving sound bars

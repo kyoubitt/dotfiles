@@ -18,7 +18,7 @@ exit 0
   · Building ttf-material-symbols-variable-git
   ✓ What the desktop needs
   · Apps, fonts and extras
-  · Installing 58 packages
+  · Installing 60 packages
   · That didn't go through in one go. Updating the system, then trying each one
   · Installing fastfetch
   · Installing ghostty
@@ -61,6 +61,8 @@ exit 0
   · Installing cliphist
   · Installing ydotool
   · Installing wireplumber
+  · Installing pipewire-pulse
+  · Installing bluez
   · Installing pavucontrol
   · Installing brightnessctl
   · Installing cava
@@ -137,8 +139,8 @@ pacman -S --needed --noconfirm yay
 yay -S --needed --noconfirm --ignore noctalia-qs wallust
 yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
-sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
-pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
 sudo pacman -Syu --noconfirm
 pacman -Syu --noconfirm
 sudo pacman -S --needed --noconfirm fastfetch
@@ -223,6 +225,10 @@ sudo pacman -S --needed --noconfirm ydotool
 pacman -S --needed --noconfirm ydotool
 sudo pacman -S --needed --noconfirm wireplumber
 pacman -S --needed --noconfirm wireplumber
+sudo pacman -S --needed --noconfirm pipewire-pulse
+pacman -S --needed --noconfirm pipewire-pulse
+sudo pacman -S --needed --noconfirm bluez
+pacman -S --needed --noconfirm bluez
 sudo pacman -S --needed --noconfirm pavucontrol
 pacman -S --needed --noconfirm pavucontrol
 sudo pacman -S --needed --noconfirm brightnessctl
@@ -294,6 +300,8 @@ systemctl --user enable low-battery-notify.service
 systemctl --user enable cliphist.service
 sudo systemctl enable --now NetworkManager
 systemctl enable --now NetworkManager
+sudo systemctl enable --now bluetooth
+systemctl enable --now bluetooth
 sudo chsh -s /mnt/bin/fish USER
 chsh -s /mnt/bin/fish USER
 niri validate

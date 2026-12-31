@@ -18,7 +18,7 @@ exit 0
   · Building ttf-material-symbols-variable-git
   ✓ What the desktop needs
   · Apps, fonts and extras
-  · Installing 58 packages
+  · Installing 60 packages
   · Building maplemono-nf-cn
   · Building ttf-roboto-flex
   · Building ttf-gabarito-git
@@ -77,8 +77,8 @@ pacman -S --needed --noconfirm yay
 yay -S --needed --noconfirm --ignore noctalia-qs wallust
 yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
-sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
-pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pipewire-pulse bluez pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
 yay -S --needed --noconfirm --ignore noctalia-qs maplemono-nf-cn
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-roboto-flex
 yay -S --needed --noconfirm --ignore noctalia-qs ttf-gabarito-git
@@ -118,6 +118,8 @@ systemctl --user enable low-battery-notify.service
 systemctl --user enable cliphist.service
 sudo systemctl enable --now NetworkManager
 systemctl enable --now NetworkManager
+sudo systemctl enable --now bluetooth
+systemctl enable --now bluetooth
 niri validate
 --- in home
 ./.cache/umbra-install-DATE.log

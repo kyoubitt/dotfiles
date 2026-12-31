@@ -170,7 +170,8 @@ get_repo() {
 listed() { awk -v part="[$1]" '/^\[/ {on = $1 == part; next} on && NF && !/^#/ {print $1}' "$REPO/packages.txt"; }
 
 # by its own name: pacman also answers for another package that provides it
-wanted() { grep -vxF -f <(printf '%s\n' "${SKIP[@]:-/}"); } # without what was turned off in the app
+# without what was turned off in the app; and pulseaudio, where someone has it, does the same work and can't be there together with ours
+wanted() { grep -vxF -f <(printf '%s\n' "${SKIP[@]:-/}"; ! has_package pulseaudio || echo pipewire-pulse); }
 has_package() { [[ "$(pacman -Qq "$1" 2> /dev/null)" == "$1" ]]; }
 
 missing_of() {
