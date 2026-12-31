@@ -2,18 +2,18 @@
 # Symbols are written as codes (\uE0B6 round end, \U000F0F64 the eclipse) so no editor can lose them.
 add_newline = true
 format = """
-[\uE0B6](fg:#CA8B4F)$username$hostname$directory$git_branch$git_status[ \U000F0F64 ](bg:#332314 fg:#CA8B4F)$time[\uE0B4](fg:#3E3C39)
+[\uE0B6](fg:#7C9267)$username$hostname$directory$git_branch$git_status[ \U000F0F64 ](bg:#3B4034 fg:#7C9267)$time[\uE0B4](fg:#564847)
 $character"""
 
 [username]
 show_always = true
 format = "[$user ]($style)"
-style_user = "bold bg:#CA8B4F fg:#000000"
-style_root = "bold bg:#e5534b fg:#000000"
+style_user = "bold bg:#7C9267 fg:#252523"
+style_root = "bold bg:#e5534b fg:#252523"
 
 [hostname]
 ssh_only = true
-format = "[on $hostname ](bg:#CA8B4F fg:#000000)"
+format = "[on $hostname ](bg:#7C9267 fg:#252523)"
 
 [directory]
 truncation_length = 3
@@ -21,15 +21,15 @@ truncate_to_repo = false
 truncation_symbol = "../"
 home_symbol = "~"
 read_only = " \uF023"
-format = "[ $path$read_only ](bg:#3E3C39 fg:#F6EDE1)"
+format = "[ $path$read_only ](bg:#564847 fg:#E8B2B3)"
 
 [git_branch]
 symbol = "\uE0A0 "
 truncation_length = 24
-format = "[ $symbol$branch ](bg:#332314 fg:#F6EDE1)"
+format = "[ $symbol$branch ](bg:#3B4034 fg:#E8B2B3)"
 
 [git_status]
-format = "([$all_status$ahead_behind ](bg:#332314 fg:#CA8B4F))"
+format = "([$all_status$ahead_behind ](bg:#3B4034 fg:#7C9267))"
 conflicted = "!"
 modified = "*"
 untracked = "*"
@@ -44,9 +44,9 @@ diverged = "\u2195"
 [time]
 disabled = false
 time_format = "%H:%M"
-format = "[ $time ](bg:#3E3C39 fg:#F6EDE1)"
+format = "[ $time ](bg:#564847 fg:#E8B2B3)"
 
 [character]
-success_symbol = "[\u276F](bold #CA8B4F)"
+success_symbol = "[\u276F](bold #7C9267)"
 error_symbol = "[\u276F](bold #e5534b)"
-vimcmd_symbol = "[\u276E](bold #CA8B4F)"
+vimcmd_symbol = "[\u276E](bold #7C9267)"
