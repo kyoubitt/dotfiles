@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 
-// The song on your Discord profile. It needs the ID of a free Discord app, pasted once on Orbit's profile page; without one
+// The song on your Discord profile. It needs the ID of a free Discord app, pasted once in Orbit's settings; without one
 // nothing runs. scripts/music/discord-status.py talks to the Discord app on this computer.
 Singleton {
     id: root

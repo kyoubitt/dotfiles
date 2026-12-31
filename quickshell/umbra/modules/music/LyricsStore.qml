@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "WordTimes.js" as WordTimes
 
 // Lyrics for the song that is playing. Tries lrclib (synced, line by line), then lrclib's search, then lyrics.ovh
 // (plain text). Whatever is found is kept in ~/.cache/echo/lyrics.json, so a song never needs the network twice
@@ -33,9 +34,14 @@ Singleton {
         const out = []
         for (const line of raw.split("\n")) {
             const re = /\[(\d+):(\d+(?:\.\d+)?)\]/g
-            const text = line.replace(/\[[^\]]*\]/g, "").trim()
+            const marked = line.replace(/\[[^\]]*\]/g, ""), text = marked.replace(/<\d+:\d+(?:\.\d+)?>/g, "").replace(/\s+/g, " ").trim()
+            // some songs have a time before every word: "<00:12.40> word"
+            const w = []
+            const each = /<(\d+):(\d+(?:\.\d+)?)>\s*([^<]*)/g
+            let x
+            while ((x = each.exec(marked)) !== null) if (x[3].trim().length > 0) w.push({ t: parseInt(x[1]) * 60 + parseFloat(x[2]), s: x[3].trim() })
             let m, any = false
-            while ((m = re.exec(line)) !== null) { out.push({ t: parseInt(m[1]) * 60 + parseFloat(m[2]), s: text }); any = true }
+            while ((m = re.exec(line)) !== null) { const l = { t: parseInt(m[1]) * 60 + parseFloat(m[2]), s: text }; if (w.length > 0) l.w = w; out.push(l); any = true }
         }
         out.sort((a, b) => a.t - b.t)
         return out
@@ -54,6 +60,33 @@ Singleton {
             root.cache[k] = { synced: synced, lines: lines, source: source }
             root.save()
         }
+    }
+
+    // ---- the time of every word, from NetEase, put on the lines that are there. Asked once per song and kept.
+    function words(k: string, title: string, artist: string, secs: real, tag: string): void {
+        const c = root.cache[k]
+        if (!c || !c.synced || c.worded || c.lines.some(l => l.w) || root.tried["w" + k]) return
+        root.tried["w" + k] = true
+        const a1 = artist.split(",")[0].trim(), t0 = title.toLowerCase().replace(/\s*[\(\[].*$/, "").replace(/\s+-\s.*$/, "")
+        const done = lines => {
+            const now = root.cache[k]; if (!now) return
+            root.cache[k] = Object.assign({}, now, lines ? { lines: lines, worded: true } : { worded: true }); root.save()
+            if (lines && root.key === k) root.lines = lines
+        }
+        root.get("https://music.163.com/api/search/get?type=1&limit=10&s=" + encodeURIComponent(a1 + " " + t0), (s, j) => {
+            if (s !== 200 || !j?.result) { if (s !== 200) delete root.tried["w" + k]; return }
+            // the same recording only: the right artist and a length within three seconds
+            const near = (j.result.songs ?? []).filter(x => x.name.toLowerCase().startsWith(t0.slice(0, 12)) && x.artists.some(a => a.name.toLowerCase().includes(a1.toLowerCase().slice(0, 5))) && (secs <= 0 || Math.abs(x.duration / 1000 - secs) < 3)).slice(0, 3)
+            const ask = i => {
+                if (i >= near.length) { done(null); return }
+                root.get("https://music.163.com/api/song/lyric?lv=1&yv=1&id=" + near[i].id, (s2, j2) => {
+                    if (s2 !== 200) { delete root.tried["w" + k]; return }
+                    const raw = j2?.yrc?.lyric ?? "", got = raw ? WordTimes.put(c.lines, WordTimes.read(raw)) : null
+                    if (got) done(got); else ask(i + 1)
+                }, tag)
+            }
+            ask(0)
+        }, tag)
     }
 
     // Words with no timing: spread them over the song by length, so the list follows along roughly and a line can be
@@ -101,6 +134,7 @@ Singleton {
             const bst = job.best
             if (live) root.set(k, bst.lines, bst.synced, true, bst.source)
             else { root.cache[k] = { synced: bst.synced, lines: bst.lines, source: bst.source }; root.save() }
+            root.words(k, title, artist, secs, live ? k : "bg:" + k)
         }
         const offer = (rank, lines, synced, source) => {
             if (lines.length === 0) return
@@ -162,6 +196,7 @@ Singleton {
             root.set(k, c.lines, c.synced, false, c.source ?? "cache")
             // plain words in the cache: look once more for timed ones in the background
             if (!c.synced && !root.tried[k]) { root.tried[k] = true; root.run(k, title, artist, secs, true) }
+            else root.words(k, title, artist, secs, k)
             return
         }
         root.state = "loading"

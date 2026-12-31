@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
-import qs.modules.music.orbit
+import qs.modules.music
 
 // Orbit, a QML client for Spotify, in its own window. It drives your Spotify (Premium): Spotify plays, this looks
 // and controls. `ipc call music toggle|open|close|page <name>`.
@@ -50,7 +50,7 @@ Scope {
             else if (++tries > 10) running = false
         }
     }
-    onOpenChanged: { if (!root.open) { MusicStore.menuList = null; MusicStore.menuTrack = null; MusicStore.tipOwner = null; MusicStore.tipText = "" }   // menus don't wait in a closed window
+    onOpenChanged: { if (!root.open) { MusicStore.menu = null; MusicStore.commandOpen = false; MusicStore.tipOwner = null; MusicStore.tipText = "" }   // menus don't wait in a closed window
         if (root.open) root.built = true; root.noteOpen(); console.log("[orbit-win] open=" + root.open + " at " + new Date().toISOString().slice(11, 23)); if (root.open) { focusIt.tries = 0; focusIt.restart() } MusicStore.active = root.open; if (!root.open) MusicStore.immersive = false }
 
     // the mini player: its own small window, there or not whether the big one is open
@@ -67,91 +67,50 @@ Scope {
             title: "Orbit"
             implicitWidth: 1220
             implicitHeight: 780
-            color: "#000000"
+            color: "transparent"          // niri blurs the wallpaper behind it (background-effect in config.kdl)
             visible: root.open
             onVisibleChanged: { console.log("[orbit-win] visible=" + visible); if (!visible) root.open = false }
 
-            // ---- sign-in
-            Item {
-                anchors.fill: parent; visible: !MusicApi.signedIn
-                Column {
-                    anchors.centerIn: parent; width: 440; spacing: 14
-                    Image { width: 72; height: 72; source: Qt.resolvedUrl("../../assets/icons/orbit.svg"); sourceSize: Qt.size(144, 144); smooth: true }
-                    EText { text: "Orbit"; font.pixelSize: 30; font.weight: Font.DemiBold }
-                    EText { width: parent.width; wrapMode: Text.Wrap; color: OrbitStyle.subtext
-                        text: "A QML client for Spotify. Search, playlists and your stats, driving your own Spotify (Premium). Make a free Spotify app once:\n1. developer.spotify.com/dashboard > Create app\n2. Redirect URI: http://127.0.0.1:8898/callback\n3. Tick Web API, then paste its Client ID below." }
-                    Rectangle {
-                        width: parent.width; height: 44; radius: 23; color: OrbitStyle.plate; border.width: 1; border.color: idIn.activeFocus ? MusicStore.accent : OrbitStyle.border
-                        TextInput {
-                            id: idIn
-                            x: 18; width: parent.width - 36; anchors.verticalCenter: parent.verticalCenter
-                            color: OrbitStyle.text; font.pixelSize: OrbitStyle.fontSize; clip: true; selectByMouse: true
-                            text: MusicApi.clientId
-                            onEditingFinished: Config.setNestedValue("music.clientId", text.trim())
-                        }
-                        EText { x: 18; anchors.verticalCenter: parent.verticalCenter; visible: idIn.text.length === 0; text: "Client ID"; color: OrbitStyle.subtext }
-                    }
-                    Pill { text: MusicApi.busy ? "Waiting…" : "Sign in"; onTapped: { Config.setNestedValue("music.clientId", idIn.text.trim()); MusicApi.signIn() } }
-                    EText { visible: MusicApi.status.length > 0; width: parent.width; wrapMode: Text.Wrap; text: MusicApi.status; color: OrbitStyle.danger }
-                }
-            }
+            // the full-screen lyrics take the whole screen, whatever size the window has; after them it is as it was
+            Connections { target: MusicStore; function onImmersiveChanged() { win.fullscreen = MusicStore.immersive && MusicApi.signedIn; if (MusicStore.immersive) sure.restart(); else sure.stop() } }
+            // asked once more when the window did not get the whole screen (it still thought it had it)
+            Timer { id: sure; interval: 350; onTriggered: if (MusicStore.immersive && MusicApi.signedIn && win.screen && win.width < win.screen.width - 1) { win.fullscreen = false; win.fullscreen = true } }
+
+            SignIn { visible: !MusicApi.signedIn; onCloseWindow: root.open = false }
 
             // ---- the app
-            // while the full-window player is open the app behind it takes no input at all: clicks on the lyrics used to reach
-            // the song list hidden behind them and played those songs (Road trip rows 1-4 kept starting)
-            Shell2 { visible: MusicApi.signedIn; enabled: !MusicStore.immersive; onOpenImmersive: MusicStore.immersive = true }
+            // while the full-screen player is open the app behind it takes no input at all: clicks on the lyrics used to reach
+            // the song list hidden behind them and played those songs (Road trip rows 1-4 kept starting). It isn't drawn
+            // either: both are glass, so it would show through.
+            Frame { id: frame; visible: MusicApi.signedIn && !MusicStore.immersive; enabled: visible; onCloseWindow: root.open = false }
+            Loader { anchors.fill: parent; active: MusicStore.immersive && MusicApi.signedIn; sourceComponent: FullPlayer { onCloseWindow: root.open = false } }
 
-            // full-window player, fading and rising over everything
-            Loader {
-                anchors.fill: parent
-                active: MusicStore.immersive && MusicApi.signedIn
-                sourceComponent: NowPlaying2 { onClosed: MusicStore.immersive = false }
-                opacity: active ? 1 : 0           // no fade: a half-faded overlay showed the page behind it through the lyrics
-            }
-
-            // ---- the song menu and the playlist picker
-            SongSheet { anchors.fill: parent; z: 50 }
+            Menu { z: 50 }
+            PlaylistPicker { z: 52 }
             EditDetails { z: 55 }
-            ShortcutsSheet { z: 58 }
-            ListMenu { z: 57 }
+            CommandBox { z: 57; onNewList: frame.newList() }
+            ShortcutSheet { z: 58 }
             TipLabel { z: 70 }
 
-            // ---- maximise and close (niri has no minimising)
-            Row {
-                z: 40; anchors { top: parent.top; right: parent.right; topMargin: 18; rightMargin: 12 } spacing: 2
-                Repeater {
-                    model: ["max", "close"]
-                    delegate: Item {
-                        id: cb
-                        required property string modelData
-                        readonly property bool isClose: modelData === "close"
-                        width: 40; height: 36
-                        Rectangle { anchors.fill: parent; radius: 8
-                            color: cbh.pressed ? (cb.isClose ? "#C42B1C" : Qt.rgba(1, 1, 1, 0.16)) : (cbh.hovered ? (cb.isClose ? "#E81123" : Qt.rgba(1, 1, 1, 0.10)) : "transparent")
-                            Behavior on color { ColorAnimation { duration: 60 } } }
-                        OrbitIcon { anchors.centerIn: parent; size: 20; color: cbh.hovered ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.72)
-                            name: cb.isClose ? "close" : win.maximized ? "filter_none" : "crop_square" }
-                        Hit { id: cbh; anchors.fill: parent; pointer: false
-                            onTapped: {
-                                if (cb.isClose) root.open = false; else win.maximized = !win.maximized
-                            } }
-                    }
-                }
+            // ---- a short message (with a button when there is something to do, like Undo)
+            Popup {
+                id: saying
+                property string last: ""                          // still there while it fades out
+                Connections { target: MusicStore; function onNoteChanged() { if (MusicStore.note !== "") saying.last = MusicStore.note } }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 144 }
+                width: said.implicitWidth + 32 + (act.visible ? act.width + 4 : 0); height: 40; radius: 8; z: 60
+                opacity: MusicStore.note.length > 0 ? 1 : 0; visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: OrbitStyle.fast } }
+                Label { id: said; x: 16; height: 40; text: saying.last; elide: Text.ElideNone }
+                PushButton { id: act; visible: MusicStore.noteLabel.length > 0; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } text: MusicStore.noteLabel; activeFocusOnTab: false
+                    onTapped: { const f = MusicStore.noteFn; MusicStore.noteLabel = ""; MusicStore.noteFn = null; MusicStore.note = ""; if (f) f() } }
             }
 
-            // ---- a short message (with an action button when there is one, like Undo)
-            Rectangle {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 112 }
-                width: noteText.implicitWidth + 44 + (MusicStore.noteLabel.length > 0 ? undoText.implicitWidth + 28 : 0); height: 40; radius: 8; z: 60
-                color: "#EDEDED"; opacity: MusicStore.note.length > 0 ? 1 : 0; visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 140 } }
-                EText { id: noteText; x: 22; anchors.verticalCenter: parent.verticalCenter; text: MusicStore.note; font.weight: Font.Medium; color: "#000000" }
-                EText { id: undoText; visible: MusicStore.noteLabel.length > 0; anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
-                    text: MusicStore.noteLabel; font.weight: Font.Bold; color: "#000000"
-                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 3 } height: 1.5; color: "#000000" } }
-                Hit { visible: MusicStore.noteLabel.length > 0; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: undoText.implicitWidth + 40
-                    onTapped: { const f = MusicStore.noteFn; MusicStore.noteLabel = ""; MusicStore.noteFn = null; if (f) f() } }
-            }
+            Shortcut { sequences: ["Ctrl+K"]; enabled: MusicApi.signedIn; onActivated: { MusicStore.menu = null; MusicStore.commandOpen = !MusicStore.commandOpen } }
+            Shortcut { sequences: ["Ctrl+,"]; enabled: MusicApi.signedIn; onActivated: { MusicStore.commandOpen = false; MusicStore.openSettings("") } }
+            Shortcut { sequences: ["Ctrl+F"]; enabled: frame.enabled; onActivated: frame.key("filter") }
+            Shortcut { sequence: "Alt+Left"; onActivated: MusicStore.back() }
+            Shortcut { sequence: "Alt+Right"; onActivated: MusicStore.forward() }
 
             // ---- keys: space, N, P, F for the full player, / to search
             Item {
@@ -169,6 +128,13 @@ Scope {
                     if (lost || up) keys.forceActiveFocus()
                 }
                 Keys.onPressed: event => {
+                    if (!MusicApi.signedIn) { if (event.key === Qt.Key_Escape) { root.open = false; event.accepted = true } return }
+                    const shift = event.modifiers & Qt.ShiftModifier, ctrl = event.modifiers & Qt.ControlModifier, enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                    // the list on the page first
+                    const list = MusicStore.immersive ? "" : ctrl ? (event.key === Qt.Key_A ? "all" : "") : event.key === Qt.Key_J ? (shift ? "growdown" : "down") : event.key === Qt.Key_K ? (shift ? "growup" : "up")
+                        : enter ? "play" : event.key === Qt.Key_E ? "queue" : event.key === Qt.Key_A ? "add" : event.key === Qt.Key_Delete ? "remove" : event.text === "." ? "menu" : ""
+                    if (list !== "") { event.accepted = true; frame.key(list); return }
+                    if (ctrl) return
                     if (event.text === "?") MusicStore.helpOpen = !MusicStore.helpOpen
                     else if (event.key === Qt.Key_Space) Playback.toggle()
                     else if ((event.modifiers & Qt.ShiftModifier) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
@@ -178,16 +144,21 @@ Scope {
                     else if (event.key === Qt.Key_0) MusicStore.toggleMute()
                     else if (event.key === Qt.Key_S) MusicStore.toggleShuffle()
                     else if (event.key === Qt.Key_R) MusicStore.cycleRepeat()
-                    else if (event.key === Qt.Key_Q) MusicStore.queueOpen = !MusicStore.queueOpen
+                    else if (event.key === Qt.Key_Q) MusicStore.togglePanel("queue")
+                    else if (event.key === Qt.Key_W) MusicStore.immersive = !MusicStore.immersive
+                    else if (event.key === Qt.Key_I) MusicStore.togglePanel("song")
+                    else if (event.key === Qt.Key_1) MusicStore.go("home", null)
+                    else if (event.key === Qt.Key_2) MusicStore.go("liked", null)
+                    else if (event.key === Qt.Key_3) MusicStore.go("stats", null)
                     else if (event.key === Qt.Key_B || event.text === "+") MusicStore.plus()
                     else if (event.key === Qt.Key_N) { console.log("[skip] N key"); Playback.next() }
                     else if (event.key === Qt.Key_P) Playback.previous()
                     else if (event.key === Qt.Key_F) MusicStore.immersive = !MusicStore.immersive
                     else if (event.key === Qt.Key_M) MusicStore.miniOpen = !MusicStore.miniOpen
-                    else if (event.key === Qt.Key_Slash) MusicStore.go("search", null)
+                    else if (event.key === Qt.Key_Slash) MusicStore.commandOpen = true
                     else if (event.key === Qt.Key_H) MusicStore.back()
                     else if (event.key === Qt.Key_L) MusicStore.forward()
-                    else if (event.key === Qt.Key_Escape) { if (MusicStore.helpOpen) MusicStore.helpOpen = false; else if (MusicStore.menuList !== null) MusicStore.menuList = null; else if (MusicStore.pickTrack !== null) MusicStore.pickTrack = null; else if (MusicStore.hasSelection) MusicStore.clearSelection(); else if (MusicStore.immersive) MusicStore.immersive = false; else root.open = false }
+                    else if (event.key === Qt.Key_Escape) { if (MusicStore.helpOpen) MusicStore.helpOpen = false; else if (MusicStore.commandOpen) MusicStore.commandOpen = false; else if (MusicStore.menu !== null) MusicStore.menu = null; else if (MusicStore.editList !== null) MusicStore.editList = null; else if (MusicStore.pickTrack !== null) MusicStore.pickTrack = null; else if (MusicStore.hasSelection) MusicStore.clearSelection(); else if (MusicStore.immersive) MusicStore.immersive = false; else if (MusicStore.panel !== "") MusicStore.panel = ""; else if (MusicStore.page === "settings") MusicStore.closeSettings(); else root.open = false }
                     else return
                     event.accepted = true
                 }

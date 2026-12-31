@@ -1,6 +1,0 @@
-module qs.modules.music.orbit
-singleton OrbitStyle 1.0 OrbitStyle.qml
-OrbitText 1.0 OrbitText.qml
-OrbitIcon 1.0 OrbitIcon.qml
-OrbitButton 1.0 OrbitButton.qml
-OrbitSlider 1.0 OrbitSlider.qml

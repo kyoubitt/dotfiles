@@ -7,6 +7,7 @@ Column {
     id: root
     width: parent?.width ?? 300; spacing: 2
     function icon(node): string {
+        if (Ilya.Audio.isOrbit(node)) return "file://" + Quickshell.shellPath("assets/icons/orbit.svg")
         const p = node?.properties ?? {}
         for (const k of [p["application.icon-name"], p["application.process.binary"], p["application.name"]]) {
             if (!k) continue

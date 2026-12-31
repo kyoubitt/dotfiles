@@ -1,42 +1,67 @@
 module qs.modules.music
 singleton MusicApi 1.0 MusicApi.qml
 singleton MusicStore 1.0 MusicStore.qml
-MusicWindow 1.0 MusicWindow.qml
-ThinSeek 1.0 parts/ThinSeek.qml
-Pill 1.0 parts/Pill.qml
-Hit 1.0 parts/Hit.qml
-ProfileView 1.0 views/ProfileView.qml
 singleton LyricsStore 1.0 LyricsStore.qml
 singleton EchoPlayer 1.0 EchoPlayer.qml
 singleton Playback 1.0 Playback.qml
 singleton SoloistPlayer 1.0 SoloistPlayer.qml
-EText 1.0 parts/EText.qml
 singleton CoverCache 1.0 CoverCache.qml
-OText 1.0 v2/OText.qml
-Backdrop2 1.0 v2/Backdrop2.qml
-Player2 1.0 v2/Player2.qml
-Shell2 1.0 v2/Shell2.qml
-Card2 1.0 v2/Card2.qml
-Shelf2 1.0 v2/Shelf2.qml
-Discography 1.0 v2/Discography.qml
-Home2 1.0 v2/Home2.qml
-Library2 1.0 v2/Library2.qml
-TopBar2 1.0 v2/TopBar2.qml
-LyricsMini 1.0 v2/LyricsMini.qml
-TrackRow2 1.0 v2/TrackRow2.qml
-Collection2 1.0 v2/Collection2.qml
-Lyrics2 1.0 v2/Lyrics2.qml
-SongSheet 1.0 v2/SongSheet.qml
-QueueSheet 1.0 v2/QueueSheet.qml
-NowPlaying2 1.0 v2/NowPlaying2.qml
-Search2 1.0 v2/Search2.qml
-NowPanel2 1.0 v2/NowPanel2.qml
-Stats2 1.0 v2/Stats2.qml
-Cookie 1.0 parts/Cookie.qml
-EditDetails 1.0 v2/EditDetails.qml
-MiniPlayer 1.0 v2/MiniPlayer.qml
-ShortcutsSheet 1.0 v2/ShortcutsSheet.qml
-ArtistLinks 1.0 v2/ArtistLinks.qml
-ListMenu 1.0 v2/ListMenu.qml
-TipLabel 1.0 v2/TipLabel.qml
+singleton OrbitStyle 1.0 parts/OrbitStyle.qml
+singleton PlayLog 1.0 PlayLog.qml
+singleton NextSongs 1.0 player/NextSongs.qml
+MusicWindow 1.0 MusicWindow.qml
+Frame 1.0 Frame.qml
+Sidebar 1.0 Sidebar.qml
 DiscordStatus 1.0 DiscordStatus.qml
+Albums 1.0 parts/Albums.qml
+ArtistLinks 1.0 parts/ArtistLinks.qml
+Cover 1.0 parts/Cover.qml
+CoverTile 1.0 parts/CoverTile.qml
+CoverTint 1.0 parts/CoverTint.qml
+Field 1.0 parts/Field.qml
+Hit 1.0 parts/Hit.qml
+IconButton 1.0 parts/IconButton.qml
+Label 1.0 parts/Label.qml
+OrbitIcon 1.0 parts/OrbitIcon.qml
+Page 1.0 parts/Page.qml
+Popup 1.0 parts/Popup.qml
+PushButton 1.0 parts/PushButton.qml
+SeekLine 1.0 parts/SeekLine.qml
+Sheet 1.0 parts/Sheet.qml
+ShortcutList 1.0 parts/ShortcutList.qml
+Skeleton 1.0 parts/Skeleton.qml
+SongColumns 1.0 parts/SongColumns.qml
+SongHeader 1.0 parts/SongHeader.qml
+SongList 1.0 parts/SongList.qml
+SongRow 1.0 parts/SongRow.qml
+Tabs 1.0 parts/Tabs.qml
+Tile 1.0 parts/Tile.qml
+TileGrid 1.0 parts/TileGrid.qml
+TipLabel 1.0 parts/TipLabel.qml
+Toggle 1.0 parts/Toggle.qml
+WindowButtons 1.0 parts/WindowButtons.qml
+CollectionPage 1.0 pages/CollectionPage.qml
+HomePage 1.0 pages/HomePage.qml
+SearchPage 1.0 pages/SearchPage.qml
+SettingsPage 1.0 pages/SettingsPage.qml
+SignIn 1.0 pages/SignIn.qml
+StatsPage 1.0 pages/StatsPage.qml
+FullPlayer 1.0 player/FullPlayer.qml
+LyricsView 1.0 player/LyricsView.qml
+MiniPlayer 1.0 player/MiniPlayer.qml
+NextRow 1.0 player/NextRow.qml
+PlayerBar 1.0 player/PlayerBar.qml
+QueueList 1.0 player/QueueList.qml
+SidePanel 1.0 player/SidePanel.qml
+SongInfo 1.0 player/SongInfo.qml
+Transport 1.0 player/Transport.qml
+CommandBox 1.0 menus/CommandBox.qml
+EditDetails 1.0 menus/EditDetails.qml
+Menu 1.0 menus/Menu.qml
+PlaylistPicker 1.0 menus/PlaylistPicker.qml
+ShortcutSheet 1.0 menus/ShortcutSheet.qml
+Frost 1.0 player/Frost.qml
+CoverGround 1.0 player/CoverGround.qml
+Numbers 1.0 parts/Numbers.qml
+PlayChart 1.0 parts/PlayChart.qml
+ProfilePage 1.0 pages/ProfilePage.qml

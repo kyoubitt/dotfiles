@@ -292,8 +292,8 @@ Singleton {
         })
     }
     function recent(done: var): void { root.call("GET", "/me/player/recently-played?limit=20", null, (s, j) => done(s === 200 ? (j.items ?? []).map(i => i.track) : [])) }
-    function topTracks(range: string, done: var): void { root.call("GET", "/me/top/tracks?limit=20&time_range=" + range, null, (s, j) => done(s === 200 ? (j.items ?? []) : [])) }
-    function topArtists(range: string, done: var): void { root.call("GET", "/me/top/artists?limit=20&time_range=" + range, null, (s, j) => done(s === 200 ? (j.items ?? []) : [])) }
+    function topTracks(range: string, done: var): void { root.call("GET", "/me/top/tracks?limit=50&time_range=" + range, null, (s, j) => done(s === 200 ? (j.items ?? []) : [])) }
+    function topArtists(range: string, done: var): void { root.call("GET", "/me/top/artists?limit=50&time_range=" + range, null, (s, j) => done(s === 200 ? (j.items ?? []) : [])) }
 
     // Plays a track or a whole playlist/album; with no device awake, wakes the first one it can find.
     function play(uri: string, isContext: bool, offsetUri: string): void {

@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.music.system
 import qs.services
-import qs.modules.music.orbit
 
 // Orbit's state: where you are (with back and forward), what is loaded, what Spotify says is playing, and the
 // little things that act on it (heart, trash bin, loop, queue). Nothing here draws.
@@ -44,11 +43,17 @@ Singleton {
     }
     function back(): void { if (root.canBack) root.at-- }
     function forward(): void { if (root.canForward) root.at++ }
+    function closeSettings(): void { if (root.canBack) root.back(); else root.go("home", null) }
     property bool immersive: false
-    property bool nowOpen: true               // the right-hand "now playing" panel
+    // the panel on the right: "" (closed), queue, lyrics or song
+    property string panel: ""
+    onPanelChanged: root.saveUi()
+    function togglePanel(name: string): void { root.panel = root.panel === name ? "" : name }
+    property bool commandOpen: false          // the Ctrl+K box
+    property string settingsAt: "account"     // the section of the settings page
+    function openSettings(section: string): void { if (section !== "") root.settingsAt = section; root.immersive = false; root.go("settings", null) }
     // A narrow window (half a screen) drops the side panel and shrinks the library to covers; the saved choices stay as they were.
     property bool narrow: false
-    readonly property bool nowShown: nowOpen && !narrow
 
     // ---- what you have
     property var lists: []
@@ -57,31 +62,41 @@ Singleton {
     property var followedArtists: []
     property var recentCtx: []                 // context uris, newest first
     // The library column: what to show, how it is sorted, and what you hid.
-    property string libChip: "all"             // all | playlists | albums | artists
-    property string libSort: "recent"          // recent | alpha | creator
-    property string libQuery: ""
+    property string libTab: "playlist"         // playlist | album | artist
+    property bool libCovers: true              // covers two by two, or rows
+    property string libSort: "recent"          // recent | az | added (albums only)
+    onLibTabChanged: root.saveUi()
+    onLibCoversChanged: root.saveUi()
+    onLibSortChanged: root.saveUi()
     property bool libOpen: true                // full column, or just the covers
     readonly property bool libShown: libOpen && !narrow
-    // Remember the library column (open or just covers) and the chosen filter between runs
+    // What you chose in Orbit is kept between runs
     property bool uiLoaded: false
     FileView { id: uiFile; path: root.home + "/ui.json"
-        onLoaded: { try { const j = JSON.parse(uiFile.text()); if (j.libOpen !== undefined) root.libOpen = j.libOpen === true; if (j.libChip) root.libChip = j.libChip; if (j.suggest !== undefined) root.suggest = j.suggest === true; if (j.autoplay !== undefined) root.autoplay = j.autoplay === true; if (j.glass !== undefined) root.glass = j.glass === true; if (j.shuffle !== undefined) root.wantShuffle = j.shuffle === true; if (j.repeat) root.wantRepeat = j.repeat; if (j.volume !== undefined) root.wantVolume = j.volume } catch (e) {} root.uiLoaded = true }
+        onLoaded: { try { const j = JSON.parse(uiFile.text()); if (j.libOpen !== undefined) root.libOpen = j.libOpen === true; if (j.panel !== undefined) root.panel = j.panel; if (["playlist", "album", "artist"].includes(j.libTab)) root.libTab = j.libTab; if (j.libCovers !== undefined) root.libCovers = j.libCovers === true; if (["recent", "az", "added"].includes(j.libSort)) root.libSort = j.libSort; if (j.glassMode) root.glassMode = j.glassMode; if (j.coverColours !== undefined) root.coverColours = j.coverColours === true; if (j.lyricsSize !== undefined) root.lyricsSize = j.lyricsSize; if (j.showHidden !== undefined) root.showHidden = j.showHidden === true; if (j.discordId) root.discordId = j.discordId; if (j.suggest !== undefined) root.suggest = j.suggest === true; if (j.autoplay !== undefined) root.autoplay = j.autoplay === true; if (j.shuffle !== undefined) root.wantShuffle = j.shuffle === true; if (j.repeat) root.wantRepeat = j.repeat; if (j.volume !== undefined) root.wantVolume = j.volume } catch (e) {} root.uiLoaded = true }
         onLoadFailed: root.uiLoaded = true }
     Timer { interval: 1500; running: true; onTriggered: root.uiLoaded = true }
-    function saveUi(): void { if (root.uiLoaded) uiFile.setText(JSON.stringify({ libOpen: root.libOpen, libChip: root.libChip, suggest: root.suggest, autoplay: root.autoplay, glass: root.glass, shuffle: root.wantShuffle, repeat: root.wantRepeat, volume: root.wantVolume })) }
-    // Spotify's own picks, both switched in the player's ⋯ menu:
+    function saveUi(): void { if (root.uiLoaded) uiFile.setText(JSON.stringify({ libOpen: root.libOpen, panel: root.panel, libTab: root.libTab, libCovers: root.libCovers, libSort: root.libSort, glassMode: root.glassMode, coverColours: root.coverColours, lyricsSize: root.lyricsSize, showHidden: root.showHidden, discordId: root.discordId, suggest: root.suggest, autoplay: root.autoplay, shuffle: root.wantShuffle, repeat: root.wantRepeat, volume: root.wantVolume })) }
+    // Spotify's own picks, both switched in Settings and in the player's ⋯ menu:
     // suggest: every few songs of a list, a song Spotify picks to go with it (new music, marked ✦)
     // autoplay: at the end of a list, Spotify keeps playing songs like it instead of stopping
     property bool suggest: false
-    // the blurred cover behind everything (off: plain dark panels, like Spotify)
-    property bool glass: false
-    onGlassChanged: root.saveUi()
+    // Settings > Look and Lyrics
+    property string glassMode: "umbra"         // umbra (as Umbra's own glass) | clear | solid
+    property bool coverColours: true           // the top of a page takes the colour of its cover
+    property int lyricsSize: 1                 // 0 small, 1 medium, 2 large
+    readonly property int lyricsPx: [22, 30, 38][lyricsSize] ?? 30             // in the side panel
+    readonly property int lyricsBig: [54, 68, 82][lyricsSize] ?? 68            // in full screen
+    property string discordId: ""              // kept while the Discord status is switched off
+    onGlassModeChanged: root.saveUi()
+    onCoverColoursChanged: root.saveUi()
+    onLyricsSizeChanged: root.saveUi()
+    onShowHiddenChanged: root.saveUi()
     property bool autoplay: true
     onSuggestChanged: saveUi()
     onAutoplayChanged: saveUi()
     readonly property bool suggestedNow: (SoloistPlayer.suggested[root.player?.item?.uri ?? ""] ?? false) === true
     onLibOpenChanged: saveUi()
-    onLibChipChanged: saveUi()
     property bool showHidden: false
     property var hidden: []
     function isHidden(id: string): bool { return root.hidden.includes(id) }
@@ -91,37 +106,27 @@ Singleton {
         root.tell(root.isHidden(id) ? "Hidden from your library" : "Back in your library")
     }
     FileView { id: hiddenFile; path: root.home + "/hidden.json"; onLoaded: { try { root.hidden = JSON.parse(hiddenFile.text()) } catch (e) {} } }
-    // the eight tiles at the top of Home: Liked Songs, then where you listened last
+    // the tiles at the top of Home: Liked Songs, then where you listened last
     readonly property var quickTiles: {
         const out = [{ kind: "liked", item: { id: "liked", name: "Liked Songs", images: [] } }]
         const pool = []
         for (const l of root.lists) if (l) pool.push({ kind: "playlist", item: l })
         for (const a of root.savedAlbums) pool.push({ kind: "album", item: a })
         for (const a of root.followedArtists) pool.push({ kind: "artist", item: a })
-        for (const u of root.recentCtx) { const f = pool.find(x => x.item.uri === u); if (f && out.length < 8 && !root.isHidden(f.item.id)) out.push(f) }
-        for (const a of root.recent) if (out.length < 8 && !out.some(x => x.item.id === a.id)) out.push({ kind: "album", item: a })
-        for (const l of root.lists) if (l && out.length < 8 && !out.some(x => x.item.id === l.id) && !root.isHidden(l.id)) out.push({ kind: "playlist", item: l })
+        for (const u of root.recentCtx) { const f = pool.find(x => x.item.uri === u); if (f && out.length < 12 && !root.isHidden(f.item.id)) out.push(f) }
+        for (const a of root.recent) if (out.length < 12 && !out.some(x => x.item.id === a.id)) out.push({ kind: "album", item: a })
+        for (const l of root.lists) if (l && out.length < 12 && !out.some(x => x.item.id === l.id) && !root.isHidden(l.id)) out.push({ kind: "playlist", item: l })
         return out
     }
-    // everything in the library column, sorted and filtered
+    // everything in the sidebar: playlists, albums, artists; pinned first, then by how recently you listened. The song
+    // playing now does not jump to the top: that rebuilt the whole list on every song change, which froze the window.
     readonly property var libraryItems: {
-        const all = []
-        if (root.libChip === "all" || root.libChip === "playlists") for (const l of root.lists) if (l) all.push({ kind: "playlist", item: l, sub: "Playlist" + (l.owner?.display_name ? " · " + l.owner.display_name : "") })
-        if (root.libChip === "all" || root.libChip === "albums") for (const a of root.savedAlbums) all.push({ kind: "album", item: a, sub: "Album · " + root.artistsOf(a) })
-        if (root.libChip === "all" || root.libChip === "artists") for (const a of root.followedArtists) all.push({ kind: "artist", item: a, sub: "Artist" })
-        const q = root.libQuery.trim().toLowerCase()
-        let out = all.filter(x => (root.showHidden ? root.isHidden(x.item.id) : !root.isHidden(x.item.id)) && (q.length === 0 || x.item.name.toLowerCase().includes(q)))
-        const rank = x => { const i = root.recentCtx.indexOf(x.item.uri); return i < 0 ? 999 : i }
-        if (root.libSort === "alpha") out.sort((a, b) => a.item.name.localeCompare(b.item.name))
-        else if (root.libSort === "creator") out.sort((a, b) => a.sub.localeCompare(b.sub) || a.item.name.localeCompare(b.item.name))
-        else out.sort((a, b) => {
-            // pinned first, then by how recently you listened. The song playing now does NOT jump to the top:
-            // that re-sorted and rebuilt the whole list on every song change, which froze the window.
-            const na = root.isPinned(a.item.id) ? 0 : 1, nb = root.isPinned(b.item.id) ? 0 : 1
-            if (na !== nb) return na - nb
-            return rank(a) - rank(b)
-        })
-        return out
+        const rank = {}, pins = {}
+        root.recentCtx.forEach((u, i) => { if (rank[u] === undefined) rank[u] = i })
+        root.pinned.forEach(p => pins[p] = true)
+        const at = x => (pins[x.item.id] ? 0 : 1000) + (rank[x.item.uri] ?? 999)
+        const group = (kind, list) => (list ?? []).filter(l => l && (root.showHidden || !root.isHidden(l.id))).map((l, i) => ({ kind: kind, item: l, i: i })).sort((a, b) => at(a) - at(b) || a.i - b.i)     // (ties keep Spotify's order: sort() alone may mix them)
+        return group("playlist", root.lists).concat(group("album", root.savedAlbums), group("artist", root.followedArtists))
     }
     property var topArtistsList: []
     property var topTracksList: []
@@ -179,7 +184,7 @@ Singleton {
             MusicApi.followedArtists(r => { if (r.length > 0) { root.followedArtists = r; root.stash() } })
             lateLoad.restart()
         }
-        root.refreshPlayer()
+        root.refreshPlayer(); PlayLog.pull()
     }
     Timer { id: lateLoad; interval: 6000
         onTriggered: {
@@ -191,10 +196,10 @@ Singleton {
                 for (const t of r) if (t?.album && !seen[t.album.id]) { seen[t.album.id] = true; out.push(t.album) }
                 if (out.length > 0) { root.recent = out; root.stash() }
             })
-            MusicApi.topArtists("short_term", r => { if (r.length > 0) { root.topArtistsList = r; root.stash() } })
+            MusicApi.topArtists("short_term", r => { if (r.length > 0) { root.topArtistsList = r.slice(0, 20); root.stash() } })
             MusicApi.topTracks("short_term", r => {
                 if (r.length === 0) return
-                root.topTracksList = r
+                r = r.slice(0, 20); root.topTracksList = r
                 const seen = {}; const out = []
                 for (const t of r) if (t.album && !seen[t.album.id]) { seen[t.album.id] = true; out.push(t.album) }
                 root.topAlbums = out; root.stash()
@@ -327,14 +332,6 @@ Singleton {
     onTrackKeyChanged: { root.skipping = false; lyricsNow(); if (root.sleepEndOfSong && root.trackKey !== root.sleepSong) root.sleepNow() }
     onActiveChanged: if (root.active) { root.load(); root.lyricsNow() }
 
-    // ---- colour from the cover (set by Backdrop): the accent of the whole app follows what is playing
-    property color coverColor: "transparent"
-    property real coverLum: 0.3
-    property color accent: root.coverColor.a > 0.5 ? root.coverColor : OrbitStyle.accent
-    Behavior on accent { ColorAnimation { duration: 700; easing.type: Easing.InOutSine } }
-    property color onAccent     // bound below (Qt 6.12 inline `on`+Capital rule)
-    Binding { target: root; property: "onAccent"; value: (0.299 * root.accent.r + 0.587 * root.accent.g + 0.114 * root.accent.b) > 0.58 ? "#1a1315" : "#ffffff" }
-
     // ---- small things
     property string note: ""
     property string noteLabel: ""                  // an action button inside the message ("Undo")
@@ -353,8 +350,9 @@ Singleton {
         root.stack = root.stack.map(e => (e.arg && e.arg.id === id) ? { page: e.page, arg: Object.assign({}, e.arg, fields) } : e)
         root.stash()
     }
-    property var menuTrack: null
-    property bool queueOpen: false
+    // ---- the one menu: { type: song | list | more | sleep, x, y, and what it is about }
+    property var menu: null
+    function songMenu(track: var, x: real, y: real, extra: var): void { root.menu = Object.assign({ type: "song", track: track, x: x, y: y }, extra ?? {}) }
     // ---- dragging songs (onto a playlist in the sidebar, or to a new place in your playlist)
     property var dragTracks: []
     property bool dragging: false
@@ -400,18 +398,19 @@ Singleton {
     // ---- sleep timer: pause after some minutes, or when the song playing now ends
     property double sleepAt: 0                // wall clock ms, 0 = off
     property bool sleepEndOfSong: false
+    property int sleepChoice: 0               // what was picked: minutes, -1 for the end of the song, 0 for off
     property string sleepSong: ""             // the song to finish (its key)
     property int sleepTick: 0                 // bumps every 15 s so "23 min left" stays current
     readonly property bool sleepOn: root.sleepAt > 0 || root.sleepEndOfSong
     readonly property string sleepLeft: { void root.sleepTick; if (root.sleepEndOfSong) return "end of song"; if (root.sleepAt <= 0) return ""; const m = Math.max(1, Math.ceil((root.sleepAt - Date.now()) / 60000)); return m + " min" }
     function setSleep(minutes: int): void {
-        root.sleepEndOfSong = false; root.sleepAt = 0
+        root.sleepEndOfSong = false; root.sleepAt = 0; root.sleepChoice = minutes
         if (minutes > 0) { root.sleepAt = Date.now() + minutes * 60000; root.tell("Sleep timer set for " + minutes + " min") }
         else if (minutes < 0) { root.sleepEndOfSong = true; root.sleepSong = root.trackKey; root.tell("Sleep timer set for end of song") }
         else root.tell("Sleep timer off")
     }
     function sleepNow(): void {
-        root.sleepAt = 0; root.sleepEndOfSong = false
+        root.sleepAt = 0; root.sleepEndOfSong = false; root.sleepChoice = 0
         if (Playback.isPlaying) Playback.toggle()
         root.tell("Sleep timer: paused")
     }
@@ -733,7 +732,7 @@ Singleton {
         MusicApi.uploadCover(id, b64, (ok, st) => {
             if (!ok) {
                 console.log("[import] cover for " + j.name + " not set (" + st + ")")
-                if ((st === 401 || st === 403) && !root.coverAsked) { root.coverAsked = true; root.tell("Playlist covers need one more Spotify permission: sign out and back in once (your profile, top right)") }
+                if ((st === 401 || st === 403) && !root.coverAsked) { root.coverAsked = true; root.tell("Playlist covers need one more Spotify permission: sign out and back in once in Settings > Account") }
                 return
             }
             j.coverSet = true
@@ -761,10 +760,11 @@ Singleton {
     function toTrash(t: var): void {
         const k = root.key(t.name, (t.artists ?? [])[0]?.name ?? "")
         if (!root.trash.includes(k)) { root.trash = root.trash.concat([k]); trashFile.setText(JSON.stringify(root.trash)) }
-        root.tell("Won't play \"" + t.name + "\" again")
+        root.tellAction("Orbit won't play \"" + t.name + "\" again", "Undo", () => root.fromTrash(k))
         if (Playback.player?.trackTitle === t.name) Playback.next()
     }
-    function clearTrash(): void { root.trash = []; trashFile.setText("[]"); root.tell("Trash bin emptied") }
+    function fromTrash(k: string): void { root.trash = root.trash.filter(x => x !== k); trashFile.setText(JSON.stringify(root.trash)) }
+    function clearTrash(): void { root.trash = []; trashFile.setText("[]"); root.tell("Orbit can play them again") }
     FileView { id: trashFile; path: root.home + "/trash.json"; onLoaded: { try { root.trash = JSON.parse(trashFile.text()) } catch (e) {} } }
     Timer {
         interval: 600; repeat: true; running: MusicApi.signedIn && root.trash.length > 0 && Playback.isPlaying
@@ -803,7 +803,6 @@ Singleton {
     onFromUriChanged: if (root.fromUri === "") root.fromItem = null
     property var cardItem: null
     readonly property string fromName: root.fromItem ? (root.fromItem.kind === "liked" ? "Liked Songs" : (root.fromItem.item?.name ?? "")) : ""
-    readonly property string fromKindLabel: !root.fromItem ? "" : ({ playlist: "PLAYING FROM PLAYLIST", album: "PLAYING FROM ALBUM", artist: "PLAYING FROM ARTIST", liked: "PLAYING FROM YOUR LIBRARY" })[root.fromItem.kind] ?? "PLAYING FROM"
     function openFrom(): void { const f = root.fromItem; if (!f) return; root.immersive = false; if (f.kind === "liked") root.go("liked", null); else root.go(f.kind, f.item) }
     function playingContext(uri: string): bool { return uri !== "" && (root.ctx?.uri === uri || root.fromUri === uri) && Playback.isPlaying }
     function toggleContext(uri: string): void { if (root.ctx?.uri === uri || root.fromUri === uri) Playback.toggle(); else MusicApi.play(uri, true, "") }
@@ -841,8 +840,7 @@ Singleton {
         else done([])
     }
     // ---- the menu of a playlist / album / artist (right-click in Your Library or on a card)
-    property var menuList: null              // { kind, item, x, y }
-    function openListMenu(kind: string, item: var, x: real, y: real): void { root.menuTrack = null; root.menuList = { kind: kind, item: item, x: x, y: y } }
+    function openListMenu(kind: string, item: var, x: real, y: real): void { root.menu = { type: "list", kind: kind, item: item, x: x, y: y } }
     function shufflePlay(item: var): void {
         if (EchoPlayer.engine === "soloist") SoloistPlayer.shuffle = true; else MusicApi.setShuffle(true)
         root.player = Object.assign({}, root.player, { shuffle_state: true })

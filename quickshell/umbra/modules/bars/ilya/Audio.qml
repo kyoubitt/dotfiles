@@ -189,8 +189,12 @@ Singleton {
         return d.length > 0 ? d : getNodeName(node);
     }
 
+    // Orbit's own player (Soloist) calls itself Spotify
+    function isOrbit(node) { return node?.properties?.["application.process.binary"] === "soloist"; }
+
     function getNodeAppName(node) {
         if (!node) return "";
+        if (isOrbit(node)) return "Orbit";
         return node.properties?.["application.name"] || node.properties?.["application.process.binary"] || node.description || "Unknown App";
     }
 }

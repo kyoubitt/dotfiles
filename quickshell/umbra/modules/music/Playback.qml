@@ -92,12 +92,19 @@ Singleton {
         }
     }
     Timer { id: disarm; interval: 4000; onTriggered: root.armedAt = 0 }
-    // called by the spectrum when cava hears sound (it is the one running cava)
+    // told how loud it is by the full-screen player, which listens anyway. Only counts when it was silent first: from one
+    // song into the next the old one is still heard.
+    property bool wasQuiet: false
+    function level(v: real): void {
+        if (root.armedAt <= 0) { root.wasQuiet = false; return }
+        if (v <= 1) root.wasQuiet = true
+        else if (root.wasQuiet && v >= 6) { root.wasQuiet = false; root.heard(Date.now()) }
+    }
     function heard(atMs: real): void {
         if (root.armedAt <= 0) return
         const lat = atMs - root.armedAt - 35              // ~one cava frame of its own delay
         root.armedAt = 0
-        if (lat < 20 || lat > 1500) { console.log("[latency] ignored " + Math.round(lat) + " ms"); return }
+        if (lat < 20 || lat > 700) { console.log("[latency] ignored " + Math.round(lat) + " ms"); return }
         const s = root.latSamples.concat([lat]).slice(-7)
         root.latSamples = s
         const sorted = s.slice().sort((a, b) => a - b)
@@ -147,6 +154,7 @@ Singleton {
         api.trackArtUrl = imgs.length > 0 ? imgs[0].url : ""
         api.length = (it?.duration_ms ?? 0) / 1000
         api.position = (p?.progress_ms ?? 0) / 1000; api.fed = api.position; root.apiPos = api.position; root.apiAt = Date.now()
+        if (it.uri && it.uri !== root.lastUri) saveNew.restart()          // a new song at once, its place every few seconds
         root.lastUri = it.uri ?? root.lastUri
         saveLast.restart()
         api.feeding = false
@@ -176,8 +184,9 @@ Singleton {
         } }
     // while a song plays the place in it is saved every few seconds, so a restart can pick up where it was
     Timer { interval: 5000; repeat: true; running: root.viaApi && api.isPlaying; onTriggered: saveLast.restart() }
-    Timer { id: saveLast; interval: 3000
-        onTriggered: if (api.trackTitle !== "") lastFile.setText(JSON.stringify({ uri: root.lastUri, title: api.trackTitle, artist: api.trackArtist, art: api.trackArtUrl, length: api.length, position: api.position })) }
+    Timer { id: saveNew; interval: 300; onTriggered: root.writeLast() }
+    Timer { id: saveLast; interval: 3000; onTriggered: root.writeLast() }
+    function writeLast(): void { if (api.trackTitle !== "") lastFile.setText(JSON.stringify({ uri: root.lastUri, title: api.trackTitle, artist: api.trackArtist, art: api.trackArtUrl, length: api.length, position: api.position })) }
     Timer { id: resumeAt; interval: 1800; property real ms: 0; onTriggered: if (ms > 3000) SoloistPlayer.seek(ms) }
     function toggle(): void {
         if (!root.viaApi) { MprisController.togglePlaying(); return }
@@ -186,7 +195,7 @@ Singleton {
         console.log("[perf] " + (was ? "pause" : "resume") + " pressed")
         api.isPlaying = !was
         if (root.viaSoloist && SoloistPlayer.shape === null && root.lastUri !== "") {
-            SoloistPlayer.ready(() => { SoloistPlayer.play(root.lastUri); resumeAt.ms = api.position * 1000; resumeAt.restart() }); return
+            SoloistPlayer.ready(() => { const same = (SoloistPlayer.back?.uri ?? root.lastUri) === root.lastUri; SoloistPlayer.playAgain(root.lastUri); resumeAt.ms = same ? api.position * 1000 : 0; resumeAt.restart() }); return
         }
         if (root.viaSoloist) { if (was) SoloistPlayer.pause(); else SoloistPlayer.ready(() => SoloistPlayer.resume()); return }
         const go = () => { MusicApi.call("PUT", was ? "/me/player/pause" : "/me/player/play", null, null); root.later() }

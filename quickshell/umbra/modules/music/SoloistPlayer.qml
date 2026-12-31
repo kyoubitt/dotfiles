@@ -125,6 +125,7 @@ Singleton {
     Timer { interval: 12000; running: root.wanted && root.connected && !root.loggedIn
         onTriggered: if (root.loginTries < 2) { root.loginTries++; root.recover() } }
     function recover(): void {
+        root.giveBack()
         root.note = ""
         root.connected = false; root.loggedIn = false
         root.stop()
@@ -141,7 +142,7 @@ Singleton {
         if (root.resumeAfter) return
         root.resumeAfter = { uri: root.item?.uri ?? "", pos: root.nowMs(), playing: root.status === "playing" }
         console.log("[audio] the output device changed: restarting Soloist on the new one")
-        root.fedUri = ""
+        root.giveBack()
         root.recover()
     }
     Timer { id: resumeWait; interval: 1200
@@ -181,6 +182,7 @@ Singleton {
             root.status = m.status ?? "idle"
             // keep the song when a state message has no item; only a real stop clears it
             if (root.hush) break
+            if (m.item) root.takeBack(m.item.uri ?? "")
             if (m.item) root.item = m.item; else if (root.status === "idle" || root.status === "stopped") root.item = null
             root.contextEntity = m.context ?? root.contextEntity
             root.volume = m.volume ?? root.volume
@@ -361,13 +363,13 @@ Singleton {
         onTriggered: { if (root.drainLeft <= 0) { stop(); root.finishDrain(); return } console.log("[skip] leftover " + root.drainLeft + " (clearing old queue)"); root.send({ command: "skip_next" }); root.drainLeft-- } }
     Timer { id: drainGiveUp; interval: 900; onTriggered: { root.draining = false; root.finishDrain() } }
 
-    function play(uri: string): void { root.fwd = []; root.wantUri = uri.startsWith("spotify:track:") ? uri : ""; root.cleanThen(() => { root.send({ command: "activate" }); root.send({ command: "play", uri: uri }) }, false) }
+    function play(uri: string): void { root.back = null; root.fwd = []; root.wantUri = uri.startsWith("spotify:track:") ? uri : ""; root.cleanThen(() => { root.send({ command: "activate" }); root.send({ command: "play", uri: uri }) }, false) }
     // a list from a page: all of it, starting at `start` (a playlist from its 5th song still has songs 1-4 for repeat,
     // and shuffle mixes the whole list, like Spotify)
     function playMany(uris: var, start: int): void {
         if (uris.length === 0) return
         start = Math.max(0, Math.min(uris.length - 1, start ?? 0))
-        root.fwd = []
+        root.back = null; root.fwd = []
         root.wantUri = uris[start]
         root.cleanThen(() => root.playManyNow(uris, start), true)
     }
@@ -384,6 +386,57 @@ Singleton {
         root.send({ command: "activate" }); root.send({ command: "play", uri: first })
     }
     property var pending: []
+
+    // ---- the list survives a restart. Soloist only knows the song it plays and the next one, so what comes after is kept
+    // in a small file and picked up again: when Orbit finds the song still playing, or when you press play on it.
+    property var back: null            // the list from before the restart, until it is used or something else is played
+    function kept(): var {
+        const f = MusicStore.fromItem, i = f?.item
+        return { uri: root.item?.uri ?? "", list: root.listAll, pending: root.pending, queue: root.userQ, fwd: root.fwd, fed: root.fedUri, fedFrom: root.fedFrom, hist: root.hist.slice(-50),
+            shuffle: root.shuffle, repeat: root.repeat, ends: Date.now() + Math.max(0, root.songMs - root.nowMs()), playing: root.status === "playing",
+            names: root.nextUris.slice(0, 40).map(u => MusicStore.known[u]).filter(t => t).map(t => ({ uri: t.uri, id: t.id, name: t.name, duration_ms: t.duration_ms, artists: (t.artists ?? []).map(a => ({ id: a.id, uri: a.uri, name: a.name })), album: { id: t.album?.id, uri: t.album?.uri, name: t.album?.name, images: t.album?.images ?? [] } })),
+            fromUri: MusicStore.fromUri, from: f ? { kind: f.kind, item: i ? { id: i.id, uri: i.uri, name: i.name, images: i.images ?? [], owner: i.owner, artists: i.artists } : null } : null }
+    }
+    readonly property var keepWhen: [item, listAll, pending, userQ, fwd, fedUri, ownFeed, shuffle, repeat, MusicStore.fromItem, status]
+    onKeepWhenChanged: if (root.item && !root.back) keepSoon.restart()
+    Timer { id: keepSoon; interval: 300; onTriggered: if (root.item && !root.back) keepFile.setText(root.ownFeed ? JSON.stringify(root.kept()) : "{}") }
+    FileView { id: keepFile; path: Quickshell.env("HOME") + "/.local/state/umbra-music/playing.json"; printErrors: false; blockLoading: true }
+    Component.onCompleted: { try { const b = JSON.parse(keepFile.text()); if (b?.uri && b.list?.length > 0) root.back = b } catch (e) {} }
+    function restore(b: var): void {
+        root.back = null
+        root.listAll = b.list; root.pending = b.pending ?? []; root.userQ = b.queue ?? []; root.fwd = b.fwd ?? []; root.hist = b.hist ?? []
+        root.fedUri = b.fed ?? ""; root.fedFrom = b.fedFrom ?? ""; root.shuffle = b.shuffle === true; root.repeat = b.repeat ?? "off"
+        root.ownFeed = true
+        MusicStore.fromUri = b.fromUri ?? ""; if (b.from) MusicStore.fromItem = b.from
+        MusicStore.know(b.names ?? [])
+        if (MusicStore.fromUri !== "") MusicStore.tracksOf(MusicStore.fromUri, () => {})          // the names of the rest
+        root.send({ command: "set_repeat_context", enabled: false }); root.send({ command: "set_repeat_track", enabled: root.repeat === "track" })
+    }
+    // Soloist went on playing `uri` while Orbit was away
+    function takeBack(uri: string): void {
+        const b = root.back
+        if (!b || root.ownFeed || uri === "") return
+        if (uri !== b.uri) {
+            const at = (b.pending ?? []).indexOf(uri)
+            if (uri === b.fed) b.fed = ""
+            else if (at >= 0) { b.pending = b.pending.slice(at + 1); b.fed = "" }
+            // the song ran out in the meantime and Spotify put on one of its own: the list goes on after it. Anything else
+            // was picked somewhere else, on your phone for example, and is left alone.
+            else if (b.playing && Date.now() > b.ends - 2000 && Date.now() < b.ends + 600000) b.fed = ""
+            else { root.back = null; return }
+        }
+        console.log("[queue] the list from before the restart goes on")
+        root.restore(b)
+    }
+    // Soloist was restarted: what it had been given is gone, so it is next again
+    function giveBack(): void { const u = root.fedUri; if (!u) return; root.unfeed(); const d = root.drops; delete d[u]; root.drops = d }
+    // play on the song from last time: with its list, if that is known
+    function playAgain(uri: string): void {
+        if (!root.ownFeed && root.back) { uri = root.back.uri; root.restore(root.back) }
+        if (!root.ownFeed) { root.play(uri); return }
+        root.giveBack()
+        root.wantUri = uri; root.jump(uri)
+    }
     // ---- the queue. Orbit keeps it: Soloist can add a song at the end of its queue but never take one out or move one,
     // so whatever went in first came out first. Songs you queue went behind five already handed-over songs of the list,
     // and clicking a song in "Playing next" threw the rest away. Now Soloist only ever holds the one next song, handed
@@ -585,6 +638,8 @@ Singleton {
             root.send({ command: "set_repeat_track", enabled: mode === "track" }); root.send({ command: "set_repeat_context", enabled: false })
             return
         }
+        // one song on its own is no list: told to repeat that, Soloist plays the same song for ever
+        if (mode === "context" && (root.contextEntity?.uri ?? "spotify:track:").startsWith("spotify:track:")) { root.send({ command: "set_repeat_track", enabled: false }); root.send({ command: "set_repeat_context", enabled: false }); return }
         root.send({ command: "set_repeat_track", enabled: mode === "track" })
         root.send({ command: "set_repeat_context", enabled: mode === "context" })
     }
