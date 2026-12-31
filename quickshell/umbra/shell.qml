@@ -113,7 +113,7 @@ ShellRoot {
 
     // Floating bars (modules/bars), each behind its own switch.
     // The music client (its window exists only while open).
-    MusicModule.MusicWindow {}
+    LazyLoader { active: Config.ready && (Config.options?.music?.on ?? true); component: MusicModule.MusicWindow {} }
 
     LazyLoader {
         active: Config.ready && (Config.options?.bars?.top?.enable ?? false)

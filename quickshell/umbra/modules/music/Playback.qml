@@ -11,7 +11,7 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property bool viaSoloist: EchoPlayer.engine === "soloist"
+    readonly property bool viaSoloist: EchoPlayer.engine === "soloist" && (Config.options?.music?.on ?? true)
     readonly property bool viaApi: (EchoPlayer.engine === "echo" && !MusicApi.limited) || root.viaSoloist
     readonly property var player: root.viaApi ? api : MprisController.activePlayer
     readonly property bool isPlaying: root.viaApi ? api.isPlaying : MprisController.isPlaying

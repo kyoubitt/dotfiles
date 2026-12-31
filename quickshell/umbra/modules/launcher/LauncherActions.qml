@@ -26,7 +26,6 @@ QtObject {
         { n: "Messages", w: "notifications alerts", i: "notifications", f: () => ipc("barpopup", "open", "notifications") },
         { n: "Weather", w: "forecast rain today", i: "partly_cloudy_day", f: () => ipc("barpopup", "open", "today") },
         { n: "Music and equaliser", w: "eq equalizer sound bass song player", i: "equalizer", f: () => ipc("barpopup", "open", "media") },
-        { n: "Orbit", w: "music player songs library", i: "music_note", f: () => ipc("music", "open") },
         { n: "Wi-Fi", w: "wifi network internet", i: "wifi", f: () => ipc("barpopup", "open", "wifi") },
         { n: "Bluetooth", w: "headphones pair device", i: "bluetooth", f: () => ipc("barpopup", "open", "bluetooth") },
         { n: "Sound", w: "volume speakers output microphone", i: "volume_up", f: () => ipc("barpopup", "open", "volume") },
@@ -40,7 +39,8 @@ QtObject {
         { n: "Arrange desktop widgets", w: "cards board", i: "widgets", f: () => ipc("widgetboard", "open") },
         { n: "Settings", w: "options preferences", i: "settings", f: () => ipc("settings", "open") },
         { n: "Restart the shell", w: "umbra reload bar stuck", i: "restart_alt", f: () => Quickshell.execDetached(["sh", "-c", "exec \"$HOME/.config/scripts/umbra\" restart"]) }
-    ].concat(!Focus.offered ? [] : Focus.on ? [{ n: "Stop focusing", w: "focus mode work quiet end", i: "self_improvement", d: BarTools.clock(Focus.left) + " left", f: () => Focus.stop() }]
+    ].concat(Config.options?.music?.on ?? true ? [{ n: "Orbit", w: "music player songs library", i: "music_note", f: () => ipc("music", "open") }] : [])
+     .concat(!Focus.offered ? [] : Focus.on ? [{ n: "Stop focusing", w: "focus mode work quiet end", i: "self_improvement", d: BarTools.clock(Focus.left) + " left", f: () => Focus.stop() }]
         : [Focus.usual, 25, 50].filter((m, i, all) => all.indexOf(m) === i).map(m => ({ n: "Focus for " + m + " minutes", w: "focus mode work quiet concentrate timer pomodoro", i: "self_improvement", d: "Messages wait until you are done", f: () => Focus.start(m) })))
     // the launcher has to be out of the picture first
     readonly property Timer later: Timer { id: soon; interval: 350; onTriggered: root.ipc("screenshot", "video") }

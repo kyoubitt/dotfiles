@@ -648,6 +648,7 @@ Singleton {
             // The music client's own Spotify app: each person makes a free one at developer.spotify.com and pastes its
             // client ID here (it lives in the user's config, never in the repo).
             property JsonObject music: JsonObject {
+                property bool on: true              // Orbit at all: off, it is not loaded and the launcher leaves it out
                 property string clientId: ""
                 // "app" drives the Spotify desktop app; "echo" plays through librespot (a small player, Spotify app can stay closed)
                 property string engine: "app"

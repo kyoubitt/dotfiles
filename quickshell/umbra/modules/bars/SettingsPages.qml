@@ -204,6 +204,8 @@ QtObject {
             { title: "Starting up", rows: [ { t: "boot", icon: "wb_twilight", label: "Boot screens", hint: "Your wallpaper and the eclipse from the first second to the login. Asks for your password in a terminal" } ] } ] },
         // ---- Extras: a group for each, its switch first
         { head: "Extras", name: "Extras", icon: "extension", blurb: "Bigger things, each with its own switch", groups: [
+            { title: "Orbit", rows: [
+                { t: "toggle", icon: "music_note", label: "Orbit, the music player", hint: "Made for Umbra. Needs Spotify Premium. Super+Shift+M opens it", path: "music.on", def: true } ] },
             { title: "Alt+Tab", rows: [
                 { t: "choice", icon: "tab", label: "While you hold Alt", path: "bars.extras.tabs.look", def: "flip", opts: [{ v: "flip", l: "Circle" }, { v: "row", l: "Side by side" }, { v: "list", l: "Names" }, { v: "none", l: "Nothing" }] } ] },
             { title: "Focus", rows: [

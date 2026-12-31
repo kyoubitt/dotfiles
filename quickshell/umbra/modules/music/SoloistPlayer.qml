@@ -11,7 +11,7 @@ import qs.modules.common
 Singleton {
     id: root
 
-    readonly property bool wanted: (Config.options?.music?.engine ?? "app") === "soloist"
+    readonly property bool wanted: (Config.options?.music?.engine ?? "app") === "soloist" && (Config.options?.music?.on ?? true)
     readonly property string dir: Quickshell.env("HOME") + "/.local/share/umbra-soloist"
     property bool installed: false
     property bool hasKey: false
