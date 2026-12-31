@@ -30,20 +30,8 @@ Item {
 
     component Come: Item { property int n; property real dx: 0; property real dy: 0; readonly property bool here: end.come >= n; width: end.width; height: end.height; opacity: here ? 1 : 0; visible: opacity > 0; x: here ? 0 : dx; y: here ? 0 : dy
         Behavior on x { NumberAnimation { duration: Look.ms; easing.type: Easing.OutCubic } } Behavior on y { NumberAnimation { duration: Look.ms; easing.type: Easing.OutCubic } } Behavior on opacity { NumberAnimation { duration: Look.quick } } }
-    Come {
-        n: 1; dy: -40
-        Glass { id: a; stage: end.stage; width: App.orbit ? 206 : 116; height: 38; path: hang(width, 38, 14, 12) }
-        Row { x: 26; y: 10; spacing: 7; Repeater { model: 4; Rectangle { required property int index; width: index === 0 ? 22 : 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: index === 0 ? Look.accent : Qt.alpha(Look.text, 0.4) } } I { visible: App.orbit; name: "music_note"; font.pixelSize: 17 } T { visible: App.orbit; text: "Orbit"; font.pixelSize: 13 } }
-        Glass { stage: end.stage; x: (end.width - 180) / 2; width: 180; height: 38; path: hang(180, 38, 14, 12) }
-        T { property date now: new Date(); Timer { interval: 5000; repeat: true; running: end.on; triggeredOnStart: true; onTriggered: parent.now = new Date() } x: (end.width - 180) / 2; width: 180; horizontalAlignment: Text.AlignHCenter; y: 10; font.weight: 500; text: now.toLocaleString(Qt.locale("en_GB"), "ddd d   HH:mm") }
-        Glass { stage: end.stage; x: end.width - 186; width: 186; height: 38; path: hang(186, 38, 14, 12) }
-        Row { x: end.width - 154; y: 9; spacing: 13; Repeater { model: ["notifications", "wifi", "bluetooth", "volume_up"]; I { required property string modelData; name: modelData; font.pixelSize: 18 } } }
-    }
-    Come {
-        n: 2; dy: 80
-        Glass { id: dock; stage: end.stage; x: (end.width - width) / 2; y: end.height - 68; width: icons.width + 40; height: 58; path: sheet(width, 58, 20) }
-        Row { id: icons; anchors.horizontalCenter: dock.horizontalCenter; y: dock.y + 17; spacing: 27; Repeater { model: ["terminal", "folder", "language"].concat(App.orbit ? ["music_note"] : [], ["settings"]); I { required property string modelData; font.pixelSize: 23; name: modelData } } }
-    }
+    Come { n: 1; dy: -40; Desk { part: "bar"; width: end.width; height: end.height } }
+    Come { n: 2; dy: 80; Desk { part: "dock"; width: end.width; height: end.height } }
     Come {
         n: 3; dx: -60
         onHereChanged: if (here) Qt.callLater(() => first.forceActiveFocus())

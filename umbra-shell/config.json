@@ -45,8 +45,8 @@
       "reserve": true,
       "layoutLeft": [
         "left",
-        "workspaces",
-        "media"
+        "media",
+        "workspaces"
       ],
       "layoutMiddle": [
         "timedate"

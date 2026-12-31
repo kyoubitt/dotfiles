@@ -3,7 +3,7 @@
 # It runs from a copy, because the install updates the files here while the window is open.
 set -uo pipefail
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)" ui="$HOME/.cache/umbra-installer"
-rm -rf "$ui"; mkdir -p "$ui/docs" && cp -r "$repo/installer/ui/." "$ui/" && cp -r "$repo/installer/previews" "$ui/" && cp "$repo/sddm/umbra-login/font/GoogleSans.ttf" "$ui/font/" &&
+rm -rf "$ui"; mkdir -p "$ui/docs" && cp -r "$repo/installer/ui/." "$ui/" && cp -r "$repo/installer/previews" "$ui/" && cp "$repo/sddm/umbra-login/font/GoogleSans.ttf" "$repo/fonts/sumi-maple/SumiMaple-Medium.ttf" "$ui/font/" &&
   cp "$repo"/docs/{today,launcher,left,overview,lock,files,music,settings,power}.jpg "$repo/quickshell/umbra/assets/icons/orbit.svg" "$ui/docs/" && cp "$repo/apps/eclipse/assets/eclipse.svg" "$ui/docs/" ||
   { echo "The installer's files could not be copied to $ui"; exit 1; }
 export UMBRA_REPO="$repo" UMBRA_READY="$ui/ready" UMBRA_KIOSK="" QT_WAYLAND_DISABLE_WINDOWDECORATION=0

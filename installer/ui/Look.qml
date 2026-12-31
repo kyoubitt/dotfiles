@@ -31,7 +31,9 @@ Singleton {
 
     readonly property string font: words.name
     readonly property string icons: signs.name
+    readonly property string bar: letters.name          // the letters of the desktop itself
     FontLoader { id: words; source: root.here + "font/GoogleSans.ttf" }
+    FontLoader { id: letters; source: root.here + "font/SumiMaple-Medium.ttf" }
     FontLoader { id: signs; source: root.here + "font/icons.ttf" }
 
     FileView {
