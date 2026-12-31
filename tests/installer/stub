@@ -1,0 +1,93 @@
+#!/bin/bash
+# UMBRA-STUB. Stands in for every program that could change a computer (see box.sh). It writes down what it was asked to do
+# and plays along. What it pretends is in /mnt/fake: installed, broken, aur (names), password, offline, free, slow, fails...
+me="$(basename "$0")"
+fake=/mnt/fake
+case "$me $*" in "sudo "* | "readlink "* | "getent "* | "df "* | "pacman -"[TQ]* | "pacman -Slq" | "pacman -S"[pi]* | "git "*" status "* | "git "*" config "* | "git "*" rev-parse "* | "cargo tree"* | "cargo fetch"* | "yay --version" | "faillock "*) ;; *) echo "$me $*" >> $fake/calls ;; esac
+has() { grep -qxF -- "$2" "$fake/$1" 2> /dev/null; }
+pause() { [[ ! -s $fake/slow ]] || sleep "$(cat $fake/slow)"; }
+names() { local a; for a in "$@"; do [[ "$a" == -* ]] || echo "$a"; done; }
+
+add() { # add <word> <package>...: what pacman says while it installs
+  local word=$1 p new=(); shift
+  for p in "$@"; do has installed "$p" || new+=("$p"); done
+  [[ ${#new[@]} -gt 0 ]] || { echo " there is nothing to do"; return 0; }
+  for p in "${new[@]}"; do
+    if has broken "$p"; then echo "error: target not found: $p"; return 1; fi
+  done
+  if [[ -e $fake/full ]]; then echo "error: Partition / too full: 90000 blocks needed, 12 blocks free"; echo "error: not enough free disk space"; return 1; fi
+  if [[ -e $fake/offline ]]; then echo "error: failed retrieving file: Could not resolve host"; return 1; fi
+  printf '\nPackages (%s)%s\n\nTotal Download Size:   %s.00 MiB\nTotal Installed Size:  %s.00 MiB\n\n:: Retrieving packages...\n' "${#new[@]}" "$(printf ' %s-1.0-1' "${new[@]}")" "${#new[@]}" "$((${#new[@]} * 4))"
+  for p in "${new[@]}"; do echo " $p-1.0-1-x86_64 downloading..."; pause; done
+  : > $fake/busy
+  for p in "${new[@]}"; do echo "$word $p..."; pause; echo "$p" >> $fake/installed; done
+  rm -f $fake/busy
+}
+
+case "$me" in
+  sudo)
+    ask=false check=false quiet=false
+    while [[ "${1:-}" == -* ]]; do case "$1" in -A) ask=true ;; -v) check=true ;; -n) quiet=true ;; -k) rm -f $fake/stamps/* ;; esac; shift; done
+    # like the real one: a password counts for the terminal it was typed in, and there only
+    stamp="$fake/stamps/$(ps -o tty= -p $$ | tr -d ' /')"; mkdir -p $fake/stamps
+    if [[ ! -e $fake/nopass && ! -e "$stamp" ]]; then
+      $quiet && exit 1
+      $ask || { echo "sudo $* (no way to ask)" >> $fake/calls; echo "sudo: a terminal is required to read the password" >&2; exit 1; }
+      for try in 1 2 3; do
+        given="$("$SUDO_ASKPASS" "[sudo] password for test: ")"
+        [[ -n "$given" ]] || { echo "sudo: no password was provided" >&2; exit 1; }
+        if [[ "$given" == "$(cat $fake/password)" && "$(cat $fake/fails 2> /dev/null || echo 0)" -lt 3 ]]; then : > "$stamp"; rm -f $fake/fails; break; fi
+        echo $(($(cat $fake/fails 2> /dev/null || echo 0) + 1)) > $fake/fails
+        echo "Sorry, try again." >&2
+        [[ $try != 3 ]] || { echo "sudo: 3 incorrect password attempts" >&2; exit 1; }
+      done
+    fi
+    $check && { echo "sudo -v" >> $fake/calls; exit 0; }
+    [[ "$*" == true ]] || echo "sudo $*" >> $fake/calls
+    case "${1:-}" in
+      pacman | systemctl | chsh) exec "$@" ;;
+      tee) cat > /dev/null ;;
+      rm) [[ "$*" != *db.lck* ]] || rm -f $fake/db.lck ;;
+    esac
+    exit 0 ;;
+  pacman)
+    case "$1" in
+      -T) shift; bad=0; for p in "$@"; do has installed "$p" || { echo "$p"; bad=127; }; done; exit $bad ;;
+      -Q | -Qq) has installed "$2" && echo "$2" ;;
+      -Slq) cat $fake/repo ;;
+      -Sp) shift; for p in $(names "$@"); do [[ "$p" == %* ]] || has installed "$p" || echo "$p 1048576"; done ;;
+      -Si) shift; for p in "$@"; do printf 'Name            : %s\nDownload Size   : 1024.00 KiB\nInstalled Size  : 4.00 MiB\n\n' "$p"; done ;;
+      -Syu) echo ":: Synchronizing package databases..."; [[ ! -e $fake/offline ]] || { echo "error: failed to synchronize all databases"; exit 1; }; echo ":: Starting full system upgrade..."; echo " there is nothing to do" ;;
+      -S) shift; add installing $(names "$@") ;;
+      -Rdd) sed -i "/^${*: -1}\$/d" $fake/installed ;;
+    esac ;;
+  yay)
+    has installed yay || exit 127
+    case "$1" in --version) echo "yay v12" ;; -S) echo "==> Making package: ${*: -1} 1.0-1"; add installing "${*: -1}" ;; esac ;;
+  makepkg) : > yay-bin-1.0-1-x86_64.pkg.tar.zst; echo yay >> $fake/installed ;;
+  faillock) for ((i = 0; i < $(cat $fake/fails 2> /dev/null || echo 0); i++)); do echo "2026-12-31 08:00:00 TTY tty1 V"; done ;;
+  df) echo "Filesystem 1M-blocks Used Available Capacity Mounted"; echo "/dev/fake 100000 1 $(cat $fake/free 2> /dev/null || echo 50000) 1% /" ;;
+  curl) [[ ! -e $fake/offline ]] ;;
+  git)
+    while [[ "${1:-}" == -C || "${1:-}" == -c ]]; do shift 2; done
+    [[ ! -e $fake/offline || "$1" == status ]] || { echo "fatal: unable to access: Could not resolve host" >&2; exit 128; }
+    case "$1" in
+      clone) to="${*: -1}"; for n in 10 55 100; do printf 'Receiving objects: %3d%% (%d/100)\r' $n $n >&2; pause; done; echo >&2
+        mkdir -p "$to/themes"; printf '#!/bin/bash\necho theme\n' | tee "$to/install.sh" > "$to/themes/install.sh"; chmod +x "$to/install.sh" "$to/themes/install.sh" ;;
+      config) [[ "$*" != *sparseCheckout* ]] || echo "$([[ -e $fake/sparse ]] && echo true || echo false)" ;;
+      sparse-checkout) rm -f $fake/sparse ;;
+    esac ;;
+  cargo)
+    case "$1" in tree) for n in {1..20}; do echo "crate$n v1"; done; exit 0 ;; fetch) exit 0 ;; esac
+    ! has broken eclipse || { echo "error: could not compile eclipse" >&2; exit 101; }
+    for n in {1..20}; do echo "   Compiling crate$n v1.0.0" >&2; for _ in {1..8}; do pause; done; done
+    mkdir -p "${CARGO_TARGET_DIR:-target}/release"; printf '#!/bin/bash\n' > "${CARGO_TARGET_DIR:-target}/release/eclipse"; chmod +x "${CARGO_TARGET_DIR:-target}/release/eclipse" ;;
+  qmake6) [[ "$1" != -query ]] || echo 6.0 ;;
+  make) mkdir -p Umbra/Windows; : > umbra-colours; : > umbra-key; echo x > Umbra/Windows/libumbrawindows.so ;;
+  switchwall.sh) mkdir -p ~/.cache/wallust ~/.local/state/quickshell/user/generated ~/.config/ghostty; for f in ~/.cache/wallust/colors.json ~/.local/state/quickshell/user/generated/colors.json; do echo '{}' > "$f"; done; echo x > ~/.config/ghostty/colors ;;
+  gsettings) [[ "$*" != *enable-animations* ]] || echo "$(cat $fake/animations 2> /dev/null || echo true)" ;;
+  rustup) [[ "$1" != default ]] || echo stable ;;
+  getent) echo "test:x:1000:1000::/home/test:$(cat $fake/shell)" ;;
+  readlink) # only the login manager is made up
+    if [[ "$*" == */display-manager.service ]]; then cat $fake/login 2> /dev/null; else exec /usr/bin/readlink "$@"; fi ;;
+esac

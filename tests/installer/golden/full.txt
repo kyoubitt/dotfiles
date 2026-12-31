@@ -1,0 +1,16 @@
+exit 1
+
+     ▄▀▀▀█▄
+    ▀     ██    Umbra
+    ▄     ██    installer VERSION
+     ▀▄▄▄█▀
+
+
+  ✗ Only 1500 MB free, at least 2000 MB is needed.
+  Fix that and run this again: it carries on where it stopped.
+  Log: /home/test/.cache/umbra-install-DATE.log
+--- asked for
+--- in home
+./.cache/umbra-install-DATE.log
+./.config/fish/config.fish
+./.config/niri/config.kdl

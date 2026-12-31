@@ -1,0 +1,17 @@
+exit 0
+Umbra installer VERSION
+
+  ./install.sh            install everything
+  ./install.sh --update   repair or update: only what is missing, no questions
+  ./install.sh --yes      install everything, take every default
+  ./install.sh --themes   also get the extra GTK themes (Colloid Grey, Rose Pine, Osaka)
+  ./install.sh --restore  put the configs back that you had before (--list only shows them)
+  ./setup.sh              the same as an app, with a window
+
+For the app (installer/README.md): --check, --plan [answers], --answers <file>
+
+Your old configs are moved to ~/.config_backup_<date>, never deleted.
+--- asked for
+--- in home
+./.config/fish/config.fish
+./.config/niri/config.kdl

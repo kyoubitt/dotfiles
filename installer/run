@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# run <folder>: starts install.sh for the window, on its own: it goes on when the window is closed or crashes.
+# It gets a terminal nobody sees, because sudo remembers a password per terminal and forgets it without one.
+self="$(readlink -f "${BASH_SOURCE[0]}")" repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")" dir="$1"
+if [[ "${2:-}" != inside ]]; then
+  if [[ -s "$dir/pid" ]] && grep -qsa installer/run "/proc/$(cat "$dir/pid")/cmdline"; then exit 0; fi # still at it
+  : > "$dir/events"; rm -f "$dir"/{retry,stop,cancelled}
+  exec setsid --fork script -qefc "$(printf '%q ' bash "$self" "$dir" inside)" /dev/null < /dev/null > /dev/null 2>&1
+fi
+echo $$ > "$dir/pid"
+# the computer stays awake meanwhile, where that is allowed
+systemd-inhibit --what=sleep:shutdown:idle --who=Umbra --why="Installing Umbra" --mode=block sleep infinity > /dev/null 2>&1 & awake=$!
+trap 'kill $awake 2> /dev/null; rm -f "$dir/pid"' EXIT
+while :; do
+  rm -f "$dir/retry"
+  bash "$repo/install.sh" --answers "$dir/answers" > /dev/null 2>> "$dir/errors"
+  code=$?
+  [[ $code == 3 ]] || break
+  # something needed didn't work: Try again starts it once more, in the same terminal, so without a new password
+  while [[ ! -e "$dir/retry" && ! -e "$dir/stop" ]]; do sleep 0.3; done
+  [[ ! -e "$dir/stop" ]] || break
+done
+case $code in 0 | 4) ;; *) echo '{"t":"stopped"}' >> "$dir/events" ;; esac

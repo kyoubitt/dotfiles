@@ -1,0 +1,170 @@
+exit 0
+n
+y
+n
+
+     ▄▀▀▀█▄
+    ▀     ██    Umbra
+    ▄     ██    installer VERSION
+     ▀▄▄▄█▀
+
+  Your password is needed for packages and the login screen.
+  Make fish your terminal shell? (now: bash) [Y/n]   Your login manager is gdm. Switch to SDDM, which Umbra's login screen is for? [Y/n]   Also download the Colloid theme and icons for your apps? (a few minutes) [Y/n]   · Files
+  ✓ Files
+  · System update
+  ✓ System update
+  · What the desktop needs
+  · Installing 14 packages
+  · Installing yay, for the packages Arch doesn't have
+  · Building wallust
+  · Building python-materialyoucolor
+  · Building ttf-material-symbols-variable-git
+  ✓ What the desktop needs
+  · Apps, fonts and extras
+  · Installing 58 packages
+  · Building maplemono-nf-cn
+  · Building ttf-roboto-flex
+  · Building ttf-gabarito-git
+  · Building ttf-google-sans-flex-variable
+  ✓ Apps, fonts and extras
+  · Configs
+  ✓ Configs
+  · Settings
+  ✓ Settings
+  · Login screen
+  ✓ Login screen
+  · Colours from the wallpaper
+  ✓ Colours from the wallpaper
+  · File manager
+  ✓ File manager
+  · Window pictures
+  ✓ Window pictures
+  · Services
+  ✓ Services
+  · Last checks
+  ✓ Last checks
+
+  Umbra is installed
+
+  Super+A       launcher      Super+W        wallpapers
+  Super+Tab     overview      Super+Shift+E  power
+  Super+E       files         Super+Shift+Q  lock
+
+  umbra help          all commands
+  umbra doctor        checks everything
+  umbra-boot preview  shows the matching boot screens, umbra-boot install puts them in
+  umbra fingerprint   unlock with a finger
+  Your old configs: /home/test/.config_backup_DATE
+  Log: /home/test/.cache/umbra-install-DATE.log
+
+  Now restart the computer and pick niri on the login screen.
+--- asked for
+sudo -v
+git -C /mnt/umbra pull --ff-only
+sudo pacman -Syu --noconfirm
+pacman -Syu --noconfirm
+sudo pacman -S --needed --noconfirm git base-devel
+pacman -S --needed --noconfirm git base-devel
+rustup default
+sudo pacman -S --needed --noconfirm niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
+pacman -S --needed --noconfirm niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
+sudo pacman -S --needed --noconfirm yay
+pacman -S --needed --noconfirm yay
+yay -S --needed --noconfirm --ignore noctalia-qs wallust
+yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
+yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
+sudo pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+pacman -S --needed --noconfirm fastfetch ghostty kitty starship fish rust thunar zathura zathura-pdf-mupdf polkit-gnome gnome-keyring libsecret networkmanager libnotify ffmpeg imagemagick libvips libjpeg-turbo sqlite unzip bc curl eza dust mission-center minizip hyprpicker tesseract tesseract-data-eng zbar grim slurp wf-recorder gst-plugin-pipewire gst-plugins-bad gst-plugins-ugly python-gobject wl-clipboard cliphist ydotool wireplumber pavucontrol brightnessctl cava playerctl swayidle wlsunset ddcutil translate-shell zenity xwayland-satellite xdg-desktop-portal-gnome xdg-desktop-portal-gtk qt6ct kvantum inter-font ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+yay -S --needed --noconfirm --ignore noctalia-qs maplemono-nf-cn
+yay -S --needed --noconfirm --ignore noctalia-qs ttf-roboto-flex
+yay -S --needed --noconfirm --ignore noctalia-qs ttf-gabarito-git
+yay -S --needed --noconfirm --ignore noctalia-qs ttf-google-sans-flex-variable
+fc-cache /home/test/.local/share/fonts
+gsettings set org.gnome.desktop.interface cursor-theme Future-cursors-Black
+gsettings set org.gnome.desktop.interface cursor-size 36
+gsettings set org.gnome.desktop.interface font-name Sumi Maple 11
+gsettings set org.gnome.desktop.interface monospace-font-name Sumi Maple 11
+sudo rm -rf /usr/share/sddm/themes/umbra-login
+sudo mkdir -p /usr/share/sddm/themes/umbra-login
+sudo cp -r /mnt/umbra/sddm/umbra-login/ClockFace.qml /mnt/umbra/sddm/umbra-login/LetterShape.qml /mnt/umbra/sddm/umbra-login/Main.qml /mnt/umbra/sddm/umbra-login/metadata.desktop /mnt/umbra/sddm/umbra-login/LICENSE /mnt/umbra/sddm/umbra-login/shaders /mnt/umbra/sddm/umbra-login/font /usr/share/sddm/themes/umbra-login/
+sudo install -m 644 -o test -g USER /tmp/TMP /usr/share/sddm/themes/umbra-login/theme.conf
+sudo install -d -m 755 -o test -g USER /var/cache/sddm-wallust
+sudo mkdir -p /etc/sddm.conf.d
+sudo tee /etc/sddm.conf.d/theme.conf
+sudo systemctl enable --force sddm
+systemctl enable --force sddm
+switchwall.sh --mode dark --image /home/test/Pictures/Wallpapers/Colours/Pink/sunset-lake-chapel.jpg
+cargo build --release
+update-desktop-database /home/test/.local/share/applications
+xdg-mime default eclipse.desktop inode/directory
+qmake6 -query QT_VERSION
+qmake6 /mnt/umbra/quickshell/plugin/plugin.pro
+make -j7
+qmake6 /mnt/umbra/quickshell/plugin/colours/colours.pro
+make 
+qmake6 /mnt/umbra/quickshell/plugin/key/key.pro
+make 
+systemctl --user daemon-reload
+systemctl --user enable low-battery-notify.service
+systemctl --user enable cliphist.service
+sudo systemctl enable --now NetworkManager
+systemctl enable --now NetworkManager
+niri validate
+--- in home
+./.cache/umbra-install-DATE.log
+./.cache/umbra-plugin/colours/umbra-colours
+./.cache/umbra-plugin/colours/umbra-key
+./.cache/umbra-plugin/colours/Umbra/Windows/libumbrawindows.so
+./.cache/umbra-plugin/key/umbra-colours
+./.cache/umbra-plugin/key/umbra-key
+./.cache/umbra-plugin/key/Umbra/Windows/libumbrawindows.so
+./.cache/umbra-plugin/umbra-colours
+./.cache/umbra-plugin/umbra-key
+./.cache/umbra-plugin/Umbra/Windows/libumbrawindows.so
+./.cache/wallust/colors.json
+./.config_backup_DATE/.config/fish/config.fish
+./.config_backup_DATE/.config/niri/config.kdl
+./.config/btop/btop.conf
+./.config/fastfetch -> /mnt/umbra/fastfetch
+./.config/fish -> /mnt/umbra/fish
+./.config/fontconfig/fonts.conf -> /mnt/umbra/fontconfig/fonts.conf
+./.config/ghostty -> /mnt/umbra/ghostty
+./.config/gtk-3.0/gtk.css -> /mnt/umbra/gtk-3.0/gtk.css
+./.config/gtk-3.0/settings.ini -> /mnt/umbra/gtk-3.0/settings.ini
+./.config/gtk-4.0/gtk.css -> /mnt/umbra/gtk-4.0/gtk.css
+./.config/gtk-4.0/settings.ini -> /mnt/umbra/gtk-4.0/settings.ini
+./.config/matugen -> /mnt/umbra/matugen
+./.config/mpv/mpv.conf
+./.config/niri -> /mnt/umbra/niri
+./.config/qt6ct/qt6ct.conf -> /mnt/umbra/qt6ct/qt6ct.conf
+./.config/quickshell -> /mnt/umbra/quickshell
+./.config/scripts -> /mnt/umbra/scripts
+./.config/starship -> /mnt/umbra/starship
+./.config/systemd/user/low-battery-notify.service -> /mnt/umbra/systemd/user/low-battery-notify.service
+./.config/umbra-shell/config.json
+./.config/wallust -> /mnt/umbra/wallust
+./.config/xdg-desktop-portal/niri-portals.conf
+./.config/zathura -> /mnt/umbra/zathura
+./.config/zsh -> /mnt/umbra/zsh
+./.local/bin/eclipse
+./.local/bin/eclipse-files -> eclipse
+./.local/bin/umbra-boot -> /mnt/umbra/local-bin/umbra-boot
+./.local/bin/umbra-fetch -> /mnt/umbra/local-bin/umbra-fetch
+./.local/bin/umbra -> /mnt/umbra/local-bin/umbra
+./.local/lib/umbra/umbra-colours
+./.local/lib/umbra/umbra-key
+./.local/lib/umbra/Umbra/Windows/built
+./.local/lib/umbra/Umbra/Windows/libumbrawindows.so
+./.local/lib/umbra/Umbra/Windows/qmldir
+./.local/share/applications/eclipse.desktop
+./.local/share/dbus-1/services/org.freedesktop.FileManager1.service
+./.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.eclipse.service
+./.local/share/fonts/sumi-maple -> /mnt/umbra/fonts/sumi-maple
+./.local/share/icons/Future-cursors-Black -> /mnt/umbra/cursors/Future-cursors-Black
+./.local/share/icons/hicolor/scalable/apps/umbra-eclipse.svg
+./.local/share/xdg-desktop-portal/portals/eclipse.portal
+./.local/state/quickshell/user/first_run.txt
+./.local/state/quickshell/user/generated/colors.json
+./.local/state/umbra/last-wallpaper
+./Pictures/Wallpapers -> /mnt/umbra/wallpapers
+./.zshrc

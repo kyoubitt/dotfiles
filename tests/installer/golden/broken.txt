@@ -1,0 +1,88 @@
+exit 1
+
+     ▄▀▀▀█▄
+    ▀     ██    Umbra
+    ▄     ██    installer VERSION
+     ▀▄▄▄█▀
+
+  Your password is needed for packages and the login screen.
+  · Files
+  ✓ Files
+  · System update
+  ✓ System update
+  · What the desktop needs
+  · Installing 14 packages
+  · That didn't go through in one go. Updating the system, then trying each one
+  · Installing niri
+  · Installing awww
+  · Installing matugen
+  · Installing sddm
+  · Installing kirigami
+  · Installing qt6-declarative
+  · Installing qt6-svg
+  · Installing qt6-5compat
+  · Installing qt6-multimedia
+  · Installing qt6-multimedia-ffmpeg
+  · Installing qt6-wayland
+  · Installing python-pillow
+  · Installing python-numpy
+  · Installing quickshell
+  · Installing yay, for the packages Arch doesn't have
+  · Building wallust
+  · Building python-materialyoucolor
+  · Building ttf-material-symbols-variable-git
+  · Building niri
+
+  ✗ These are required and could not be installed: niri
+  Fix that and run this again: it carries on where it stopped.
+  Log: /home/test/.cache/umbra-install-DATE.log
+--- asked for
+sudo -v
+git -C /mnt/umbra pull --ff-only
+sudo pacman -Syu --noconfirm
+pacman -Syu --noconfirm
+sudo pacman -S --needed --noconfirm git base-devel
+pacman -S --needed --noconfirm git base-devel
+rustup default
+sudo pacman -S --needed --noconfirm niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
+pacman -S --needed --noconfirm niri awww matugen sddm kirigami qt6-declarative qt6-svg qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland python-pillow python-numpy quickshell
+sudo pacman -Syu --noconfirm
+pacman -Syu --noconfirm
+sudo pacman -S --needed --noconfirm niri
+pacman -S --needed --noconfirm niri
+sudo pacman -S --needed --noconfirm awww
+pacman -S --needed --noconfirm awww
+sudo pacman -S --needed --noconfirm matugen
+pacman -S --needed --noconfirm matugen
+sudo pacman -S --needed --noconfirm sddm
+pacman -S --needed --noconfirm sddm
+sudo pacman -S --needed --noconfirm kirigami
+pacman -S --needed --noconfirm kirigami
+sudo pacman -S --needed --noconfirm qt6-declarative
+pacman -S --needed --noconfirm qt6-declarative
+sudo pacman -S --needed --noconfirm qt6-svg
+pacman -S --needed --noconfirm qt6-svg
+sudo pacman -S --needed --noconfirm qt6-5compat
+pacman -S --needed --noconfirm qt6-5compat
+sudo pacman -S --needed --noconfirm qt6-multimedia
+pacman -S --needed --noconfirm qt6-multimedia
+sudo pacman -S --needed --noconfirm qt6-multimedia-ffmpeg
+pacman -S --needed --noconfirm qt6-multimedia-ffmpeg
+sudo pacman -S --needed --noconfirm qt6-wayland
+pacman -S --needed --noconfirm qt6-wayland
+sudo pacman -S --needed --noconfirm python-pillow
+pacman -S --needed --noconfirm python-pillow
+sudo pacman -S --needed --noconfirm python-numpy
+pacman -S --needed --noconfirm python-numpy
+sudo pacman -S --needed --noconfirm quickshell
+pacman -S --needed --noconfirm quickshell
+sudo pacman -S --needed --noconfirm yay
+pacman -S --needed --noconfirm yay
+yay -S --needed --noconfirm --ignore noctalia-qs wallust
+yay -S --needed --noconfirm --ignore noctalia-qs python-materialyoucolor
+yay -S --needed --noconfirm --ignore noctalia-qs ttf-material-symbols-variable-git
+yay -S --needed --noconfirm --ignore noctalia-qs niri
+--- in home
+./.cache/umbra-install-DATE.log
+./.config/fish/config.fish
+./.config/niri/config.kdl

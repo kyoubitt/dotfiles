@@ -3,7 +3,7 @@
 # What it installs is listed in packages.txt.
 set -uo pipefail
 
-VERSION="5.0"
+VERSION="5.1"
 REPO_URL="https://github.com/kyoubitt/dotfiles.git"
 CONFIG="$HOME/.config"
 STAMP="$(date +%Y%m%d_%H%M%S)"
@@ -25,6 +25,8 @@ FAKE_QUICKSHELL="noctalia-qs"
 
 UPDATE=false ASSUME_YES=false
 WANT_FISH=false WANT_SDDM=false WANT_THEMES=false ALL_THEMES=false
+SKIP=()             # turned off in the app: optional packages, and eclipse
+WITHOUT="$HOME/.local/state/umbra/without" # remembered here, so an update does not bring them back
 NOTES=()            # warnings, listed again at the end
 SPINNER="" SUDO_LOOP=""
 export GIT_TERMINAL_PROMPT=0 # a repo that isn't there is an error, not a question for a password
@@ -100,6 +102,10 @@ Umbra installer $VERSION
   ./install.sh --update   repair or update: only what is missing, no questions
   ./install.sh --yes      install everything, take every default
   ./install.sh --themes   also get the extra GTK themes (Colloid Grey, Rose Pine, Osaka)
+  ./install.sh --restore  put the configs back that you had before (--list only shows them)
+  ./setup.sh              the same as an app, with a window
+
+For the app (installer/README.md): --check, --plan [answers], --answers <file>
 
 Your old configs are moved to ~/.config_backup_<date>, never deleted.
 EOF
@@ -123,7 +129,7 @@ check_machine() {
   fi
   # sudo may be set to ask every time: keep the moving sign from drawing over that
   sudo -n true 2> /dev/null || FANCY=false
-  (while kill -0 $$ 2> /dev/null; do sudo -n true; sleep 45; done) > /dev/null 2>&1 &
+  (while kill -0 $$ 2> /dev/null; do sudo -n true; sleep 45; done) > /dev/null 2>&1 8>&- &
   SUDO_LOOP=$!
   [[ "$free" -ge 6000 ]] || NOTES+=("Only $free MB were free, building packages may run out of space")
 }
@@ -138,6 +144,9 @@ questions() {
   if $ALL_THEMES || ask "Also download the Colloid theme and icons for your apps? (a few minutes)" y; then WANT_THEMES=true; fi
 }
 
+# setup.sh leaves them out, so its window opens sooner
+no_wallpapers() { [[ "$(git -C "$REPO" config --get core.sparseCheckout 2> /dev/null)" == true ]]; }
+
 get_repo() {
   if [[ ! -f "$REPO/quickshell/umbra/shell.qml" ]]; then
     command -v git > /dev/null || quiet sudo pacman -S --needed --noconfirm git
@@ -146,6 +155,10 @@ get_repo() {
     download git clone --depth=1 "$REPO_URL" "$REPO" || die "Could not download $REPO_URL."
   elif [[ -z "$(git -C "$REPO" status --porcelain 2>&1)" ]]; then
     quiet git -C "$REPO" pull --ff-only # only without changes of your own in there
+  fi
+  if no_wallpapers; then
+    busy "Downloading the wallpapers"
+    download git -C "$REPO" sparse-checkout disable || die "Could not download the wallpapers."
   fi
   [[ -f "$REPO/quickshell/umbra/shell.qml" && -f "$REPO/packages.txt" ]] ||
     die "$REPO is older than this installer. If you changed something there, commit it, then run git pull."
@@ -157,6 +170,7 @@ get_repo() {
 listed() { awk -v part="[$1]" '/^\[/ {on = $1 == part; next} on && NF && !/^#/ {print $1}' "$REPO/packages.txt"; }
 
 # by its own name: pacman also answers for another package that provides it
+wanted() { grep -vxF -f <(printf '%s\n' "${SKIP[@]:-/}"); } # without what was turned off in the app
 has_package() { [[ "$(pacman -Qq "$1" 2> /dev/null)" == "$1" ]]; }
 
 missing_of() {
@@ -164,16 +178,22 @@ missing_of() {
   if [[ " $* " == *" quickshell "* ]] && ! has_package quickshell; then echo quickshell; fi
 }
 
+read_without() { [[ ! -f "$WITHOUT" ]] || read -ra SKIP < "$WITHOUT" || true; }
+
+make_package() { quiet makepkg -si --noconfirm; }
+
 get_yay() {
   yay --version > /dev/null 2>&1 && return
   busy "Installing yay, for the packages Arch doesn't have"
   quiet sudo pacman -S --needed --noconfirm yay && yay --version > /dev/null 2>&1 && return
   local build
   build="$(mktemp -d)"
-  download git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$build/yay" && (cd "$build/yay" && quiet makepkg -si --noconfirm)
+  download git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$build/yay" && (cd "$build/yay" && make_package)
   rm -rf "$build"
   yay --version > /dev/null 2>&1
 }
+
+span() { :; } # span <from> <how much> <of>: which part of the step comes now, for the app
 
 # install_all <package>...: together first (fast), then one by one, so a broken one can't stop the others. MISSING is what failed.
 install_all() {
@@ -183,7 +203,9 @@ install_all() {
   mapfile -t from_arch < <(printf '%s\n' "${MISSING[@]}" | grep -Fxf <(pacman -Slq))
   mapfile -t from_aur < <(printf '%s\n' "${MISSING[@]}" | grep -vFxf <(pacman -Slq))
 
+  local all=$((${#from_arch[@]} + 3 * ${#from_aur[@]})) i=0 # one that is built here takes about as long as three others
   if [[ ${#from_arch[@]} -gt 0 ]]; then
+    span 0 ${#from_arch[@]} $all
     busy "Installing ${#from_arch[@]} packages"
     if ! quiet sudo pacman -S --needed --noconfirm "${from_arch[@]}"; then
       busy "That didn't go through in one go. Updating the system, then trying each one"
@@ -200,6 +222,7 @@ install_all() {
     from_aur=()
   fi
   for package in "${from_aur[@]}"; do
+    span $((${#from_arch[@]} + 3 * i++)) 3 $all
     busy "Building $package"
     quiet yay -S --needed --noconfirm --ignore "$FAKE_QUICKSHELL" "$package"
   done
@@ -225,11 +248,14 @@ optional_packages() {
   local reader=""
   # The makers of the readers fprintd knows. Some also make touchpads: then a small package is installed for nothing.
   if grep -qsxE '04f3|05ba|06cb|08ff|10a5|138a|147e|1c7a|27c6|2808' "${USB_DEVICES:-/sys/bus/usb/devices}"/*/idVendor; then reader=fingerprint; fi
-  install_all $(listed optional) $(listed "$reader")
+  install_all $(listed optional | wanted) $(listed "$reader")
   [[ ${#MISSING[@]} -eq 0 ]] || warn "Not installed (only what they are for is missing): ${MISSING[*]}"
 }
 
 # ---------- your files ----------
+
+# what else --restore can put back, noted in the backup folder
+note_system() { mkdir -p "$BACKUP" && printf 'shell=%s\nlogin=%s\n' "$(getent passwd "$(id -un)" | cut -d: -f7)" "${LOGIN_MANAGER:-}" > "$BACKUP/.before-umbra"; }
 
 # link <file in the repo> <place>: whatever was there is moved to the backup folder
 link() {
@@ -237,21 +263,27 @@ link() {
   [[ -e "$from" ]] || return 0
   [[ "$(readlink "$to")" != "$from" ]] || return 0
   if [[ -e "$to" || -L "$to" ]]; then
+    [[ -d "$BACKUP" ]] || note_system
     { mkdir -p "${kept%/*}" && mv -T "$to" "$kept"; } 2>> "$LOG" || { warn "Could not move $to out of the way"; return; }
   fi
   { mkdir -p "${to%/*}" && ln -s "$from" "$to"; } 2>> "$LOG" || warn "Could not link $to"
 }
 
+# links: every link that is made, as <file in the repo> <tab> <place>
+links() {
+  local item data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  for item in "${CONFIGS[@]}"; do printf '%s\t%s\n' "$REPO/$item" "$CONFIG/$item"; done
+  for item in "$REPO"/local-bin/*; do printf '%s\t%s\n' "$item" "$HOME/.local/bin/${item##*/}"; done
+  printf '%s\t%s\n' "$REPO/systemd/user/low-battery-notify.service" "$CONFIG/systemd/user/low-battery-notify.service" \
+    "$REPO/wallpapers" "$HOME/Pictures/Wallpapers" \
+    "$REPO/cursors/Future-cursors-Black" "$data/icons/Future-cursors-Black" \
+    "$REPO/fonts/sumi-maple" "$data/fonts/sumi-maple" # the pointer and the letters
+}
+
 link_configs() {
-  local item
-  for item in "${CONFIGS[@]}"; do link "$REPO/$item" "$CONFIG/$item"; done
-  for item in "$REPO"/local-bin/*; do link "$item" "$HOME/.local/bin/${item##*/}"; done
-  link "$REPO/systemd/user/low-battery-notify.service" "$CONFIG/systemd/user/low-battery-notify.service"
-  link "$REPO/wallpapers" "$HOME/Pictures/Wallpapers"
-  # the pointer and the letters
+  local from to
+  while IFS=$'\t' read -r from to; do link "$from" "$to"; done < <(links)
   local data="${XDG_DATA_HOME:-$HOME/.local/share}"
-  link "$REPO/cursors/Future-cursors-Black" "$data/icons/Future-cursors-Black"
-  link "$REPO/fonts/sumi-maple" "$data/fonts/sumi-maple"
   quiet fc-cache "$data/fonts"
   if command -v gsettings > /dev/null; then       # GTK apps ask here first
     quiet gsettings set org.gnome.desktop.interface cursor-theme Future-cursors-Black
@@ -402,6 +434,7 @@ main() {
       --themes) ALL_THEMES=true WANT_THEMES=true ;;
       --help | -h) usage; exit 0 ;;
       --version | -v) echo "$VERSION"; exit 0 ;;
+      --check | --plan | --answers | --restore) source "$REPO/installer/engine.sh"; "engine_${option#--}" "${@:2}"; exit ;;
       *) echo "Unknown option: $option" >&2; usage >&2; exit 2 ;;
     esac
   done
@@ -419,6 +452,7 @@ $OFF
 EOF
   check_machine
   questions
+  if $UPDATE; then read_without; else rm -f "$WITHOUT"; fi
   step "Files" get_repo
   $UPDATE || step "System update" update_system
   step "What the desktop needs" required_packages
@@ -427,7 +461,7 @@ EOF
   step "Settings" settings
   step "Login screen" login_screen
   step "Colours from the wallpaper" colours
-  step "File manager" file_manager
+  [[ " ${SKIP[*]} " == *" eclipse "* ]] || step "File manager" file_manager
   step "Window pictures" window_pictures
   ! $WANT_THEMES || step "Themes and icons" themes
   step "Services" services

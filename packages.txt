@@ -24,6 +24,7 @@ ttf-material-symbols-variable-git   the shell's icons
 
 [optional]
 # If one of these fails, only what it is for is missing.
+## Terminal and files
 fastfetch                           computer overview in the terminal
 ghostty                             terminal
 kitty                               second terminal
@@ -33,11 +34,13 @@ rust                                builds Eclipse, the file manager
 thunar                              second file manager
 zathura                             document reader
 zathura-pdf-mupdf                   PDFs in zathura
+## Passwords and network
 polkit-gnome                        password window, when the shell's own isn't running
 gnome-keyring                       keeps app passwords
 libsecret                           lets apps reach the keyring
 networkmanager                      Wi-Fi and network
 libnotify                           messages from scripts
+## Helpers for pictures, video and scripts
 ffmpeg                              video and sound
 imagemagick                         edits pictures
 libvips                             wallpaper previews
@@ -50,6 +53,7 @@ eza                                 nicer ls
 dust                                what takes up space
 mission-center                      task manager
 minizip                             zip support for other programs
+## Screenshots and recording
 hyprpicker                          picks a colour off the screen
 tesseract                           copies the text out of a screenshot
 tesseract-data-eng                  the same, for English
@@ -61,6 +65,7 @@ gst-plugin-pipewire                 recording: screen and sound
 gst-plugins-bad                     recording: video formats
 gst-plugins-ugly                    recording: video formats
 python-gobject                      recording and thumbnails
+## Clipboard, sound and screen
 wl-clipboard                        clipboard
 cliphist                            clipboard history
 ydotool                             pastes from the clipboard history
@@ -74,11 +79,13 @@ wlsunset                            night light
 ddcutil                             brightness of external screens
 translate-shell                     translator
 zenity                              small windows from scripts
+## Support for other apps
 xwayland-satellite                  older X11 apps
 xdg-desktop-portal-gnome            screen sharing
 xdg-desktop-portal-gtk              file choosers
 qt6ct                               look of Qt apps
 kvantum                             look of Qt apps
+## Fonts
 inter-font                          font
 ttf-jetbrains-mono-nerd             font for the terminal
 ttf-nerd-fonts-symbols              font with icons for the terminal
