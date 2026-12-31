@@ -8,6 +8,7 @@ Item {
     property int pixelSize: BarStyle.fontSize
     property int weight: Font.Normal
     property string suffix: ""
+    property bool counting: false          // changes many times a second: it counts instead of rolling
     property int last: 0
     property int way: 1
     onValueChanged: { way = value >= last ? 1 : -1; last = value }
@@ -30,7 +31,7 @@ Item {
                 property bool ready: false
                 Component.onCompleted: { roll = digit; Qt.callLater(() => place.ready = true) }
                 onDigitChanged: { const now = Math.round(roll), at = ((now % 10) + 10) % 10; let by = digit - at; if (root.way > 0 && by < 0) by += 10; if (root.way < 0 && by > 0) by -= 10; roll = now + by }
-                Behavior on roll { enabled: place.ready; NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutCubic } }
+                Behavior on roll { enabled: place.ready && !root.counting; NumberAnimation { duration: BarStyle.ms(260); easing.type: Easing.OutCubic } }
                 width: used ? Math.round(root.step * 0.92) : 0; height: probe.height; clip: true; visible: used
                 readonly property int base: Math.floor(roll)
                 Repeater {

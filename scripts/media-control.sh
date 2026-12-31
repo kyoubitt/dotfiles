@@ -27,7 +27,11 @@ notify() {
     --hint="int:value:$3" "$body" &
 }
 
+# The shell moves the level itself, smoothly while a key is held (services/LevelKeys.qml). Without it: by hand, below.
+glide() { [[ "$("$HOME/.config/scripts/umbra" ipc keys "$1" "$2" 2> /dev/null)" == ok ]]; }
+
 volume_up() {
+  glide volume 1 && return
   wpctl set-mute @DEFAULT_SINK@ 0
   local output=$(wpctl get-volume @DEFAULT_SINK@)
   read -r vol _ <<< "$(parse_volume "$output")"
@@ -38,6 +42,7 @@ volume_up() {
 }
 
 volume_down() {
+  glide volume -1 && return
   wpctl set-volume @DEFAULT_SINK@ "${VOLUME_STEP}-"
   local output=$(wpctl get-volume @DEFAULT_SINK@)
   read -r vol _ <<< "$(parse_volume "$output")"
@@ -57,12 +62,14 @@ mic_mute() {
 }
 
 brightness_up() {
+  glide brightness 1 && return
   local max=$(brightnessctl max)
   brightnessctl -q set "${BRIGHTNESS_STEP}%+"
   notify "Brightness" "brightness" "$(($(brightnessctl get) * 100 / max))" ""
 }
 
 brightness_down() {
+  glide brightness -1 && return
   local max=$(brightnessctl max)
   brightnessctl -q set "${BRIGHTNESS_STEP}%-"
   notify "Brightness" "brightness" "$(($(brightnessctl get) * 100 / max))" ""

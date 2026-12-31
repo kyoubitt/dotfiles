@@ -70,8 +70,12 @@ Singleton {
         onExited: root.ddcMonitorsChanged()
     }
 
+    // one at a time and always the newest: started side by side, an older value could land last
     Process {
         id: setProc
+        property var next: null
+        function put(cmd: var): void { if (running) next = cmd; else { command = cmd; running = true } }
+        onExited: if (next) { const cmd = next; next = null; Qt.callLater(() => setProc.put(cmd)) }
     }
 
     component BrightnessMonitor: QtObject {
@@ -92,6 +96,7 @@ Singleton {
         property real multipliedBrightness: Math.max(0, Math.min(1, brightness * ((Config.options?.light?.antiFlashbang?.enable ?? false) ? brightnessMultiplier : 1)))
         property bool ready: false
         property bool animateChanges: !monitor.isDdc
+        property bool gliding: false            // LevelKeys moves it frame by frame
 
         onBrightnessChanged: {
             if (!monitor.ready) return;
@@ -99,7 +104,7 @@ Singleton {
         }
 
         Behavior on multipliedBrightness {
-            enabled: monitor.animateChanges
+            enabled: monitor.animateChanges && !monitor.gliding
             NumberAnimation {
                 duration: 200
                 easing.type: Easing.BezierSpline
@@ -122,7 +127,9 @@ Singleton {
                 onRead: data => {
                     const [, , , current, max] = data.split(" ");
                     monitor.rawMaxBrightness = parseInt(max);
+                    monitor.gliding = true;              // it is that bright already: no fading up to it from nothing
                     monitor.brightness = parseInt(current) / monitor.rawMaxBrightness;
+                    monitor.gliding = false;
                     monitor.ready = true;
                 }
             }
@@ -148,8 +155,7 @@ Singleton {
             // only the internal backlight path is capped.
             const rawMax = isDdc ? monitor.rawMaxBrightness : Math.floor(monitor.rawMaxBrightness * 0.99);
             const rawValueRounded = Math.max(Math.min(Math.floor(brightnessValue * monitor.rawMaxBrightness), rawMax), 1);
-            setProc.command = isDdc ? ["ddcutil", "-b", busNum, "setvcp", "10", rawValueRounded] : ["brightnessctl", "--class", "backlight", "s", rawValueRounded, "--quiet"];
-            setProc.startDetached();
+            setProc.put(isDdc ? ["ddcutil", "-b", busNum, "setvcp", "10", rawValueRounded] : ["brightnessctl", "--class", "backlight", "s", rawValueRounded, "--quiet"]);
         }
 
         function setBrightness(value: real): void {

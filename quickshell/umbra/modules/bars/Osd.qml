@@ -76,9 +76,18 @@ Scope {
         else if (kind === "mic") Audio.toggleMicMute()
     }
 
-    Connections { target: Audio.sink?.audio ?? null; function onVolumeChanged(): void { root.showVolume() } function onMutedChanged(): void { root.showVolume() } }
+    Connections { target: Audio.sink?.audio ?? null; function onVolumeChanged(): void { if (LevelKeys.kind !== "volume") root.showVolume() } function onMutedChanged(): void { root.showVolume() } }
     Connections { target: Audio.source?.audio ?? null; function onMutedChanged(): void { root.showMic() } }
-    Connections { target: Brightness; function onBrightnessChanged(): void { root.showBrightness() } }
+    Connections { target: Brightness; function onBrightnessChanged(): void { if (LevelKeys.kind !== "brightness") root.showBrightness() } }
+    // a key: the pill moves with the level itself, frame by frame
+    Connections {
+        target: LevelKeys
+        function onMoved(): void {
+            if (LevelKeys.kind === "volume") root.muted = (LevelKeys.sink?.muted ?? false) || LevelKeys.goal <= 0
+            root.show(LevelKeys.kind, LevelKeys.value, Math.round(LevelKeys.value * 100) + "%", LevelKeys.kind === "volume" ? Audio.friendlyDeviceName(Audio.sink) : "Brightness")
+        }
+    }
+    readonly property bool gliding: LevelKeys.kind !== ""
     Connections { target: CapsLock; function onTurned(on: bool): void { root.show("caps", on ? 1 : 0, on ? "Caps Lock on" : "Caps Lock off", "") } }
     Component.onCompleted: CapsLock.look()
 
@@ -144,7 +153,7 @@ Scope {
                 }
 
                 property real shownLevel: Math.max(0, Math.min(1, root.value))
-                Behavior on shownLevel { enabled: !grip.pressed && pill.there > 0; NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
+                Behavior on shownLevel { enabled: !grip.pressed && !root.gliding && pill.there > 0; NumberAnimation { duration: BarStyle.ms(180); easing.type: Easing.OutCubic } }
                 Connections { target: root; function onChanged(): void { if (!pill.level) turn.restart() } }
 
                 // the level: Orbit's line
@@ -156,12 +165,12 @@ Scope {
                     width: win.upright ? 6 : pill.width - x - 22; height: win.upright ? pill.height - y - 58 : 6
                     Rectangle { anchors.fill: parent; radius: 3; color: BarStyle.track }
                     Rectangle {
-                        width: win.upright ? 6 : Math.round(track.width * pill.shownLevel); height: win.upright ? Math.round(track.height * pill.shownLevel) : 6
+                        width: win.upright ? 6 : track.width * pill.shownLevel; height: win.upright ? track.height * pill.shownLevel : 6
                         anchors.bottom: parent.bottom; radius: 3; color: track.lit ? BarStyle.accent : BarStyle.text
                     }
                     Rectangle {
                         visible: track.lit; width: 14; height: 14; radius: 7; color: BarStyle.text
-                        x: win.upright ? -4 : Math.round(track.width * pill.shownLevel) - 7; y: win.upright ? Math.round(track.height * (1 - pill.shownLevel)) - 7 : -4
+                        x: win.upright ? -4 : track.width * pill.shownLevel - 7; y: win.upright ? track.height * (1 - pill.shownLevel) - 7 : -4
                     }
                 }
 
@@ -218,7 +227,7 @@ Scope {
                     readonly property bool number: /^\d+%$/.test(root.text)
                     width: number ? digits.implicitWidth : word.implicitWidth; height: 24
                     x: win.upright ? (pill.width - width) / 2 : pill.width - width - 22; y: win.upright ? 16 : 8
-                    RollingNumber { id: digits; visible: parent.number; anchors.verticalCenter: parent.verticalCenter; value: parseInt(root.text) || 0; pixelSize: BarStyle.px(win.upright ? 16 : 18); weight: Font.Bold }
+                    RollingNumber { id: digits; visible: parent.number; counting: root.gliding; anchors.verticalCenter: parent.verticalCenter; value: parseInt(root.text) || 0; pixelSize: BarStyle.px(win.upright ? 16 : 18); weight: Font.Bold }
                     BarText { id: word; visible: !parent.number; anchors.verticalCenter: parent.verticalCenter; text: root.text; font.pixelSize: BarStyle.px(win.upright ? 11 : 15); font.weight: Font.Bold }
                 }
                 BarText { id: words; visible: !pill.level && !win.upright; x: 56; anchors.verticalCenter: parent.verticalCenter; text: pill.level ? "" : root.text; font.pixelSize: BarStyle.px(15); font.weight: Font.DemiBold }
