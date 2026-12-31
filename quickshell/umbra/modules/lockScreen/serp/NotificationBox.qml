@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import qs.modules.bars
 import qs.modules.bars.ilya
 
@@ -188,7 +189,15 @@ Item {
                             Layout.preferredHeight: root.emptyGraphicSize
                             visible: true
 
+                            // your own picture, moving or not, if there is one; a bell if not
+                            FileView { id: ownPicture; path: Quickshell.env("HOME") + "/.local/share/umbra/lock-empty.gif"; printErrors: false }
+                            AnimatedImage {
+                                anchors.fill: parent
+                                source: ownPicture.loaded ? "file://" + ownPicture.path : ""
+                                fillMode: Image.PreserveAspectFit
+                            }
                             BarIcon {
+                                visible: !ownPicture.loaded
                                 anchors.centerIn: parent
                                 name: "notifications"
                                 size: Math.round(root.emptyGraphicSize * 0.55)

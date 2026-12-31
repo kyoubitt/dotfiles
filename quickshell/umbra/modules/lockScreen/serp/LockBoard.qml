@@ -46,11 +46,11 @@ Item {
             x: (shell.width - root.width) / 2; width: root.width; height: root.height
 
             // ---- left: weather and the computer
-            Wing { x: 20; y: 20; width: 380; height: 190; WeatherFaceFull {} }
-            Wing { x: 20; y: 218; width: 186; height: 160; UsageFaceBase { type: "cpu" } }
-            Wing { x: 214; y: 218; width: 186; height: 160; UsageFaceBase { type: "ram" } }
-            Wing { x: 20; y: 386; width: 186; height: 160; UsageFaceBase { type: "temp" } }
-            Wing { x: 214; y: 386; width: 186; height: 160; UsageFaceBase { type: "disk" } }
+            Wing { x: 20; y: 20; width: 380; height: 250; WeatherCard {} }
+            Wing { x: 20; y: 278; width: 186; height: 130; UsageFaceBase { type: "cpu" } }
+            Wing { x: 214; y: 278; width: 186; height: 130; UsageFaceBase { type: "ram" } }
+            Wing { x: 20; y: 416; width: 186; height: 130; UsageFaceBase { type: "temp" } }
+            Wing { x: 214; y: 416; width: 186; height: 130; UsageFaceBase { type: "disk" } }
 
             // ---- middle: you and the password
             LockFace { x: 540; y: 20 + root.drop }
