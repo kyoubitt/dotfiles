@@ -5,7 +5,6 @@ set -uo pipefail
 
 VERSION="5.0"
 REPO_URL="https://github.com/kyoubitt/dotfiles.git"
-FILES_URL="https://github.com/kyoubitt/eclipse-files.git"
 CONFIG="$HOME/.config"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 BACKUP="$HOME/.config_backup_$STAMP"
@@ -212,8 +211,8 @@ update_system() { download sudo pacman -Syu --noconfirm || warn "System update f
 required_packages() {
   try "base-devel could not be installed, building packages may fail" sudo pacman -S --needed --noconfirm git base-devel
   # rustup without a toolchain breaks every Rust build. Never add rustup itself: it conflicts with rust.
-  if ! has_package wallust && command -v rustup > /dev/null && ! rustup default > /dev/null 2>&1; then
-    try "Could not set up Rust, wallust may not build" rustup default stable
+  if command -v rustup > /dev/null && ! rustup default > /dev/null 2>&1; then
+    try "Could not set up Rust, some apps may not build" rustup default stable
   fi
   if has_package "$FAKE_QUICKSHELL"; then
     quiet sudo pacman -Rdd --noconfirm "$FAKE_QUICKSHELL" || die "Could not remove $FAKE_QUICKSHELL, which is in the way of the real quickshell."
@@ -304,17 +303,23 @@ colours() {
   [[ -e "$state/first_run.txt" ]] || echo "Set up by install.sh" > "$state/first_run.txt"
 }
 
-# Eclipse has its own repo and is built here. ECLIPSE_FILES_DIR: build it from your own copy.
+# Eclipse is in apps/eclipse and built here. A copy you put in yourself, newer than that, is left alone.
 file_manager() {
-  local source="${ECLIPSE_FILES_DIR:-$HOME/.local/share/eclipse-files-src}" app="$HOME/.local/bin/eclipse-files"
-  if [[ -z "${ECLIPSE_FILES_DIR:-}" ]]; then
-    if [[ -d "$source/.git" ]]; then quiet git -C "$source" pull --ff-only
-    else quiet git clone --depth=1 "$FILES_URL" "$source"; fi
+  local source="$REPO/apps/eclipse" app="$HOME/.local/bin/eclipse" build="$HOME/.cache/eclipse-build" new=false
+  local portals="$CONFIG/xdg-desktop-portal/niri-portals.conf" standard=/usr/share/xdg-desktop-portal/niri-portals.conf
+  [[ -x "$app" ]] || new=true
+  if $new || [[ -n "$(find "$source" -type f -newer "$app" -print -quit)" ]]; then
+    try "Eclipse, the file manager, could not be built. Thunar still works" env CARGO_TARGET_DIR="$build" bash "$source/install.sh" || return
+    rm -rf "$build"
   fi
-  if [[ ! -f "$source/build.sh" ]]; then
-    warn "Eclipse, the file manager, could not be downloaded. Thunar still works"
-  elif [[ ! -x "$app" || -n "$(find "$source" -name .git -prune -o -type f -newer "$app" -print -quit)" ]]; then
-    try "Eclipse, the file manager, could not be built. Thunar still works" bash "$source/build.sh"
+  ln -sfn eclipse "$HOME/.local/bin/eclipse-files" # what the shell calls it
+  $new || return 0
+  # Only the first time, so a choice you make later stays
+  quiet xdg-mime default eclipse.desktop inode/directory
+  # Other apps choose files with it too. This file replaces the standard one, so that is copied first.
+  if [[ ! -e "$portals" && -f "$standard" ]]; then
+    mkdir -p "${portals%/*}"
+    { cat "$standard"; echo 'org.freedesktop.impl.portal.FileChooser=eclipse;gnome;gtk;'; } > "$portals"
   fi
 }
 

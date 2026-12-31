@@ -1,0 +1,9 @@
+// The hidden session the pictures are taken in. It blurs behind every window, as the user's own Niri does.
+hotkey-overlay { skip-at-startup; }
+animations { off; }
+prefer-no-csd
+layout { gaps 24; background-color "transparent"; focus-ring { off; }; }
+layer-rule { match namespace="^awww-daemon$"; place-within-backdrop true; }
+window-rule { match app-id=r#".*"#; exclude app-id=r#"^eclipse$"#; default-column-width { fixed 1240; }; background-effect { xray true; blur true; }; }
+blur { noise 0; saturation 1.3; }
+window-rule { match app-id=r#"^eclipse$"#; default-column-width { fixed 1240; }; }

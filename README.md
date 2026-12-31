@@ -83,6 +83,7 @@ If a package fails, only the feature that needs it is missing, and the installer
 - **Lock screen** with password or fingerprint: your clock on the wallpaper, and behind any key a glass panel with the weather, the computer, your messages and the song. Messages can be hidden in Settings.
 - **Screenshots and recording**: drag and it's saved and copied. Draw on pictures, copy the text in them, read QR codes. Cut videos or turn them into GIFs.
 - **Alt+Tab** with live pictures of your windows, in a circle, a row or a list.
+- **Eclipse**, a file manager with tabs, split view, previews, a terminal and favourites, in the colours of your wallpaper. It is also the window other apps use to choose files. `eclipse -t` runs it in the terminal.
 - **Extras you can switch on**: a focus timer that holds back messages, game mode, screen time per app, a wallpaper for each time of day, and your phone through KDE Connect.
 - **Touchscreens**: swipe the panels in from the edge, hold for the right-click menu.
 
@@ -141,6 +142,7 @@ There is no uninstaller. To get your old setup back:
 | --- | --- |
 | `quickshell/umbra/` | the desktop itself. `modules/bars` has the bar, panels and settings, `modules/lockScreen` the lock screen, `modules/music` Orbit |
 | `quickshell/plugin/` | the parts in C++: window pictures, Alt+Tab, keys, colours, online wallpapers |
+| `apps/eclipse/` | Eclipse, the file manager, in Rust |
 | `niri/` | keys, window rules, what starts at login |
 | `umbra-shell/config.json` | the settings you start with. Yours are in `~/.config/umbra-shell/config.json` |
 | `wallust/`, `matugen/`, `scripts/theme-sync.sh` | colours from the wallpaper, for every app |
@@ -159,6 +161,7 @@ Umbra is MIT ([LICENSE](LICENSE)), except for the parts that came from other peo
 | `sddm/umbra-login/`, the login screen | serpantinum's, made by Darkkal44, changed | [MIT](sddm/umbra-login/LICENSE) |
 | `sddm/umbra-login/font/` | [Google Sans](https://github.com/googlefonts/googlesans) and Google Sans Flex, cut down | [OFL-1.1](sddm/umbra-login/font/OFL.txt) |
 | `quickshell/umbra/modules/iris/`, `modules/bars/RecordPill.qml` (the buttons of a recording), the shapes of the password on the login screen (`sddm/umbra-login/LetterShape.qml`) and a few services under `quickshell/umbra/` | [iNiR](https://github.com/snowarch/inir) by snowarch, modified | [GPL-3.0](quickshell/umbra/modules/iris/LICENSE), see its [NOTICE](quickshell/umbra/modules/iris/NOTICE) |
+| `apps/eclipse/`, the file manager | its authors are named in the licence; fonts and libraries in its [README](apps/eclipse/README.md) | [MIT](apps/eclipse/LICENSE) |
 | `cursors/Future-cursors-Black/` | [Future Cursors](https://github.com/yeyushengfan258/Future-cursors) by yeyushengfan258, drawn again in more sizes | [GPL-3.0](cursors/Future-cursors-Black/LICENSE) |
 | `fonts/sumi-maple/` | the letters of [Maple Mono](https://github.com/subframe7536/maple-font), everything else from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), icons from [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | [OFL-1.1](fonts/sumi-maple/OFL.txt) |
 | `plymouth/umbra/menu.font`, the letters of the boot menu | drawn from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), © 2020 The JetBrains Mono Project Authors | [OFL-1.1](plymouth/OFL.txt) |

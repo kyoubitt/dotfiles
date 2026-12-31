@@ -1,0 +1,15 @@
+/target
+AGENTS.md
+
+# AI agent tooling
+.agents/
+.omc/
+
+# Misc
+.direnv/
+.env
+*.log
+.DS_Store
+
+# Index made by a code tool
+.enola/

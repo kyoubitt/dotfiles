@@ -56,3 +56,6 @@ __pycache__/
 
 # what the wallpaper picker downloads
 wallpapers/Online/
+
+# Eclipse, built by hand
+apps/eclipse/target/

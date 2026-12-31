@@ -29,7 +29,8 @@ ghostty                             terminal
 kitty                               second terminal
 starship                            prompt
 fish                                terminal shell
-thunar                              file manager
+rust                                builds Eclipse, the file manager
+thunar                              second file manager
 zathura                             document reader
 zathura-pdf-mupdf                   PDFs in zathura
 polkit-gnome                        password window, when the shell's own isn't running
