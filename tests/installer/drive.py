@@ -52,7 +52,7 @@ def no_password():
             if p != FAKE + "/password" and os.path.isfile(p): is_("the password is in " + p, RIGHT.encode() not in open(p, "rb").read())
 
 def fresh():
-    fake("sparse"); fake("shell", "/bin/bash"); old_configs(); fake("slow", "0.01")
+    fake("sparse"); fake("shell", "/bin/bash"); old_configs(); fake("slow", "0.01"); os.environ.update(WAYLAND_DISPLAY="wayland-0", UMBRA_KIOSK="1") # the window on a text console
     plan = lines("--plan"); kinds = {k: [e for e in plan if e["t"] == k] for k in ("about", "package", "sizes", "move", "end")}
     is_("it knows it is new", not kinds["about"][0]["installed"]); is_("all packages are listed", len(kinds["package"]) == 81)
     is_("the sizes are there", kinds["sizes"][0]["packages"] > 60 and kinds["sizes"][0]["wallpapers"] > 700)
@@ -67,6 +67,7 @@ def fresh():
     is_("the switcher gets the new wallpaper", any("switchwall" in l and "lucky-cat-road" in l for l in calls()))
     is_("Orbit is on, and in the app menu", c["music"]["on"] is True and os.path.exists(HOME + "/.local/share/applications/orbit.desktop"))
     is_("skipped ones", not any(re.search(r"\b(cava|kitty)\b", l) for l in calls())); is_("fish", any("chsh -s" in l for l in calls()))
+    is_("clipboard history waits for the first login", any("cliphist" in l for l in calls()) and not any("cliphist" in l and "--now" in l for l in calls()))
     is_("old configs are in the backup", get(BACK()[0] + "/.config/niri/config.kdl") == "mine" and linked())
     is_("asked once", len([e for e in i.all("password") if e["state"] == "ask"]) == 1); is_("nothing went wrong", not i.all("warning") and not i.all("error"))
     for s in ("get_repo", "required_packages", "optional_packages", "file_manager", "themes"):

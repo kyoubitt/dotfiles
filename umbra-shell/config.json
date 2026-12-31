@@ -33,6 +33,9 @@
     }
   },
   "bars": {
+    "shape": {
+      "font": "Sumi Maple"
+    },
     "top": {
       "enable": true,
       "height": 36,

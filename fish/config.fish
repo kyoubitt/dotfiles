@@ -13,7 +13,7 @@ set -q BAT_THEME; or set -gx BAT_THEME ansi
 
 # Format man pages
 set -x MANROFFOPT -c
-set -x MANPAGER "sh -c 'col -bx | bat -l man -p'"
+type -q bat; and set -x MANPAGER "sh -c 'col -bx | bat -l man -p'"
 
 # Source fish_profile if exists
 if test -f $HOME/.fish_profile

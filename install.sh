@@ -384,9 +384,9 @@ themes() {
 }
 
 services() {
-  # The first two need a graphical session: from a text console they start with the next login.
+  # The first two need a graphical session: from a text console they start with the next login, also when the installer's window is up there.
   local now=()
-  [[ -z "${WAYLAND_DISPLAY:-}" ]] || now=(--now)
+  [[ -z "${WAYLAND_DISPLAY:-}" || -n "${UMBRA_KIOSK:-}" ]] || now=(--now)
   quiet systemctl --user daemon-reload
   try "The low battery warning could not be switched on" systemctl --user enable "${now[@]}" low-battery-notify.service
   try "Clipboard history could not be switched on" systemctl --user enable "${now[@]}" cliphist.service
