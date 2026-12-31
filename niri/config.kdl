@@ -70,7 +70,7 @@ binds {
     Mod+Shift+Q hotkey-overlay-title="Lock Screen" { spawn-sh "~/.config/scripts/umbra lock"; }
     Mod+Shift+E hotkey-overlay-title="Power Menu" { spawn-sh "~/.config/scripts/umbra power"; }
     Mod+B hotkey-overlay-title="Browser" repeat=false { spawn-sh "~/.config/scripts/umbra browser"; }
-    Mod+E hotkey-overlay-title="Files" { spawn-sh "if [ -x ~/.local/bin/eclipse-files ]; then exec ~/.local/bin/eclipse-files; else exec thunar; fi"; }
+    Mod+E hotkey-overlay-title="Files" { spawn-sh "if [ -x ~/.local/bin/eclipse ]; then exec ~/.local/bin/eclipse; else exec thunar; fi"; }
     Mod+V hotkey-overlay-title="Clipboard History" { spawn-sh "~/.config/scripts/umbra ipc clipboard toggle"; }
     Mod+W hotkey-overlay-title="Wallpapers" repeat=false { spawn-sh "~/.config/scripts/umbra wallpaper"; }
     Mod+D hotkey-overlay-title="Left panel: quick settings" repeat=false { spawn-sh "~/.config/scripts/umbra left"; }
@@ -310,7 +310,7 @@ window-rule {
 
 // Eclipse is called after the folder it shows, which can be "Files" or "Settings": it is never one of the dialogs here
 window-rule {
-    match app-id=r#"^eclipse-files$"#
+    match app-id=r#"^eclipse$"#
     open-floating false
     default-column-width { proportion 0.5; }
     max-width 65535
@@ -350,6 +350,7 @@ window-rule {
 // See-through windows show the wallpaper behind them, softly and in its own colours, not the windows below.
 window-rule {
     match app-id=r#".*"#
+    exclude app-id=r#"^eclipse$"#
     background-effect {
         xray true
         blur true
