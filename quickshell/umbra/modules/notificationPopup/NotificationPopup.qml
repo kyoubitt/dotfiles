@@ -13,10 +13,10 @@ Scope {
 
     property var excludedScreenNames: []
 
-    // Position from config: topRight, topLeft, bottomRight, bottomLeft
-    readonly property string position: Config.options?.notifications?.position ?? "topRight"
-    readonly property bool isTop: position.startsWith("top")
-    readonly property bool isLeft: position.endsWith("Left")
+    // Settings > Alerts: top or bottom, and how wide
+    readonly property var look: Config.options?.bars?.notifications ?? ({})
+    readonly property bool isTop: look.position !== "bottom"
+    readonly property bool isLeft: (Config.options?.notifications?.position ?? "").endsWith("Left")
     readonly property var targetScreens: {
         const screens = Quickshell.screens
         const list = Config.options?.notifications?.screenList ?? []
@@ -85,7 +85,7 @@ Scope {
                 // the room above and below is for the sheet's flares; above it is also the corner tab's
                 readonly property int gap: 2 * BarStyle.flare + 4
                 BackgroundEffect.blurRegion: SheetBlur { sheet: pane }
-                implicitWidth: 380
+                implicitWidth: notificationPopup.look.width ?? 380
                 implicitHeight: Math.min(listview.contentHeight + 2 * gap + 24, screen?.height * 0.8 ?? 600)
 
                 SoftWallpaper { id: paper; screen: Qt.size(popupWindow.modelData.width, popupWindow.modelData.height); on: BarStyle.blur }

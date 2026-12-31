@@ -553,7 +553,7 @@ Item {
                     : Math.round((window.width - width) / 2)
                 y: root.vertical ? Math.round((window.height - height) / 2)
                     : root.atTop ? window.edgeOffset : window.height - height - window.edgeOffset
-                readonly property real thickness: root.vertical ? width : height
+                readonly property real thickness: window.dockHeight
                 radius: root.tileStyle ? Math.round(20 * root.d) : IrisStyle.profileRadius(IrisStyle.bodyProfile(IrisStyle.dockShape, root.notch), dock.thickness)
                 quiet: true
                 color: "transparent"

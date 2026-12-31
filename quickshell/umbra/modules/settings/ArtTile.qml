@@ -88,7 +88,7 @@ Item {
         // a message
         Rectangle {
             visible: tile.art === "banner"; width: Math.round(Config.getNestedValue("bars.notifications.width", 380) * 0.2); height: 20; radius: 6; color: tile.plate
-            x: Math.round((parent.width - width) / 2); y: tile.val === "top" ? 6 : parent.height - height - 6
+            x: parent.width - width; y: tile.val === "top" ? 14 : parent.height - height - 6
             Dot { x: 7; y: 7 } Line { x: 18; y: 6; width: 30 } Line { x: 18; y: 12; width: 44; opacity: 0.6 }
         }
 

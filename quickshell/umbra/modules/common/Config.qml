@@ -365,6 +365,7 @@ Singleton {
                 property JsonObject osd: JsonObject {
                     // The pill that confirms volume, brightness, mic, caps/num lock, layout and play/pause.
                     property bool enable: true
+                    property bool song: true               // the song that plays, on the volume pill
                     property string position: "bottom"
                     property int timeout: 1500
                 }
@@ -468,6 +469,11 @@ Singleton {
                 }
                 property JsonObject dock: JsonObject {
                     property bool enable: false
+                    property string style: "tiles"         // tiles (out of the edge), classic (floats)
+                    property JsonObject cava: JsonObject {
+                        property bool enable: true
+                        property string style: "wave"      // wave (above the dock), inside
+                    }
                     property list<string> controls: []
                     property string edge: "bottom"
                     property bool launcher: true

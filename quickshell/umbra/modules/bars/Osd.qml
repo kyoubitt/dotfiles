@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -46,6 +47,9 @@ Scope {
         hide.restart()
     }
     signal changed()
+    // music plays: the volume shows its cover and title instead of the speaker's name
+    readonly property var track: kind === "volume" && (options.song ?? true) && NowPlaying.isPlaying && (NowPlaying.activeTrack?.title ?? "") !== "" ? NowPlaying.activeTrack : null
+    readonly property string speaker: muted ? "volume_off" : value < 0.5 ? "volume_down" : "volume_up"
 
     function showVolume(): void {
         const a = Audio.sink?.audio
@@ -166,7 +170,17 @@ Scope {
                     id: sign
                     width: 44; height: 44
                     x: 8; y: win.upright ? pill.height - 52 : 8
-                    BarIcon { visible: root.kind === "volume"; anchors.centerIn: parent; name: root.muted ? "volume_off" : root.value < 0.5 ? "volume_down" : "volume_up"; size: 24; fill: 1 }
+                    BarIcon { anchors.centerIn: parent; name: root.speaker; size: 24; fill: 1; visible: root.kind === "volume" && !cover.visible }
+                    ClippingRectangle {
+                        id: cover
+                        readonly property bool dim: root.muted || track.lit && grip.onSign
+                        visible: root.track !== null && art.status === Image.Ready
+                        anchors { fill: parent; margins: 2 } radius: BarStyle.radiusSmall; color: "transparent"
+                        Image { id: art; anchors.fill: parent; source: String(root.track?.artUrl ?? ""); sourceSize: Qt.size(88, 88); fillMode: Image.PreserveAspectCrop; asynchronous: true; retainWhileLoading: true }
+                        // muted, or the pointer is on it: what a press does
+                        Rectangle { anchors.fill: parent; color: "#000000"; opacity: cover.dim ? 0.55 : 0; Behavior on opacity { NumberAnimation { duration: BarStyle.ms(110) } } }
+                        BarIcon { visible: cover.dim; anchors.centerIn: parent; name: root.speaker; size: 24; fill: 1; color: "#ffffff" }
+                    }
                     Item {
                         visible: root.kind === "brightness"; anchors.centerIn: parent; width: 32; height: 32; rotation: 45 * pill.shownLevel
                         Rectangle { anchors.centerIn: parent; width: 11 + 3 * pill.shownLevel; height: width; radius: width / 2; color: BarStyle.text }
@@ -198,7 +212,7 @@ Scope {
                 }
 
                 // lying: which speaker, and the number at the end. Upright: only the number, on top.
-                BarText { visible: pill.level && !win.upright; x: 58; y: 10; width: pill.width - x - 78; elide: Text.ElideRight; text: root.detail; font.weight: Font.Medium }
+                BarText { visible: pill.level && !win.upright; x: 58; y: 10; width: pill.width - x - 78; elide: Text.ElideRight; text: root.track?.title ?? root.detail; font.weight: Font.Medium }
                 Item {
                     visible: pill.level
                     readonly property bool number: /^\d+%$/.test(root.text)
@@ -215,6 +229,7 @@ Scope {
                     property real from: 0
                     property real at: 0
                     property bool dragged: false
+                    readonly property bool onSign: win.upright ? mouseY > pill.height - 56 : mouseX < 56
                     onPressed: m => { from = win.upright ? m.y : m.x; at = root.value; dragged = false; hide.stop() }
                     onPositionChanged: m => {
                         if (!pressed) { hide.restart(); return }       // moving over it keeps it, resting there does not
@@ -225,7 +240,6 @@ Scope {
                     }
                     // a press beside the sign goes there, on the sign it mutes
                     onReleased: m => {
-                        const onSign = win.upright ? m.y > pill.height - 56 : m.x < 56
                         if (!dragged) { if (!pill.level || onSign) root.flip(); else root.put(win.upright ? 1 - (m.y - track.y) / track.height : (m.x - track.x) / track.width) }
                         hide.restart()
                     }

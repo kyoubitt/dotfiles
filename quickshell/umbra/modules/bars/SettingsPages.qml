@@ -95,7 +95,7 @@ QtObject {
             { title: "Details", rows: [
                 { t: "toggle", icon: "equalizer", label: "Music spectrum", path: "iris.dock.cava.enable", def: true },
                 { t: "choice", art: "spectrum", icon: "graphic_eq", label: "Spectrum style", path: "iris.dock.cava.style", opts: ["wave", "inside"], def: "wave" },
-                { t: "toggle", icon: "vertical_align_bottom", label: "Grow out of the edge", path: "iris.dock.notch", def: false },
+                { t: "toggle", icon: "vertical_align_bottom", label: "Rest on the screen edge", hint: "For the classic style; tiles always do", path: "iris.dock.notch", def: false },
                 { t: "toggle", icon: "notifications_active", label: "Badges", path: "iris.dock.badges", def: true },
                 { t: "toggle", icon: "drag_indicator", label: "Drag icons to reorder", path: "iris.dock.reorder", def: true } ] } ] },
         // ---- Panels
@@ -171,6 +171,7 @@ QtObject {
                 { t: "choice", icon: "notifications", label: "Messages appear", path: "bars.notifications.engine", opts: [{ v: "bar", l: "From the bar" }, { v: "corner", l: "Corner" }], def: "bar" } ].concat(Config.options?.bars?.notifications?.engine !== "corner" ? [] : [{ t: "choice", art: "banner", icon: "vertical_align_top", label: "Position", path: "bars.notifications.position", opts: ["top", "bottom"], def: "top" }, { t: "step", icon: "straighten", label: "Width", path: "bars.notifications.width", min: 300, max: 520, by: 20, def: 380 }]) },
             { title: "Volume pop-up", rows: [
                 { t: "toggle", icon: "volume_up", label: "Show a pop-up", path: "bars.osd.enable", def: true },
+                { t: "toggle", icon: "album", label: "Show the song on it", hint: "Its cover and title while music plays, instead of the speaker's name", path: "bars.osd.song", def: true },
                 { t: "choice", art: "pill", icon: "vertical_align_bottom", label: "Where", path: "bars.osd.position", opts: ["bottom", "top", "side"], def: "bottom" },
                 { t: "step", icon: "timer", label: "Pop-up stays for", path: "bars.osd.timeout", min: 800, max: 4000, by: 100, def: 1500, unit: " ms" } ] },
             { title: "Sounds", rows: [
