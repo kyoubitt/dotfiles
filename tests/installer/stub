@@ -50,6 +50,7 @@ case "$me" in
       rm) [[ "$*" != *db.lck* ]] || rm -f $fake/db.lck ;;
     esac
     exit 0 ;;
+  systemctl) [[ "$1 $*" != enable*" sddm" && "$1 $*" != enable*" gdm" ]] || echo "${*: -1}.service" > $fake/login ;;
   pacman)
     case "$1" in
       -T) shift; bad=0; for p in "$@"; do has installed "$p" || { echo "$p"; bad=127; }; done; exit $bad ;;

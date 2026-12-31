@@ -1,0 +1,1 @@
+`icons.ttf` is a part of [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google, only the signs the installer uses, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). It was cut out with fonttools and given another name.

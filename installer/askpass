@@ -3,6 +3,7 @@
 # only you can open. The password itself is never written down, and is in no variable and on no command line.
 # sudo closes everything but its own, so the folder comes by name: that is all UMBRA_INSTALL holds.
 umask 077
+say() { echo "{\"t\":\"password\",\"state\":\"$1\"}" >> "$dir/events"; }
 dir="${UMBRA_INSTALL:?}" pipe="${XDG_RUNTIME_DIR:?}/umbra-password"
 # wrong ones since the last right one count, also those typed somewhere else
 wrong="$(LC_ALL=C faillock --user "$(id -un)" 2> /dev/null | grep -c ' V$')"
@@ -13,8 +14,9 @@ echo $PPID > "$dir/asker" # the same sudo twice: the last one was wrong
 exec 3<> "$pipe"          # both ends, so nobody hangs when the other is gone
 # waits until something is there, without reading it. Nothing for a quarter of an hour, or "cancel": sudo gives up, which is no wrong try
 for ((i = 0; i < 9000; i++)); do
-  if read -r -t 0 -u 3; then head -n 1 <&3; exit; fi
-  [[ ! -e "$dir/cancelled" && ! -e "$dir/stop" ]] || exit 1
+  if read -r -t 0 -u 3; then head -n 1 <&3; say sent; exit; fi
+  [[ ! -e "$dir/cancelled" && ! -e "$dir/stop" ]] || break
   sleep 0.1
 done
+say gone
 exit 1

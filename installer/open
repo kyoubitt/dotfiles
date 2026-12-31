@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Opens the installer's window and waits for it: open [kiosk]. 1: it didn't open, and why is on the last line.
+# It runs from a copy, because the install updates the files here while the window is open.
+set -uo pipefail
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)" ui="$HOME/.cache/umbra-installer"
+rm -rf "$ui"; mkdir -p "$ui/docs" && cp -r "$repo/installer/ui/." "$ui/" && cp -r "$repo/installer/previews" "$ui/" && cp "$repo/sddm/umbra-login/font/GoogleSans.ttf" "$ui/font/" &&
+  cp "$repo"/docs/{today,launcher,left,overview,lock,files,music,settings,power}.jpg "$repo/quickshell/umbra/assets/icons/orbit.svg" "$ui/docs/" && cp "$repo/apps/eclipse/assets/eclipse.svg" "$ui/docs/" ||
+  { echo "The installer's files could not be copied to $ui"; exit 1; }
+export UMBRA_REPO="$repo" UMBRA_READY="$ui/ready" UMBRA_KIOSK="" QT_WAYLAND_DISABLE_WINDOWDECORATION=0
+log="$ui/window.log" run=(quickshell -p "$ui")
+if [[ "${1:-}" == kiosk ]]; then
+  export UMBRA_KIOSK=1 WLR_RENDERER_ALLOW_SOFTWARE=1 # a virtual machine may have no graphics card
+  run=(cage -s -- "${run[@]}")
+fi
+# on its own when there is a desktop, so closing the terminal doesn't close it. cage needs this console.
+"${run[@]}" > "$log" 2>&1 < /dev/null & window=$!
+for ((i = 0; i < 200; i++)); do
+  [[ ! -e "$UMBRA_READY" ]] || break
+  kill -0 $window 2> /dev/null || break
+  sleep 0.1
+done
+if [[ ! -e "$UMBRA_READY" ]]; then
+  kill $window 2> /dev/null; wait $window 2> /dev/null
+  echo "$(grep -aiE 'error|failed|cannot|could not|unable|not found' "$log" | sed 's/\x1b\[[0-9;]*m//g' | tail -1 | cut -c1-200)"
+  exit 1
+fi
+wait $window
+exit 0
